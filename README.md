@@ -14,7 +14,7 @@ Product spec: [`FITGYMNESS_MASTER.md`](FITGYMNESS_MASTER.md) · Status: [`ROADMA
 | i18n | i18next + react-i18next + expo-localization (ES / EN) |
 | Icons / haptics / ids | `@expo/vector-icons` (Ionicons), `expo-haptics`, `expo-crypto` UUIDs |
 | Tests / lint | Jest (`jest-expo`), ESLint (`eslint-config-expo`) |
-| Planned backend | Supabase (Postgres, Auth, Storage, RLS, Edge Functions), RevenueCat, Sentry |
+| Backend | Supabase (Postgres + RLS, Auth) — schema in `supabase/`; Storage, Edge Functions, RevenueCat, Sentry planned |
 
 ## Requirements
 
@@ -42,6 +42,7 @@ Then scan the QR code (see below). Other commands:
 | `npm run lint` | ESLint |
 | `npm test` | Jest unit + repository tests (uses Node's built-in SQLite) |
 | `npm run check` | typecheck + lint + tests |
+| `npm run test:db` | RLS / database tests (needs a local PostgreSQL 15+ server) |
 
 ## Run it on your phone
 
@@ -60,8 +61,10 @@ Copy `.env.example` to `.env.local` (never committed). Only `EXPO_PUBLIC_*` vari
 
 | Variable | Used | Phase |
 |---|---|---|
-| `EXPO_PUBLIC_SUPABASE_URL` | Not yet | 1 |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Not yet | 1 |
+| `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL. Without it the app runs in local mode. | 1 |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Public anon / publishable key (protected by RLS). Never the service-role key. | 1 |
+
+Backend setup and migrations: [`supabase/README.md`](supabase/README.md).
 
 ## Project structure
 
@@ -81,4 +84,4 @@ scripts/serve-web.js  web preview server with isolation headers
 
 ## What works today
 
-Offline workout logging with automatic saving and crash recovery, exercise search, kg/lb, rest timer, personal-record detection, workout history and basic progress totals, ES/EN, dark/light. Everything else is visibly marked as planned — see `ROADMAP.md`.
+Onboarding with 18+ gate, offline workout logging with automatic saving and crash recovery, exercise search, kg/lb, rest timer, personal-record detection, workout history and basic progress totals, ES/EN, dark/light. With a Supabase project configured: email accounts, cloud backup (push sync) and account deletion. Everything else is visibly marked as planned — see `ROADMAP.md`.

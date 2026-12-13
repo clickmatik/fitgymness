@@ -4,7 +4,7 @@ Statuses: **Planned** · **In progress** · **Implemented** (code exists, not fu
 Priority: P0 (must, current phase) · P1 (next) · P2 (later).
 Full feature definitions: `FITGYMNESS_MASTER.md`. Session log: `PROGRESS.md`.
 
-_Last updated: 2026-12-13 (session 1)._
+_Last updated: 2026-12-13 (session 2)._
 
 ---
 
@@ -31,10 +31,13 @@ _Last updated: 2026-12-13 (session 1)._
 
 | Feature | Status | Pri | Depends on | Acceptance criteria |
 |---|---|---|---|---|
-| Supabase project + schema + RLS | Blocked (founder approval / account) | P0 | — | RLS tests prove isolation. |
-| Authentication (email, Google, Apple) | Blocked (Supabase, Apple/Google dev accounts) | P0 | Supabase | Real sign-in on device; no fake auth. |
-| Onboarding (MASTER §5.1) | Planned | P0 | auth (can start local-first) | ≤3 min, editable, 18+ gate. |
-| User profile & preferences sync | In progress (local settings store) | P0 | auth | Settings persist; sync once auth exists. |
+| Supabase schema + RLS (profiles, preferences, consents, workouts, account deletion) | Tested (21 RLS/integrity checks on PostgreSQL 16) | P0 | — | RLS tests prove isolation. |
+| Supabase hosted project | Blocked (founder must create it and add URL/key to `.env.local`) | P0 | — | Migration applied; sign-up works on device. |
+| Authentication — email + password | Implemented (UI + validation tested; not yet run against a real Supabase project) | P0 | hosted project | Real sign-in on device; no fake auth. |
+| Authentication — Google / Apple | Blocked (Apple Developer + Google Cloud OAuth accounts) | P1 | dev accounts | Native sign-in on device. |
+| Onboarding v1 — name, birth date (18+ gate), goals, experience, days, minutes, location, limitations | Tested (domain tests + web E2E) | P0 | — | ≤3 min, editable, 18+ gate. |
+| Onboarding v2 — equipment lists, preferred/avoided exercises, diet, allergies, budget, schedules, sleep | Planned | P1 | nutrition module | Editable later. |
+| User profile & preferences sync (push) | Implemented (not yet run against real Supabase) | P0 | hosted project | Local changes reach `profiles`/`training_preferences`. |
 | Home dashboard v1 (real cards, reorder/hide) | In progress | P1 | diary, workouts | No fabricated data. |
 | Exercise library v1 (filters, detail, favorites, custom) | In progress (search + muscle filter, 30 seed exercises) | P0 | — | Licensed media only; unverified content labelled. |
 | Workout logging — core sets/reps/weight/kg-lb/warm-up/drop/failure | Tested | P0 | — | See Phase 0. |
@@ -46,8 +49,12 @@ _Last updated: 2026-12-13 (session 1)._
 | Basic nutrition diary (manual, search) | Planned | P0 | food data source | Raw/cooked explicit; offline recent foods. |
 | Nutritional calculator (BMR/TDEE/macros, safety floors) | Planned | P0 | profile | Reference-value tests. |
 | Basic statistics | In progress (totals + history list) | P1 | — | — |
-| Secure sync (outbox, idempotent upserts) | Planned (schema ready: UUIDs, timestamps, soft delete, sync_status) | P0 | Supabase | No duplicates after retries; conflict tests. |
-| Data export & account deletion | Planned | P0 | auth | GDPR flows work end-to-end. |
+| Secure sync — push (outbox, idempotent upserts, account ownership guard) | Tested (engine tests with fake server; server LWW tested in RLS suite) | P0 | hosted project | No duplicates after retries; conflict tests. |
+| Secure sync — pull / restore on a new device | Planned | P0 | push | Data appears on second device. |
+| Account deletion (server data) | Implemented (RPC tested in RLS suite; UI not run against real project) | P0 | auth | GDPR erasure end-to-end. |
+| Data export | Planned | P0 | auth | Download of all personal data. |
+| Consent management (cloud storage consent recorded) | Implemented (final legal texts pending) | P0 | legal review | Versioned, auditable. |
+| Session storage hardening (encrypted at rest) | Planned | P1 | — | Tokens not stored in plaintext. |
 | Sentry (privacy-scrubbed) | Planned | P1 | founder approval | No PII in events. |
 
 ## Phase 2 — Intelligence

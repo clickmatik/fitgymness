@@ -16,7 +16,7 @@ Expo-specific guidance (SDK changes, commands, EAS): @AGENTS.md
 - Routes in `src/app/` stay thin. Feature code in `src/features/<feature>/{domain,data,state,components}`.
 - `domain/` = pure TS (no React, no Expo, no SQL). All maths lives here, deterministic and unit-tested.
 - `data/` = the only place with SQL / network. Routes never import `data/` directly; go through `state/` hooks/stores.
-- Local DB changes only via new numbered migrations in `src/db/migrations.ts`. Never edit a shipped migration.
+- Local DB changes only via new numbered migrations in `src/db/migrations.ts`. Server changes only via new files in `supabase/migrations/` with RLS + tests in `supabase/tests/rls.test.sql`. Never edit a shipped migration; keep SQLite and server schemas in step.
 - Every persisted record: client-generated UUID, `created_at`, `updated_at`; soft delete where sync applies.
 - Idempotency for anything that can be duplicated (sync, XP, support events, entitlements).
 - Path alias `@/` → `src/`.
@@ -40,6 +40,7 @@ Expo-specific guidance (SDK changes, commands, EAS): @AGENTS.md
 ## Quality gates (run before declaring done)
 ```
 npm run typecheck && npm run lint && npm test
+npm run test:db   # when supabase/ changes (needs local PostgreSQL)
 ```
 - Add unit tests for every domain function you add or change. Fix failures; never skip or hide them.
 - Preserve existing features. Don't rewrite large areas without reason. Small, focused commits.

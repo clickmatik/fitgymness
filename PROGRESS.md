@@ -1,7 +1,7 @@
 # Fitgymness — Progress Log
 
 ## Current phase
-**Phase 0 — Foundations: complete.** Next: Phase 1 (core application).
+**Phase 1 — Core application: in progress** (Supabase foundation, auth, onboarding and push sync done locally; waiting on the hosted Supabase project).
 
 ---
 
@@ -56,3 +56,45 @@
 
 ### Recommended next action
 Phase 1, slice 1: **Supabase foundation + onboarding (local-first)** — create Supabase project (with approval), SQL migrations for profiles/preferences/consents + workout tables mirrored from SQLite, RLS + isolation tests, email auth, then onboarding writing to the local profile and syncing when signed in. In parallel (no credentials needed): routines + RIR/RPE inputs + rest-timer notifications.
+
+---
+
+## Session 2 — 2026-12-13 — Phase 1: Supabase foundation
+
+### Completed
+- Code pushed to GitHub: `clickmatik/fitgymness` (`main`).
+- **Supabase schema** (`supabase/migrations/20261213000001_core_schema.sql`): `profiles` (auto-created on sign-up, 18+ trigger), `training_preferences`, append-only `consents`, `workout_sessions/exercises/sets` (mirror of SQLite + `user_id`), RLS on every table, composite FKs so a user can never attach rows to another user's workout, last-writer-wins trigger, `server_updated_at`, `delete_my_account()` RPC. Anonymous role has no table access.
+- **RLS test suite** (`npm run test:db`): plain-PostgreSQL harness emulating Supabase `auth` + roles; 21 assertions.
+- **Supabase client** (`src/lib/supabase.ts`): only created when `EXPO_PUBLIC_SUPABASE_URL` + `EXPO_PUBLIC_SUPABASE_ANON_KEY` exist; otherwise the app runs in clearly-labelled local mode.
+- **Auth (email + password)**: sign-up / sign-in screen with validation, safe error mapping (raw server text never shown), email-confirmation state, required cloud-storage consent (recorded in `consents`), sign-out, account deletion with confirmation. Google/Apple buttons visible but disabled and labelled as planned.
+- **Onboarding** (local-first, 5 steps): name, birth date with strict validation and **18+ gate**, goals, experience, weekly days, session minutes, location, declared limitations (with no-diagnosis note). Editable later from Profile/Settings ("Preferencias de entrenamiento").
+- **Sync engine (push)**: uploads pending SQLite rows parents-first, upsert by UUID, marks synced only if the row wasn't edited mid-upload, failures keep everything pending. **Ownership guard:** this device's data is claimed by the first account that syncs it and is never uploaded into a different account. Triggers: sign-in, app foreground, workout finished; manual "Sincronizar ahora". Profile + preferences pushed when changed. Status card shows state, pending count and reason.
+- SQLite migration 2: `sync_meta` + sync indexes.
+
+### Technical decisions
+1. **Local-first stays the rule**: the app is fully usable without an account; the account adds backup/sync.
+2. Persisted stores read storage synchronously on native; on web (async SQLite worker) they fall back to async and the tab layout waits for hydration. **Bug found and fixed in this session**: on web, saved settings/profile were never restored (sync read threw before the worker loaded) — this also affected Phase 0 settings on web; native was not affected.
+3. Supabase sessions stored with `expo-sqlite/localStorage` (Supabase's Expo guidance). Encrypting tokens at rest is a tracked hardening item.
+4. Consent document version recorded as `draft-2026-12` until legal texts exist — **not a valid legal basis for commercial launch**.
+5. Supabase CLI added as dev dependency (`npx supabase db push` for migrations). Full local Supabase could not run here: its Docker images are served from hosts blocked in this sandbox.
+
+### Test results (executed this session)
+- `npm run typecheck` — pass. `npm run lint` — pass (0 warnings).
+- `npm test` — **10 suites, 56 tests passing** (new: sync engine ×8, ownership ×3, auth validation ×3, birth date/onboarding ×5).
+- `npm run test:db` — **21/21 RLS & integrity checks passing** on PostgreSQL 16; a deliberately broken assertion was confirmed to fail the run.
+- Web E2E: onboarding redirect, under-18 block, invalid date (31/02) blocked, completion → home greets by name, **persists after reload**, consent required before sign-up, unreachable server shows an honest network error; Phase 0 workout flow re-run with onboarding: pass; 0 unexpected console errors.
+- **Not tested:** sign-up/sign-in/sync against a real Supabase project (none exists yet; Supabase hosts unreachable from this sandbox); native device.
+
+### Known limitations
+- Sync is push-only: a second device does not download history yet (next slice).
+- A returning user on a new device repeats onboarding (no profile pull yet).
+- No password reset flow yet (needs deep-link redirect setup).
+- Signing out keeps local data on the device (by design: local-first); a "wipe this device" option is planned.
+
+### Blockers
+- **Founder action:** create the Supabase project (EU region), apply the migration and add URL + anon key to `.env.local` (steps in `supabase/README.md`).
+- Apple Developer / Google Cloud accounts for social sign-in.
+- Legal texts (privacy policy, terms, health-data consent) before any public beta.
+
+### Recommended next action
+After the hosted project exists: verify sign-up → onboarding → workout → sync on a real phone, then build **pull sync / restore on a new device** and **password reset**. Without credentials, continue with **routines + RIR/RPE inputs + rest-timer notifications**.
