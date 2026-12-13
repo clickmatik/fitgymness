@@ -41,7 +41,7 @@ describe('volume', () => {
 
   it('sums a session', () => {
     const session: WorkoutSession = {
-      id: 'x', name: 'W', status: 'active', startedAt: '', endedAt: null, notes: '',
+      id: 'x', name: 'W', status: 'active', startedAt: '', endedAt: null, notes: '', routineId: null,
       exercises: [
         { id: 'a', sessionId: 'x', exerciseId: 'bench', position: 0, notes: '', sets: [set(), set({ setType: 'warmup', weightKg: 40, reps: 10 }), set({ reps: 3 })] },
         { id: 'b', sessionId: 'x', exerciseId: 'row', position: 1, notes: '', sets: [set({ weightKg: 50, reps: 10, completed: false })] },

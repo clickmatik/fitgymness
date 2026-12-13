@@ -5,13 +5,18 @@ export interface RemoteSink {
   upsert(table: SyncTable, rows: Record<string, unknown>[]): Promise<void>;
 }
 
-export type SyncTable = 'workout_sessions' | 'workout_exercises' | 'workout_sets';
+export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets';
 
 /** Parents before children so composite foreign keys always resolve on the server. */
-export const SYNC_ORDER: readonly SyncTable[] = ['workout_sessions', 'workout_exercises', 'workout_sets'];
+export const SYNC_ORDER: readonly SyncTable[] = ['routines', 'routine_exercises', 'workout_sessions', 'workout_exercises', 'workout_sets'];
 
 const COLUMNS: Record<SyncTable, readonly string[]> = {
-  workout_sessions: ['id', 'name', 'status', 'started_at', 'ended_at', 'notes', 'created_at', 'updated_at', 'deleted_at'],
+  routines: ['id', 'name', 'notes', 'created_at', 'updated_at', 'deleted_at'],
+  routine_exercises: [
+    'id', 'routine_id', 'exercise_id', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'notes',
+    'created_at', 'updated_at', 'deleted_at',
+  ],
+  workout_sessions: ['id', 'name', 'status', 'started_at', 'ended_at', 'notes', 'routine_id', 'created_at', 'updated_at', 'deleted_at'],
   workout_exercises: ['id', 'session_id', 'exercise_id', 'position', 'notes', 'created_at', 'updated_at', 'deleted_at'],
   workout_sets: [
     'id', 'workout_exercise_id', 'position', 'set_type', 'weight_kg', 'reps', 'duration_seconds', 'distance_meters',

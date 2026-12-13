@@ -7,7 +7,7 @@ supabase/
   tests/              RLS & integrity tests (plain PostgreSQL harness)
 ```
 
-## What the schema contains (migration `20261213000001_core_schema.sql`)
+## What the schema contains (migrations `20261213000001_core_schema.sql`, `20261214000001_routines.sql`)
 
 | Table | Purpose | Client access (RLS) |
 |---|---|---|
@@ -15,6 +15,7 @@ supabase/
 | `training_preferences` | Onboarding answers | read/insert/update own |
 | `consents` | Append-only consent audit trail | read/insert own (no edit/delete) |
 | `workout_sessions`, `workout_exercises`, `workout_sets` | Mirror of on-device SQLite | full CRUD on own rows; children can only reference the same user's parents (composite FKs) |
+| `routines`, `routine_exercises` | Workout templates (target sets, rep range, rest) | full CRUD on own rows; a session's `routine_id` can only point to the same user's routine |
 | `delete_my_account()` | GDPR erasure: deletes the caller's auth user, everything cascades | authenticated only |
 
 Sync rules: client UUIDs, upsert by `id`, updates with an older `updated_at` are ignored (last-writer-wins), `server_updated_at` set by the server. Anonymous clients have no access to any table.
@@ -23,10 +24,10 @@ Sync rules: client UUIDs, upsert by `id`, updates with an older `updated_at` are
 
 1. Create a project at supabase.com (free plan is enough). Choose an **EU region** (e.g. Frankfurt or Ireland) because the data is health-adjacent and the first market is Spain.
 2. Apply the schema — either:
-   - **Dashboard:** SQL Editor → paste the content of `migrations/20261213000001_core_schema.sql` → Run; or
+   - **Dashboard:** SQL Editor → New query → paste the content of each file in `migrations/`, **in filename order** (`20261213000001_core_schema.sql`, then `20261214000001_routines.sql`) → Run each once; or
    - **CLI:** `npx supabase login`, `npx supabase link --project-ref <your-ref>`, then `npx supabase db push`.
-3. Authentication → Providers → Email: keep it enabled and keep **Confirm email** on.
-4. Project Settings → API: copy the **Project URL** and the **anon / publishable key** (never the `service_role` / secret key).
+3. Authentication → Sign In / Providers → Email: keep it enabled and keep **Confirm email** on.
+4. **Connect** button (top of the project page) or Project Settings → API Keys: copy the **Project URL** and the **publishable key** (`sb_publishable_…`; legacy `anon` also works) — never a secret / `service_role` key. It goes in `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
 5. In the app folder create `.env.local`:
    ```
    EXPO_PUBLIC_SUPABASE_URL=https://<your-ref>.supabase.co

@@ -33,6 +33,8 @@ export interface WorkoutSession {
   startedAt: string;
   endedAt: string | null;
   notes: string;
+  /** Routine this session was started from, if any. */
+  routineId: string | null;
   exercises: WorkoutExercise[];
 }
 

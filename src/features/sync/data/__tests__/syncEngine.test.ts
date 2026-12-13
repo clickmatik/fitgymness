@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { migrate } from '@/db/migrations';
+import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
 import { createTestDb } from '@/test/nodeSqlite';
 
@@ -10,6 +11,8 @@ import { countPending, getMeta, pushPending, setMeta, type RemoteSink, type Sync
 /** Fake server: stores rows by id, applies last-writer-wins like the real trigger. */
 function fakeServer() {
   const tables: Record<SyncTable, Map<string, Record<string, unknown>>> = {
+    routines: new Map(),
+    routine_exercises: new Map(),
     workout_sessions: new Map(),
     workout_exercises: new Map(),
     workout_sets: new Map(),
@@ -28,6 +31,8 @@ function fakeServer() {
       calls.push({ table, ids: rows.map((r) => String(r.id)) });
       for (const r of rows) {
         // Composite-FK emulation: parent must exist server-side.
+        if (table === 'routine_exercises' && !tables.routines.has(String(r.routine_id))) throw new Error('fk routine');
+        if (table === 'workout_sessions' && r.routine_id != null && !tables.routines.has(String(r.routine_id))) throw new Error('fk session routine');
         if (table === 'workout_exercises' && !tables.workout_sessions.has(String(r.session_id))) throw new Error('fk session');
         if (table === 'workout_sets' && !tables.workout_exercises.has(String(r.workout_exercise_id))) throw new Error('fk exercise');
         const existing = tables[table].get(String(r.id));
@@ -161,6 +166,29 @@ describe('pushPending', () => {
     await setMeta(db, 'owner_user_id', 'u1');
     await setMeta(db, 'owner_user_id', 'u2');
     expect(await getMeta(db, 'owner_user_id')).toBe('u2');
+    db.close();
+  });
+});
+
+describe('pushPending with routines', () => {
+  it('uploads routines before the sessions that reference them', async () => {
+    const { db, repo } = await setup();
+    let n = 100;
+    const routines = new RoutineRepository(db, { newId: () => `00000000-0000-4000-9000-${String(++n).padStart(12, '0')}` });
+    const routineId = await routines.save({
+      id: null,
+      name: 'Push A',
+      notes: '',
+      exercises: [{ id: 'draft-1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '' }],
+    });
+    const s = await repo.startSession('Push A', routineId);
+    await repo.finishSession(s.id);
+    const server = fakeServer();
+    const res = await pushPending(db, server.sink);
+    expect(res.pushed).toBe(3);
+    expect(server.calls.map((c) => c.table)).toEqual(['routines', 'routine_exercises', 'workout_sessions']);
+    expect(server.tables.workout_sessions.get(s.id)).toMatchObject({ routine_id: routineId });
+    expect(server.tables.routine_exercises.get('draft-1')).toMatchObject({ target_sets: 3, rep_min: 6, rep_max: 10, rest_seconds: 120 });
     db.close();
   });
 });

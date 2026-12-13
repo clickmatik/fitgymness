@@ -69,6 +69,39 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_wex_sync ON workout_exercises (sync_status, updated_at);
   CREATE INDEX IF NOT EXISTS idx_sets_sync ON workout_sets (sync_status, updated_at);
   `,
+  // 3 — routines (workout templates); sessions remember the routine they came from
+  `
+  CREATE TABLE IF NOT EXISTS routines (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_routines_sync ON routines (sync_status, updated_at);
+
+  CREATE TABLE IF NOT EXISTS routine_exercises (
+    id TEXT PRIMARY KEY NOT NULL,
+    routine_id TEXT NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+    exercise_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    target_sets INTEGER NOT NULL CHECK (target_sets BETWEEN 1 AND 10),
+    rep_min INTEGER CHECK (rep_min IS NULL OR rep_min BETWEEN 1 AND 100),
+    rep_max INTEGER CHECK (rep_max IS NULL OR rep_max BETWEEN 1 AND 100),
+    rest_seconds INTEGER CHECK (rest_seconds IS NULL OR rest_seconds BETWEEN 15 AND 600),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_rex_routine ON routine_exercises (routine_id, position);
+  CREATE INDEX IF NOT EXISTS idx_rex_sync ON routine_exercises (sync_status, updated_at);
+
+  ALTER TABLE workout_sessions ADD COLUMN routine_id TEXT;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

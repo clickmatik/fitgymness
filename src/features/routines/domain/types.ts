@@ -1,0 +1,36 @@
+export interface RoutineExercise {
+  id: string;
+  exerciseId: string;
+  position: number;
+  targetSets: number;
+  /** Target rep range; null for time/distance exercises or when not set. */
+  repMin: number | null;
+  repMax: number | null;
+  /** Rest after each set; null = use the user's default. */
+  restSeconds: number | null;
+  notes: string;
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  notes: string;
+  updatedAt: string;
+  exercises: RoutineExercise[];
+}
+
+export interface RoutineSummary {
+  id: string;
+  name: string;
+  exerciseCount: number;
+  setCount: number;
+  updatedAt: string;
+}
+
+/** Editable copy used by the routine editor. Exercise ids are kept so edits update rows in place. */
+export interface RoutineDraft {
+  id: string | null;
+  name: string;
+  notes: string;
+  exercises: RoutineExercise[];
+}

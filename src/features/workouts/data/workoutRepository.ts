@@ -17,6 +17,7 @@ interface SessionRow {
   started_at: string;
   ended_at: string | null;
   notes: string;
+  routine_id: string | null;
 }
 interface ExerciseRow {
   id: string;
@@ -80,15 +81,15 @@ export class WorkoutRepository {
 
   // ---------- Sessions ----------
 
-  async startSession(name: string): Promise<WorkoutSession> {
+  async startSession(name: string, routineId: string | null = null): Promise<WorkoutSession> {
     const existing = await this.getActiveSession();
     if (existing) return existing; // only one active workout at a time
     const id = this.newId();
     const now = this.nowIso();
     await this.db.runAsync(
-      `INSERT INTO workout_sessions (id, name, status, started_at, created_at, updated_at)
-       VALUES (?, ?, 'active', ?, ?, ?)`,
-      [id, name, now, now, now],
+      `INSERT INTO workout_sessions (id, name, status, started_at, routine_id, created_at, updated_at)
+       VALUES (?, ?, 'active', ?, ?, ?, ?)`,
+      [id, name.trim().slice(0, 80) || name, now, routineId, now, now],
     );
     return (await this.getSession(id)) as WorkoutSession;
   }
@@ -104,7 +105,7 @@ export class WorkoutRepository {
 
   async getSession(id: string): Promise<WorkoutSession | null> {
     const s = await this.db.getFirstAsync<SessionRow>(
-      `SELECT id, name, status, started_at, ended_at, notes FROM workout_sessions
+      `SELECT id, name, status, started_at, ended_at, notes, routine_id FROM workout_sessions
        WHERE id = ? AND deleted_at IS NULL`,
       [id],
     );
@@ -144,6 +145,7 @@ export class WorkoutRepository {
       startedAt: s.started_at,
       endedAt: s.ended_at,
       notes: s.notes,
+      routineId: s.routine_id ?? null,
       exercises,
     };
   }

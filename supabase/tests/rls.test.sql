@@ -143,6 +143,51 @@ begin
   end;
 end $$;
 
+-- 9b. Routines: ownership, cross-user links rejected, value checks
+begin;
+select pg_temp.as_user(:alice);
+insert into public.routines (id, name, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000010', 'Push A', now(), now());
+insert into public.routine_exercises (id, routine_id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000011', 'aaaaaaaa-0000-0000-0000-000000000010', 'barbell_bench_press', 0, 3, 6, 10, 120, now(), now());
+update public.workout_sessions set routine_id = 'aaaaaaaa-0000-0000-0000-000000000010', updated_at = now() + interval '2 minutes'
+  where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+commit;
+select pg_temp.check((select routine_id from public.workout_sessions where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'aaaaaaaa-0000-0000-0000-000000000010', 'session linked to own routine');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.routines) = 0 and (select count(*) from public.routine_exercises) = 0, 'bob cannot see alice routines');
+update public.routine_exercises set target_sets = 9, updated_at = now() + interval '1 day';
+commit;
+select pg_temp.check((select target_sets from public.routine_exercises where id = 'aaaaaaaa-0000-0000-0000-000000000011') = 3, 'bob cannot update alice routines');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.workout_sessions (id, routine_id, name, status, started_at, created_at, updated_at)
+      values ('bbbbbbbb-0000-0000-0000-000000000010', 'aaaaaaaa-0000-0000-0000-000000000010', 'Steal', 'active', now(), now(), now());
+    raise exception 'FAILED: bob linked a session to alice routine';
+  exception when foreign_key_violation then
+    raise notice 'ok - session cannot reference another user routine';
+  end;
+  begin
+    insert into public.routine_exercises (id, routine_id, exercise_id, position, target_sets, created_at, updated_at)
+      values ('bbbbbbbb-0000-0000-0000-000000000011', 'aaaaaaaa-0000-0000-0000-000000000010', 'back_squat', 1, 3, now(), now());
+    raise exception 'FAILED: bob added an exercise to alice routine';
+  exception when foreign_key_violation then
+    raise notice 'ok - routine exercise cannot target another user routine';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    insert into public.routine_exercises (id, user_id, routine_id, exercise_id, position, target_sets, rep_min, rep_max, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000010', 'back_squat', 1, 3, 12, 8, now(), now());
+    raise exception 'FAILED: inverted rep range accepted';
+  exception when check_violation then
+    raise notice 'ok - inverted rep range rejected';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -161,6 +206,6 @@ select public.delete_my_account();
 commit;
 select pg_temp.check((select count(*) from auth.users) = 1, 'only alice account deleted');
 select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (select count(*) from public.workout_sets) = 0
-  and (select count(*) from public.consents) = 0 and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
+  and (select count(*) from public.consents) = 0 and (select count(*) from public.routines) = 0 and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;
