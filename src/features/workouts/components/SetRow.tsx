@@ -12,6 +12,7 @@ import { touchTarget } from '@/theme/tokens';
 
 import type { SetPatch } from '../data/workoutRepository';
 import { canCompleteSet } from '../domain/calculations';
+import { currentEffort, effortOptions, effortPatch } from '../domain/effort';
 import type { SetType, WorkoutSet } from '../domain/types';
 
 const SET_TYPE_CYCLE: SetType[] = ['working', 'warmup', 'drop', 'failure'];
@@ -35,6 +36,7 @@ export function SetRow({ set, index, workingIndex, tracking, previous, onChange,
   const { t } = useTranslation();
   const { colors, spacing, radii } = useTheme();
   const unit = useSettingsStore((s) => s.weightUnit);
+  const effortScale = useSettingsStore((s) => s.effortScale);
   const haptics = useHaptics();
   const n = index + 1;
 
@@ -53,7 +55,10 @@ export function SetRow({ set, index, workingIndex, tracking, previous, onChange,
     return '—';
   })();
 
+  const showEffort = set.completed && effortScale !== 'off' && set.setType !== 'warmup';
+
   return (
+    <View>
     <View
       style={{
         flexDirection: 'row',
@@ -104,6 +109,7 @@ export function SetRow({ set, index, workingIndex, tracking, previous, onChange,
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: set.completed, disabled: !completable && !set.completed }}
+        aria-checked={set.completed}
         accessibilityLabel={set.completed ? t('workout.markUndone', { n }) : t('workout.markDone', { n })}
         disabled={!completable && !set.completed}
         onPress={() => {
@@ -127,6 +133,49 @@ export function SetRow({ set, index, workingIndex, tracking, previous, onChange,
         <Icon name="checkmark" size={22} color={set.completed ? colors.textOnAccent : colors.textSecondary} />
       </Pressable>
       <IconButton icon="close" size={18} color={colors.textSecondary} accessibilityLabel={t('workout.removeSet', { n })} onPress={onRemove} />
+    </View>
+    {showEffort ? (
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: 32 + 6 + spacing.xs, paddingBottom: spacing.xs }}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t(`workout.effort.${effortScale}Label`, { n })}
+      >
+        <AppText variant="caption" tone="secondary" style={{ width: 34, fontWeight: '700' }}>
+          {t(`workout.effort.${effortScale}`)}
+        </AppText>
+        {effortOptions(effortScale).map((value) => {
+          const selected = currentEffort(effortScale, set) === value;
+          const label = effortScale === 'rir' && value === 5 ? '5+' : String(value);
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              aria-checked={selected}
+              accessibilityLabel={`${t(`workout.effort.${effortScale}`)} ${label}`}
+              hitSlop={{ top: 6, bottom: 6 }}
+              onPress={() => {
+                haptics.light();
+                onChange(effortPatch(effortScale, value, set));
+              }}
+              style={{
+                flex: 1,
+                maxWidth: 52,
+                height: 34,
+                borderRadius: radii.pill,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: selected ? colors.accent : colors.surfaceElevated,
+              }}
+            >
+              <AppText variant="caption" tabular style={{ fontWeight: '800', color: selected ? colors.textOnAccent : colors.textPrimary }}>
+                {label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+    ) : null}
     </View>
   );
 }

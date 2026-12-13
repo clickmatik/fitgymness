@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { syncKvStorage } from '@/lib/kvStorage';
 
+import type { EffortScale } from '@/features/workouts/domain/effort';
 import type { WeightUnit } from '@/lib/units';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -17,6 +18,8 @@ export interface SettingsState {
   /** Calorie-free and weight-free mode (FITGYMNESS_MASTER §5.1). */
   wellbeingMode: boolean;
   defaultRestSeconds: number;
+  /** Per-set effort input shown on completed sets. */
+  effortScale: EffortScale;
   setDisplayName: (name: string) => void;
   setThemePreference: (value: ThemePreference) => void;
   setLanguage: (value: LanguagePreference) => void;
@@ -24,6 +27,7 @@ export interface SettingsState {
   setHapticsEnabled: (value: boolean) => void;
   setWellbeingMode: (value: boolean) => void;
   setDefaultRestSeconds: (value: number) => void;
+  setEffortScale: (value: EffortScale) => void;
 }
 
 /** Local device preferences. Will sync to the user profile once auth exists (Phase 1). */
@@ -37,6 +41,7 @@ export const useSettingsStore = create<SettingsState>()(
       hapticsEnabled: true,
       wellbeingMode: false,
       defaultRestSeconds: 90,
+      effortScale: 'rir',
       setDisplayName: (displayName) => set({ displayName: displayName.slice(0, 40) }),
       setThemePreference: (themePreference) => set({ themePreference }),
       setLanguage: (language) => set({ language }),
@@ -45,6 +50,7 @@ export const useSettingsStore = create<SettingsState>()(
       setWellbeingMode: (wellbeingMode) => set({ wellbeingMode }),
       setDefaultRestSeconds: (defaultRestSeconds) =>
         set({ defaultRestSeconds: Math.min(600, Math.max(15, Math.round(defaultRestSeconds))) }),
+      setEffortScale: (effortScale) => set({ effortScale }),
     }),
     {
       name: 'fitgymness.settings',

@@ -71,6 +71,21 @@ export default function SettingsScreen() {
             segments={REST_OPTIONS.map((sec) => ({ value: String(sec), label: formatDuration(sec) }))}
           />
         </Labeled>
+        <Labeled label={t('settings.effortScale')}>
+          <SegmentedControl
+            accessibilityLabel={t('settings.effortScale')}
+            value={s.effortScale}
+            onChange={s.setEffortScale}
+            segments={[
+              { value: 'rir', label: t('workout.effort.rir') },
+              { value: 'rpe', label: t('workout.effort.rpe') },
+              { value: 'off', label: t('settings.effortOff') },
+            ]}
+          />
+          <AppText variant="caption" tone="secondary">
+            {t('settings.effortHelp')}
+          </AppText>
+        </Labeled>
         <ToggleRow label={t('settings.haptics')} value={s.hapticsEnabled} onChange={s.setHapticsEnabled} />
         <FeatureRow icon="barbell-outline" title={t('settings.editPreferences')} onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })} />
       </Card>
