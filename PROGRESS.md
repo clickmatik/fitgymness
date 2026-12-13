@@ -98,3 +98,28 @@ Phase 1, slice 1: **Supabase foundation + onboarding (local-first)** — create 
 
 ### Recommended next action
 After the hosted project exists: verify sign-up → onboarding → workout → sync on a real phone, then build **pull sync / restore on a new device** and **password reset**. Without credentials, continue with **routines + RIR/RPE inputs + rest-timer notifications**.
+
+---
+
+## Session 3 — 2026-12-13 — Phase 1: routines + RIR/RPE
+
+### Completed
+- **Routines**: create / edit / delete (name, exercises, target sets 1–10, rep range, rest per exercise); listed in the Gym tab with one-tap **Start**. Starting a routine creates the workout with the planned sets **pre-filled from what the user did last time** (same set position → last working set → bottom of rep range; weight never invented). Target line ("Objetivo: 3 series × 6–10") shown in the logger; rest timer uses the routine's rest for that exercise. **Save as routine** from the workout summary. Unsaved-changes guard in the editor.
+- **RIR / RPE per set**: after completing a working set, a compact chip row lets the user log RIR (0–5+) or RPE (6–10); scale chosen in Settings (default RIR, can be turned off). Only the entered value is stored — no conversion between scales.
+- Local SQLite migration 3 + server migration `20261214000001_routines.sql` (RLS, composite FKs so a session can only reference the user's own routine, LWW triggers). Sync engine now pushes routines before sessions.
+- Docs: founder Supabase steps corrected to the current dashboard (Sign In / Providers, Connect button, publishable key).
+- Accessibility fix: checked state of the set checkbox and effort radios is now exposed on web too (`aria-checked`).
+
+### Test results (executed this session)
+- typecheck, lint: pass. `npm test`: **13 suites, 70 tests passing** (new: routine domain ×7, effort ×2, routine repository ×4, routine sync ×1).
+- `npm run test:db`: **27 RLS/integrity checks passing** (new: routine isolation, cross-user routine links rejected, inverted rep range rejected).
+- Web E2E (routines): empty state, name validation, rep range normalisation, routine listed, discard guard, RIR chips, save-as-routine, start routine with pre-filled 80 kg × 8/6, target line, RIR persisted after reload, 0 console errors. Phase 0 workout E2E re-run: pass.
+- **Not tested:** native device; routine sync against a real Supabase project.
+
+### Known limitations
+- Progression suggestions (e.g. "add 2.5 kg") not implemented — pre-fill only repeats last time.
+- Rest timer still has no background notification (needs `expo-notifications` + dev build decision).
+- Routine pull/restore on a new device depends on pull sync (planned).
+
+### Recommended next action
+Founder: connect the Supabase project (apply BOTH migrations) and test on a phone. Next build slice: **pull sync / restore on a new device + password reset**, or, without credentials, **rest-timer notifications + progress charts per exercise**.

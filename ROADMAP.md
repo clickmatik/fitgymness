@@ -4,7 +4,7 @@ Statuses: **Planned** · **In progress** · **Implemented** (code exists, not fu
 Priority: P0 (must, current phase) · P1 (next) · P2 (later).
 Full feature definitions: `FITGYMNESS_MASTER.md`. Session log: `PROGRESS.md`.
 
-_Last updated: 2026-12-13 (session 2)._
+_Last updated: 2026-12-13 (session 3)._
 
 ---
 
@@ -41,11 +41,13 @@ _Last updated: 2026-12-13 (session 2)._
 | Home dashboard v1 (real cards, reorder/hide) | In progress | P1 | diary, workouts | No fabricated data. |
 | Exercise library v1 (filters, detail, favorites, custom) | In progress (search + muscle filter, 30 seed exercises) | P0 | — | Licensed media only; unverified content labelled. |
 | Workout logging — core sets/reps/weight/kg-lb/warm-up/drop/failure | Tested | P0 | — | See Phase 0. |
-| Workout logging — RIR/RPE inputs, supersets, unilateral UI, notes per exercise | Planned (schema columns for RIR/RPE exist) | P0 | — | Editable per set. |
+| Workout logging — RIR/RPE per set (user picks scale in Settings) | Tested (domain tests + web E2E) | P0 | — | Editable per set. |
+| Workout logging — supersets, unilateral UI, notes per exercise | Planned | P1 | — | Editable per set. |
 | Rest timer (auto + manual, background notification) | In progress (auto in-app timer, +15 s, skip) | P0 | notifications | Fires when app backgrounded. |
 | Personal records (detection) | Tested | P0 | — | Domain tests pass. |
 | Personal records (stored table + PR history screen) | Planned | P1 | — | Recomputed on edit/delete. |
-| Routine creation & templates | Planned | P0 | library | Start workout from routine. |
+| Routines — create/edit/delete, target sets/reps/rest, start from routine (pre-filled from last time), save workout as routine, sync push | Tested (domain + repository + sync tests, RLS tests, web E2E) | P0 | library | Start workout from routine. |
+| Routines — weekly calendar, folders, sharing, program templates | Planned | P1 | routines | — |
 | Basic nutrition diary (manual, search) | Planned | P0 | food data source | Raw/cooked explicit; offline recent foods. |
 | Nutritional calculator (BMR/TDEE/macros, safety floors) | Planned | P0 | profile | Reference-value tests. |
 | Basic statistics | In progress (totals + history list) | P1 | — | — |
