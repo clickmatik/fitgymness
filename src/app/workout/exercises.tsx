@@ -8,12 +8,13 @@ import { AppText, Chip, Icon } from '@/components/ui';
 import { SEED_EXERCISES } from '@/features/exercises/data/seedExercises';
 import { exerciseName, filterExercises } from '@/features/exercises/domain/catalog';
 import type { MuscleGroup } from '@/features/exercises/domain/types';
+import { useRoutineDraftStore } from '@/features/routines/state/routineStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const MUSCLE_FILTERS: MuscleGroup[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core', 'cardio'];
 
-/** Exercise library. mode=add adds the tapped exercise to the active workout; mode=browse just lists. */
+/** Exercise library. mode=add → active workout; mode=routine → routine editor draft; mode=browse just lists. */
 export default function ExercisePickerScreen() {
   const { t, i18n } = useTranslation();
   const { colors, spacing, radii, typography } = useTheme();
@@ -23,7 +24,8 @@ export default function ExercisePickerScreen() {
   const active = useWorkoutStore((s) => s.active);
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | null>(null);
-  const canAdd = mode === 'add' && !!active;
+  const addToRoutine = useRoutineDraftStore((s) => s.addExercise);
+  const canAdd = (mode === 'add' && !!active) || mode === 'routine';
 
   const results = useMemo(() => {
     const list = filterExercises(SEED_EXERCISES, { query, muscle });
@@ -77,7 +79,8 @@ export default function ExercisePickerScreen() {
               accessibilityLabel={canAdd ? t('library.add', { name }) : `${name}. ${subtitle}`}
               disabled={!canAdd}
               onPress={async () => {
-                await addExercise(item.id);
+                if (mode === 'routine') addToRoutine(item.id);
+                else await addExercise(item.id);
                 router.back();
               }}
               style={({ pressed }) => ({

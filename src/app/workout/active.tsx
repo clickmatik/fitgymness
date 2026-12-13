@@ -29,6 +29,7 @@ export default function ActiveWorkoutScreen() {
   const setSessionNotes = useWorkoutStore((s) => s.setSessionNotes);
   const unit = useSettingsStore((s) => s.weightUnit);
   const restSeconds = useSettingsStore((s) => s.defaultRestSeconds);
+  const targets = useWorkoutStore((s) => s.targets);
   const elapsed = useElapsed(active?.startedAt ?? null);
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -117,7 +118,7 @@ export default function ActiveWorkoutScreen() {
               title={exerciseName(getExercise(we.exerciseId), i18n.language)}
               isFirst={i === 0}
               isLast={i === active.exercises.length - 1}
-              onSetCompleted={() => setRestEndsAt(Date.now() + restSeconds * 1000)}
+              onSetCompleted={(exerciseId) => setRestEndsAt(Date.now() + (targets[exerciseId]?.restSeconds ?? restSeconds) * 1000)}
             />
           ))
         )}

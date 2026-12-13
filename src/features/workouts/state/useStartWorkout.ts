@@ -13,3 +13,16 @@ export function useStartWorkout() {
     router.push('/workout/active');
   };
 }
+
+/** Starts a workout from a routine (or resumes the active one) and opens the logger. */
+export function useStartRoutine() {
+  const startFromRoutine = useWorkoutStore((s) => s.startFromRoutine);
+  const active = useWorkoutStore((s) => s.active);
+  return async (routineId: string): Promise<'started' | 'busy' | 'failed'> => {
+    if (active) return 'busy';
+    const ok = await startFromRoutine(routineId);
+    if (!ok) return 'failed';
+    router.push('/workout/active');
+    return 'started';
+  };
+}

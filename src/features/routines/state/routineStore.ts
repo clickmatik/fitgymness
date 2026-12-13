@@ -1,0 +1,118 @@
+import { create } from 'zustand';
+
+import { getDb } from '@/db/client';
+import { newId } from '@/lib/id';
+
+import { RoutineRepository } from '../data/routineRepository';
+import { moveItem, reindex, routineExercisesFromSession } from '../domain/routine';
+import type { Routine, RoutineDraft, RoutineExercise, RoutineSummary } from '../domain/types';
+import type { WorkoutSession } from '@/features/workouts/domain/types';
+
+let repoPromise: Promise<RoutineRepository> | null = null;
+export function getRoutineRepository(): Promise<RoutineRepository> {
+  if (!repoPromise) {
+    repoPromise = getDb().then((db) => new RoutineRepository(db));
+    repoPromise.catch(() => {
+      repoPromise = null;
+    });
+  }
+  return repoPromise;
+}
+
+interface RoutineListState {
+  routines: RoutineSummary[];
+  loaded: boolean;
+  error: boolean;
+  refresh: () => Promise<void>;
+  get: (id: string) => Promise<Routine | null>;
+  save: (draft: RoutineDraft) => Promise<string | null>;
+  remove: (id: string) => Promise<void>;
+  /** Creates a routine from a finished workout; returns its id (null if nothing was completed). */
+  createFromSession: (session: WorkoutSession) => Promise<string | null>;
+}
+
+export const useRoutineStore = create<RoutineListState>()((set, get) => ({
+  routines: [],
+  loaded: false,
+  error: false,
+
+  refresh: async () => {
+    try {
+      const repo = await getRoutineRepository();
+      set({ routines: await repo.list(), loaded: true, error: false });
+    } catch {
+      set({ loaded: true, error: true });
+    }
+  },
+
+  get: async (id) => (await getRoutineRepository()).get(id),
+
+  save: async (draft) => {
+    try {
+      const id = await (await getRoutineRepository()).save(draft);
+      await get().refresh();
+      return id;
+    } catch {
+      set({ error: true });
+      return null;
+    }
+  },
+
+  remove: async (id) => {
+    await (await getRoutineRepository()).remove(id);
+    await get().refresh();
+  },
+
+  createFromSession: async (session) => {
+    const exercises = routineExercisesFromSession(session, newId);
+    if (exercises.length === 0) return null;
+    return get().save({ id: null, name: session.name, notes: '', exercises });
+  },
+}));
+
+/** Editor state, shared with the exercise picker (mode=routine). */
+interface RoutineDraftState {
+  draft: RoutineDraft;
+  dirty: boolean;
+  load: (routine: Routine | null) => void;
+  setName: (name: string) => void;
+  addExercise: (exerciseId: string) => void;
+  updateExercise: (id: string, patch: Partial<Omit<RoutineExercise, 'id' | 'position'>>) => void;
+  removeExercise: (id: string) => void;
+  moveExercise: (id: string, direction: -1 | 1) => void;
+  markSaved: () => void;
+}
+
+const EMPTY: RoutineDraft = { id: null, name: '', notes: '', exercises: [] };
+
+export const useRoutineDraftStore = create<RoutineDraftState>()((set) => ({
+  draft: EMPTY,
+  dirty: false,
+  load: (routine) =>
+    set({
+      draft: routine ? { id: routine.id, name: routine.name, notes: routine.notes, exercises: routine.exercises } : EMPTY,
+      dirty: false,
+    }),
+  setName: (name) => set((s) => ({ draft: { ...s.draft, name }, dirty: true })),
+  addExercise: (exerciseId) =>
+    set((s) => ({
+      dirty: true,
+      draft: {
+        ...s.draft,
+        exercises: [
+          ...s.draft.exercises,
+          { id: newId(), exerciseId, position: s.draft.exercises.length, targetSets: 3, repMin: 8, repMax: 12, restSeconds: null, notes: '' },
+        ],
+      },
+    })),
+  updateExercise: (id, patch) =>
+    set((s) => ({ dirty: true, draft: { ...s.draft, exercises: s.draft.exercises.map((e) => (e.id === id ? { ...e, ...patch } : e)) } })),
+  removeExercise: (id) =>
+    set((s) => ({ dirty: true, draft: { ...s.draft, exercises: reindex(s.draft.exercises.filter((e) => e.id !== id)) } })),
+  moveExercise: (id, direction) =>
+    set((s) => {
+      const index = s.draft.exercises.findIndex((e) => e.id === id);
+      return { dirty: true, draft: { ...s.draft, exercises: reindex(moveItem(s.draft.exercises, index, direction)) } };
+    }),
+  markSaved: () => set({ dirty: false }),
+}));

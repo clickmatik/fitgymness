@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, IconButton } from '@/components/ui';
+import { AppText, Button, Card, Icon, IconButton } from '@/components/ui';
 import { getExercise } from '@/features/exercises/domain/catalog';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -20,7 +20,7 @@ export function ExerciseBlock({
   title: string;
   isFirst: boolean;
   isLast: boolean;
-  onSetCompleted: () => void;
+  onSetCompleted: (exerciseId: string) => void;
 }) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -31,6 +31,7 @@ export function ExerciseBlock({
   const removeSet = useWorkoutStore((s) => s.removeSet);
   const removeExercise = useWorkoutStore((s) => s.removeExercise);
   const moveExercise = useWorkoutStore((s) => s.moveExercise);
+  const target = useWorkoutStore((s) => s.targets[workoutExercise.exerciseId]);
   const tracking = meta?.tracking ?? 'weight_reps';
 
   let working = 0;
@@ -46,6 +47,19 @@ export function ExerciseBlock({
         <IconButton icon="chevron-down" size={18} disabled={isLast} accessibilityLabel={`${t('workout.moveDown')}: ${title}`} onPress={() => void moveExercise(workoutExercise.id, 1)} />
         <IconButton icon="trash-outline" size={18} color={colors.danger} accessibilityLabel={`${t('workout.removeExercise')}: ${title}`} onPress={() => void removeExercise(workoutExercise.id)} />
       </View>
+
+      {target ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs }}>
+          <Icon name="flag-outline" size={14} color={colors.textSecondary} />
+          <AppText variant="caption" tone="secondary">
+            {t('routines.targetLine', {
+              sets: target.targetSets,
+              reps: target.repMin == null ? '' : target.repMin === target.repMax ? ` × ${target.repMin}` : ` × ${target.repMin}–${target.repMax}`,
+            })}
+            {target.restSeconds ? ` · ${t('routines.restShort', { seconds: target.restSeconds })}` : ''}
+          </AppText>
+        </View>
+      ) : null}
 
       <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: spacing.xs }} importantForAccessibility="no-hide-descendants">
         <AppText variant="overline" tone="secondary" style={{ width: 32, textAlign: 'center' }} numberOfLines={1}>
@@ -71,7 +85,7 @@ export function ExerciseBlock({
           previous={previous?.[i]}
           onChange={(patch) => void updateSet(s.id, patch)}
           onRemove={() => void removeSet(s.id)}
-          onCompleted={onSetCompleted}
+          onCompleted={() => onSetCompleted(workoutExercise.exerciseId)}
         />
       ))}
       <Button label={t('workout.addSet')} icon="add" variant="ghost" onPress={() => void addSet(workoutExercise.id)} />

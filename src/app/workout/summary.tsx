@@ -8,7 +8,9 @@ import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { completedSetCount, sessionVolumeKg, type PersonalRecord } from '@/features/workouts/domain/calculations';
 import type { WorkoutSession } from '@/features/workouts/domain/types';
+import { useRoutineStore } from '@/features/routines/state/routineStore';
 import { getWorkoutRepository, useWorkoutStore } from '@/features/workouts/state/workoutStore';
+import { notify } from '@/lib/dialogs';
 import { formatDuration, secondsBetween } from '@/lib/time';
 import { formatWeight, type WeightUnit } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -20,6 +22,18 @@ export default function WorkoutSummaryScreen() {
   const unit = useSettingsStore((s) => s.weightUnit);
   const lastFinished = useWorkoutStore((s) => s.lastFinished);
   const [session, setSession] = useState<WorkoutSession | null>(null);
+  const createFromSession = useRoutineStore((s) => s.createFromSession);
+  const [savingRoutine, setSavingRoutine] = useState(false);
+  const [savedRoutineId, setSavedRoutineId] = useState<string | null>(null);
+
+  const onSaveAsRoutine = async () => {
+    if (!session) return;
+    setSavingRoutine(true);
+    const routineId = await createFromSession(session);
+    setSavingRoutine(false);
+    if (!routineId) return notify(t('routines.saveFailed'), t('errors.database'));
+    setSavedRoutineId(routineId);
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -71,7 +85,19 @@ export default function WorkoutSummaryScreen() {
         </View>
       )}
 
-      <View style={{ marginTop: spacing.xxl }}>
+      <View style={{ marginTop: spacing.xxl, gap: spacing.md }}>
+        {session && !session.routineId ? (
+          savedRoutineId ? (
+            <Button
+              label={t('routines.savedEdit')}
+              icon="create-outline"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/routine/edit', params: { id: savedRoutineId } })}
+            />
+          ) : (
+            <Button label={t('routines.saveFromWorkout')} icon="bookmark-outline" variant="secondary" loading={savingRoutine} onPress={() => void onSaveAsRoutine()} />
+          )
+        ) : null}
         <Button label={t('summary.backHome')} size="lg" onPress={() => router.replace('/gym')} />
       </View>
     </StackScreen>
