@@ -10,3 +10,4 @@ export * from './SectionHeader';
 export * from './SegmentedControl';
 export * from './Stat';
 export * from './StatusBadge';
+export * from './TextField';

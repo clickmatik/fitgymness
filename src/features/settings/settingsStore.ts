@@ -1,6 +1,7 @@
-import Storage from 'expo-sqlite/kv-store';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+
+import { syncKvStorage } from '@/lib/kvStorage';
 
 import type { WeightUnit } from '@/lib/units';
 
@@ -48,7 +49,7 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'fitgymness.settings',
       version: 1,
-      storage: createJSONStorage(() => Storage),
+      storage: createJSONStorage(() => syncKvStorage),
     },
   ),
 );

@@ -1,7 +1,10 @@
+import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useTranslation } from 'react-i18next';
 
 import { Icon, type IconName } from '@/components/ui';
+import { useProfileStore } from '@/features/onboarding/state/profileStore';
+import { useStoresHydrated } from '@/lib/useStoresHydrated';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const TAB_ICONS: Record<string, { active: IconName; inactive: IconName }> = {
@@ -16,6 +19,10 @@ const TAB_ICONS: Record<string, { active: IconName; inactive: IconName }> = {
 export default function TabLayout() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const hydrated = useStoresHydrated();
+  const onboarded = useProfileStore((s) => !!s.onboardingCompletedAt);
+  if (!hydrated) return null; // wait for saved profile before deciding (web loads storage async)
+  if (!onboarded) return <Redirect href="/onboarding" />;
   return (
     <Tabs
       screenOptions={({ route }) => ({
