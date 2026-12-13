@@ -1,9 +1,13 @@
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
+import { AppState } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { useAuthStore } from '@/features/auth/state/authStore';
+import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { useSyncStore } from '@/features/sync/state/syncStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 // Importing the i18n module also initializes i18next before the first render.
 import { resolveLanguage } from '@/i18n';
@@ -33,6 +37,8 @@ function RootNavigator() {
     void initWorkouts();
   }, [initWorkouts]);
 
+  useSyncTriggers();
+
   const navTheme = useMemo(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
     return {
@@ -60,6 +66,8 @@ function RootNavigator() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="auth" options={{ title: t('auth.title'), presentation: 'modal' }} />
         <Stack.Screen name="profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="workout/active" options={{ title: t('workout.title'), presentation: 'fullScreenModal', gestureEnabled: false }} />
@@ -67,5 +75,44 @@ function RootNavigator() {
         <Stack.Screen name="workout/summary" options={{ title: t('summary.title'), presentation: 'fullScreenModal', gestureEnabled: false, headerBackVisible: false }} />
       </Stack>
     </NavigationThemeProvider>
+  );
+}
+
+/** Starts auth and runs sync on sign-in, app foreground and finished workouts. */
+function useSyncTriggers() {
+  const initAuth = useAuthStore((s) => s.init);
+  const userId = useAuthStore((s) => s.session?.user.id ?? null);
+  const lastFinished = useWorkoutStore((s) => s.lastFinished);
+  const syncNow = useSyncStore((s) => s.syncNow);
+  const refreshPending = useSyncStore((s) => s.refreshPending);
+
+  useEffect(() => initAuth(), [initAuth]);
+
+  useEffect(() => {
+    void syncNow();
+  }, [userId, lastFinished, syncNow]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void syncNow();
+      else void refreshPending();
+    });
+    return () => sub.remove();
+  }, [syncNow, refreshPending]);
+
+  // Profile-relevant settings changes must reach the server profile.
+  useEffect(
+    () =>
+      useSettingsStore.subscribe((now, prev) => {
+        if (
+          now.displayName !== prev.displayName ||
+          now.language !== prev.language ||
+          now.weightUnit !== prev.weightUnit ||
+          now.wellbeingMode !== prev.wellbeingMode
+        ) {
+          useProfileStore.getState().markProfileDirty();
+        }
+      }),
+    [],
   );
 }

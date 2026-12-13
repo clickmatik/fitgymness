@@ -59,6 +59,16 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_sets_wex ON workout_sets (workout_exercise_id, position);
   `,
+  // 2 — sync bookkeeping (which account owns this device's data, last push)
+  `
+  CREATE TABLE IF NOT EXISTS sync_meta (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_sessions_sync ON workout_sessions (sync_status, updated_at);
+  CREATE INDEX IF NOT EXISTS idx_wex_sync ON workout_exercises (sync_status, updated_at);
+  CREATE INDEX IF NOT EXISTS idx_sets_sync ON workout_sets (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

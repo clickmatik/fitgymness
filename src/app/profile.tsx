@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import { TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, FeatureRow, StackScreen, StatusBadge } from '@/components/ui';
+import { AppText, FeatureRow, StackScreen } from '@/components/ui';
 import { PRICING } from '@/config/pricing';
+import { AccountSection } from '@/features/auth/components/AccountSection';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -14,12 +15,7 @@ export default function ProfileScreen() {
   const setDisplayName = useSettingsStore((s) => s.setDisplayName);
   return (
     <StackScreen>
-      <Card style={{ gap: spacing.sm }}>
-        <StatusBadge kind="notConnected" label={t('profile.guest')} />
-        <AppText variant="caption" tone="secondary">
-          {t('profile.guestBody')}
-        </AppText>
-      </Card>
+      <AccountSection />
 
       <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
         <AppText variant="overline" tone="secondary" uppercase>
@@ -39,6 +35,7 @@ export default function ProfileScreen() {
 
       <View style={{ marginTop: spacing.xl }}>
         <FeatureRow icon="settings-outline" title={t('profile.settings')} onPress={() => router.push('/settings')} />
+        <FeatureRow icon="barbell-outline" title={t('settings.editPreferences')} onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })} />
         <FeatureRow icon="people-outline" title={t('profile.friends')} description={t('profile.friendsPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 5 }) }} />
         <FeatureRow
           icon="star-outline"

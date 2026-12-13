@@ -1,0 +1,91 @@
+import type { Db, SqlValue } from '@/db/types';
+
+/** Destination for uploads (Supabase in the app, a fake in tests). Must throw on failure. */
+export interface RemoteSink {
+  upsert(table: SyncTable, rows: Record<string, unknown>[]): Promise<void>;
+}
+
+export type SyncTable = 'workout_sessions' | 'workout_exercises' | 'workout_sets';
+
+/** Parents before children so composite foreign keys always resolve on the server. */
+export const SYNC_ORDER: readonly SyncTable[] = ['workout_sessions', 'workout_exercises', 'workout_sets'];
+
+const COLUMNS: Record<SyncTable, readonly string[]> = {
+  workout_sessions: ['id', 'name', 'status', 'started_at', 'ended_at', 'notes', 'created_at', 'updated_at', 'deleted_at'],
+  workout_exercises: ['id', 'session_id', 'exercise_id', 'position', 'notes', 'created_at', 'updated_at', 'deleted_at'],
+  workout_sets: [
+    'id', 'workout_exercise_id', 'position', 'set_type', 'weight_kg', 'reps', 'duration_seconds', 'distance_meters',
+    'rir', 'rpe', 'completed', 'completed_at', 'created_at', 'updated_at', 'deleted_at',
+  ],
+};
+
+/** SQLite row → server row. `user_id` is never sent: the server sets it from the JWT. */
+export function toRemoteRow(table: SyncTable, row: Record<string, SqlValue>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const col of COLUMNS[table]) out[col] = row[col] ?? null;
+  if (table === 'workout_sets') out.completed = row.completed === 1;
+  return out;
+}
+
+export interface PushResult {
+  pushed: number;
+  /** Rows edited locally while their upload was in flight; they stay pending for the next run. */
+  requeued: number;
+}
+
+/**
+ * Uploads every locally pending row. Idempotent: rows are upserted by their
+ * client UUID, and the server ignores updates older than what it stores.
+ * A row is marked synced only if it was not edited during the upload.
+ * On any error, nothing further is marked and the error propagates.
+ */
+export async function pushPending(db: Db, sink: RemoteSink, batchSize = 200): Promise<PushResult> {
+  let pushed = 0;
+  let requeued = 0;
+  for (const table of SYNC_ORDER) {
+    const seen = new Set<string>();
+    for (;;) {
+      const rows = await db.getAllAsync<Record<string, SqlValue>>(
+        `SELECT * FROM ${table} WHERE sync_status = 'pending' ORDER BY updated_at ASC, id ASC LIMIT ?`,
+        [batchSize],
+      );
+      const fresh = rows.filter((r) => !seen.has(String(r.id)));
+      if (fresh.length === 0) break;
+      await sink.upsert(table, fresh.map((r) => toRemoteRow(table, r)));
+      for (const r of fresh) {
+        seen.add(String(r.id));
+        const res = await db.runAsync(
+          `UPDATE ${table} SET sync_status = 'synced' WHERE id = ? AND updated_at = ? AND sync_status = 'pending'`,
+          [r.id ?? null, r.updated_at ?? null],
+        );
+        if (res.changes === 1) pushed += 1;
+        else requeued += 1;
+      }
+    }
+  }
+  return { pushed, requeued };
+}
+
+export async function countPending(db: Db): Promise<number> {
+  let total = 0;
+  for (const table of SYNC_ORDER) {
+    const row = await db.getFirstAsync<{ c: number }>(`SELECT COUNT(*) AS c FROM ${table} WHERE sync_status = 'pending'`, []);
+    total += row?.c ?? 0;
+  }
+  return total;
+}
+
+export async function getMeta(db: Db, key: string): Promise<string | null> {
+  const row = await db.getFirstAsync<{ value: string | null }>('SELECT value FROM sync_meta WHERE key = ?', [key]);
+  return row?.value ?? null;
+}
+
+export async function setMeta(db: Db, key: string, value: string | null): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO sync_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    [key, value],
+  );
+}
+
+export const META_OWNER = 'owner_user_id';
+export const META_LAST_PUSH = 'last_push_at';

@@ -1,8 +1,10 @@
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { Pressable, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, SectionHeader, SegmentedControl, StackScreen } from '@/components/ui';
+import { AppText, Card, FeatureRow, SectionHeader, SegmentedControl, StackScreen } from '@/components/ui';
+import { AccountSection } from '@/features/auth/components/AccountSection';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatDuration } from '@/lib/time';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -17,6 +19,9 @@ export default function SettingsScreen() {
 
   return (
     <StackScreen>
+      <SectionHeader title={t('settings.account')} />
+      <AccountSection showDanger />
+
       <SectionHeader title={t('settings.appearance')} />
       <Card style={{ gap: spacing.lg }}>
         <Labeled label={t('settings.theme')}>
@@ -67,6 +72,7 @@ export default function SettingsScreen() {
           />
         </Labeled>
         <ToggleRow label={t('settings.haptics')} value={s.hapticsEnabled} onChange={s.setHapticsEnabled} />
+        <FeatureRow icon="barbell-outline" title={t('settings.editPreferences')} onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })} />
       </Card>
 
       <SectionHeader title={t('settings.wellbeing')} />
