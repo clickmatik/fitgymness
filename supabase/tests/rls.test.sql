@@ -1,0 +1,166 @@
+-- RLS & integrity tests. Each block raises on failure (psql ON_ERROR_STOP).
+\set alice '''11111111-1111-1111-1111-111111111111'''
+\set bob   '''22222222-2222-2222-2222-222222222222'''
+
+insert into auth.users (id, email) values (:alice, 'alice@example.test'), (:bob, 'bob@example.test');
+
+-- Helper: run as an authenticated user / as anon.
+create function pg_temp.as_user(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', uid::text, true);
+end $$;
+create function pg_temp.as_anon() returns void language plpgsql as $$
+begin
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
+create function pg_temp.check(ok boolean, msg text) returns void language plpgsql as $$
+begin
+  if not coalesce(ok, false) then raise exception 'FAILED: %', msg; end if;
+  raise notice 'ok - %', msg;
+end $$;
+
+-- 1. Sign-up trigger created profiles
+select pg_temp.check((select count(*) from public.profiles) = 2, 'profiles auto-created on sign-up');
+
+-- 2. Alice can read/update only her own profile
+begin;
+select pg_temp.as_user(:alice);
+select pg_temp.check((select count(*) from public.profiles) = 1, 'alice sees exactly one profile');
+update public.profiles set display_name = 'Hacked', updated_at = now() + interval '1 hour' where id = :bob;
+select pg_temp.as_user(:alice);
+update public.profiles set display_name = 'Alice', birth_date = '1990-05-01', updated_at = now() where id = :alice;
+commit;
+select pg_temp.check((select display_name from public.profiles where id = :bob) = '', 'alice cannot modify bob profile');
+select pg_temp.check((select display_name from public.profiles where id = :alice) = 'Alice', 'alice can update own profile');
+
+-- 3. Adult-only enforcement
+do $$
+begin
+  begin
+    update public.profiles set birth_date = current_date - interval '17 years', updated_at = now() + interval '2 hours'
+      where id = '11111111-1111-1111-1111-111111111111';
+    raise exception 'FAILED: minor birth date accepted';
+  exception when check_violation then
+    raise notice 'ok - under-18 birth date rejected';
+  end;
+end $$;
+
+-- 4. Anonymous clients see nothing and cannot write
+begin;
+select pg_temp.as_anon();
+do $$
+begin
+  begin
+    perform count(*) from public.profiles;
+    raise exception 'FAILED: anon could read profiles';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read profiles';
+  end;
+end $$;
+commit;
+
+-- 5. Workout ownership
+begin;
+select pg_temp.as_user(:alice);
+insert into public.workout_sessions (id, name, status, started_at, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000001', 'Push', 'active', now(), now(), now());
+insert into public.workout_exercises (id, session_id, exercise_id, position, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'barbell_bench_press', 0, now(), now());
+insert into public.workout_sets (id, workout_exercise_id, position, set_type, weight_kg, reps, completed, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000002', 0, 'working', 80, 8, true, now(), now());
+commit;
+select pg_temp.check((select user_id from public.workout_sessions where id = 'aaaaaaaa-0000-0000-0000-000000000001') = :alice, 'user_id defaults to auth.uid()');
+
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.workout_sessions) = 0, 'bob cannot see alice sessions');
+select pg_temp.check((select count(*) from public.workout_sets) = 0, 'bob cannot see alice sets');
+update public.workout_sets set weight_kg = 1, updated_at = now() + interval '1 day';
+delete from public.workout_sessions;
+commit;
+select pg_temp.check((select weight_kg from public.workout_sets where id = 'aaaaaaaa-0000-0000-0000-000000000003') = 80, 'bob cannot update alice sets');
+select pg_temp.check((select count(*) from public.workout_sessions) = 1, 'bob cannot delete alice sessions');
+
+-- 6. Bob cannot attach rows to Alice's session, nor spoof user_id
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.workout_exercises (id, session_id, exercise_id, position, created_at, updated_at)
+      values ('bbbbbbbb-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'back_squat', 1, now(), now());
+    raise exception 'FAILED: bob attached an exercise to alice session';
+  exception when foreign_key_violation then
+    raise notice 'ok - cross-user parent rejected by composite FK';
+  end;
+  begin
+    insert into public.workout_sessions (id, user_id, name, status, started_at, created_at, updated_at)
+      values ('bbbbbbbb-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'Spoof', 'active', now(), now(), now());
+    raise exception 'FAILED: bob inserted a row owned by alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - spoofed user_id rejected by RLS';
+  end;
+  perform set_config('role', 'postgres', true);
+end $$;
+
+-- 7. Last-writer-wins: stale updates are ignored, idempotent upsert works
+begin;
+select pg_temp.as_user(:alice);
+insert into public.workout_sets (id, workout_exercise_id, position, set_type, weight_kg, reps, completed, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000002', 0, 'working', 85, 8, true, now(), '2000-01-01')
+  on conflict (id) do update set weight_kg = excluded.weight_kg, updated_at = excluded.updated_at;
+commit;
+select pg_temp.check((select weight_kg from public.workout_sets where id = 'aaaaaaaa-0000-0000-0000-000000000003') = 80, 'stale upsert ignored');
+begin;
+select pg_temp.as_user(:alice);
+insert into public.workout_sets (id, workout_exercise_id, position, set_type, weight_kg, reps, completed, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000002', 0, 'working', 85, 8, true, now(), now() + interval '1 minute')
+  on conflict (id) do update set weight_kg = excluded.weight_kg, updated_at = excluded.updated_at;
+commit;
+select pg_temp.check((select weight_kg from public.workout_sets where id = 'aaaaaaaa-0000-0000-0000-000000000003') = 85, 'newer upsert applied');
+select pg_temp.check((select count(*) from public.workout_sets) = 1, 'upsert retries never duplicate rows');
+
+-- 8. Consents are append-only
+begin;
+select pg_temp.as_user(:alice);
+insert into public.consents (consent_type, granted, document_version) values ('privacy_policy', true, '2026-12-draft');
+update public.consents set granted = false;
+delete from public.consents;
+commit;
+select pg_temp.check((select bool_and(granted) from public.consents) and (select count(*) from public.consents) = 1, 'consents cannot be edited or deleted');
+
+-- 9. Value constraints
+do $$
+begin
+  begin
+    insert into public.workout_sets (id, user_id, workout_exercise_id, position, set_type, reps, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000002', 1, 'working', -3, now(), now());
+    raise exception 'FAILED: negative reps accepted';
+  exception when check_violation then
+    raise notice 'ok - negative reps rejected';
+  end;
+end $$;
+
+-- 10. Account deletion cascades and only affects the caller
+do $$
+begin
+  begin
+    perform set_config('role', 'anon', true);
+    perform public.delete_my_account();
+    raise exception 'FAILED: anon could call delete_my_account';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot delete accounts';
+  end;
+  perform set_config('role', 'postgres', true);
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+select public.delete_my_account();
+commit;
+select pg_temp.check((select count(*) from auth.users) = 1, 'only alice account deleted');
+select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (select count(*) from public.workout_sets) = 0
+  and (select count(*) from public.consents) = 0 and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
+
+select 'ALL RLS TESTS PASSED' as result;
