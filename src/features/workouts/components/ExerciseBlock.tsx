@@ -1,0 +1,88 @@
+import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { AppText, Button, Card, IconButton } from '@/components/ui';
+import { getExercise } from '@/features/exercises/domain/catalog';
+import { useTheme } from '@/theme/ThemeProvider';
+
+import type { WorkoutExercise } from '../domain/types';
+import { useWorkoutStore } from '../state/workoutStore';
+import { SetRow } from './SetRow';
+
+export function ExerciseBlock({
+  workoutExercise,
+  title,
+  isFirst,
+  isLast,
+  onSetCompleted,
+}: {
+  workoutExercise: WorkoutExercise;
+  title: string;
+  isFirst: boolean;
+  isLast: boolean;
+  onSetCompleted: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors, spacing } = useTheme();
+  const meta = getExercise(workoutExercise.exerciseId);
+  const previous = useWorkoutStore((s) => s.previous[workoutExercise.exerciseId]);
+  const addSet = useWorkoutStore((s) => s.addSet);
+  const updateSet = useWorkoutStore((s) => s.updateSet);
+  const removeSet = useWorkoutStore((s) => s.removeSet);
+  const removeExercise = useWorkoutStore((s) => s.removeExercise);
+  const moveExercise = useWorkoutStore((s) => s.moveExercise);
+  const tracking = meta?.tracking ?? 'weight_reps';
+
+  let working = 0;
+  const workingIndexes = workoutExercise.sets.map((s) => (s.setType === 'working' ? ++working : null));
+
+  return (
+    <Card style={{ gap: spacing.sm, paddingHorizontal: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <AppText variant="heading" tone="accent" style={{ flex: 1, paddingLeft: spacing.xs }} accessibilityRole="header" numberOfLines={2}>
+          {title}
+        </AppText>
+        <IconButton icon="chevron-up" size={18} disabled={isFirst} accessibilityLabel={`${t('workout.moveUp')}: ${title}`} onPress={() => void moveExercise(workoutExercise.id, -1)} />
+        <IconButton icon="chevron-down" size={18} disabled={isLast} accessibilityLabel={`${t('workout.moveDown')}: ${title}`} onPress={() => void moveExercise(workoutExercise.id, 1)} />
+        <IconButton icon="trash-outline" size={18} color={colors.danger} accessibilityLabel={`${t('workout.removeExercise')}: ${title}`} onPress={() => void removeExercise(workoutExercise.id)} />
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: spacing.xs }} importantForAccessibility="no-hide-descendants">
+        <AppText variant="overline" tone="secondary" style={{ width: 32, textAlign: 'center' }} numberOfLines={1}>
+          #
+        </AppText>
+        <AppText variant="overline" tone="secondary" style={{ width: 58 }} numberOfLines={1}>
+          {t('workout.previousShort').toUpperCase()}
+        </AppText>
+        {tracking === 'weight_reps' ? <ColHeader label={t('workout.weight')} /> : null}
+        {tracking === 'weight_reps' || tracking === 'bodyweight_reps' ? <ColHeader label={t('workout.reps')} /> : null}
+        {tracking === 'distance_duration' ? <ColHeader label={t('workout.distance')} /> : null}
+        {tracking === 'duration' || tracking === 'distance_duration' ? <ColHeader label={t('workout.time')} /> : null}
+        <View style={{ width: 44 + 44 }} />
+      </View>
+
+      {workoutExercise.sets.map((s, i) => (
+        <SetRow
+          key={s.id}
+          set={s}
+          index={i}
+          workingIndex={workingIndexes[i] ?? null}
+          tracking={tracking}
+          previous={previous?.[i]}
+          onChange={(patch) => void updateSet(s.id, patch)}
+          onRemove={() => void removeSet(s.id)}
+          onCompleted={onSetCompleted}
+        />
+      ))}
+      <Button label={t('workout.addSet')} icon="add" variant="ghost" onPress={() => void addSet(workoutExercise.id)} />
+    </Card>
+  );
+}
+
+function ColHeader({ label }: { label: string }) {
+  return (
+    <AppText variant="overline" tone="secondary" style={{ flex: 1, minWidth: 48, textAlign: 'center' }} numberOfLines={1}>
+      {label.toUpperCase()}
+    </AppText>
+  );
+}

@@ -1,0 +1,198 @@
+import { create } from 'zustand';
+
+import { getDb } from '@/db/client';
+import { getExercise } from '@/features/exercises/domain/catalog';
+
+import { WorkoutRepository, type SessionSummaryRow, type SetPatch } from '../data/workoutRepository';
+import { detectPersonalRecords, type PersonalRecord } from '../domain/calculations';
+import type { WorkoutSession, WorkoutSet } from '../domain/types';
+
+let repoPromise: Promise<WorkoutRepository> | null = null;
+export function getWorkoutRepository(): Promise<WorkoutRepository> {
+  if (!repoPromise) {
+    repoPromise = getDb().then((db) => new WorkoutRepository(db));
+    repoPromise.catch(() => {
+      repoPromise = null;
+    });
+  }
+  return repoPromise;
+}
+
+/**
+ * Serializes writes so rapid edits (typing weight/reps) reach SQLite in order.
+ */
+let writeQueue: Promise<unknown> = Promise.resolve();
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = writeQueue.then(task, task);
+  writeQueue = run.catch(() => undefined);
+  return run;
+}
+
+export interface FinishedWorkout {
+  sessionId: string;
+  records: PersonalRecord[];
+}
+
+interface WorkoutState {
+  ready: boolean;
+  error: string | null;
+  active: WorkoutSession | null;
+  /** Previous-session sets per exercise id, for the "previous" column. */
+  previous: Record<string, WorkoutSet[]>;
+  history: SessionSummaryRow[];
+  weekDates: string[];
+  lastFinished: FinishedWorkout | null;
+
+  init: () => Promise<void>;
+  refreshHistory: () => Promise<void>;
+  start: (name: string) => Promise<void>;
+  addExercise: (exerciseId: string) => Promise<void>;
+  removeExercise: (workoutExerciseId: string) => Promise<void>;
+  moveExercise: (workoutExerciseId: string, direction: -1 | 1) => Promise<void>;
+  addSet: (workoutExerciseId: string) => Promise<void>;
+  updateSet: (setId: string, patch: SetPatch) => Promise<void>;
+  removeSet: (setId: string) => Promise<void>;
+  setSessionNotes: (notes: string) => Promise<void>;
+  finish: () => Promise<FinishedWorkout | null>;
+  discard: () => Promise<void>;
+}
+
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export const useWorkoutStore = create<WorkoutState>()((set, get) => {
+  /** Re-reads the active session from SQLite (source of truth) after a write. */
+  async function reloadActive(): Promise<void> {
+    const repo = await getWorkoutRepository();
+    const active = await repo.getActiveSession();
+    set({ active });
+  }
+
+  async function loadPrevious(exerciseIds: string[], excludeSessionId: string): Promise<void> {
+    const repo = await getWorkoutRepository();
+    const missing = exerciseIds.filter((id) => !(id in get().previous));
+    if (missing.length === 0) return;
+    const entries = await Promise.all(
+      missing.map(async (id) => [id, await repo.getPreviousSets(id, excludeSessionId)] as const),
+    );
+    set({ previous: { ...get().previous, ...Object.fromEntries(entries) } });
+  }
+
+  function mutate(task: (repo: WorkoutRepository) => Promise<void>): Promise<void> {
+    return enqueue(async () => {
+      try {
+        const repo = await getWorkoutRepository();
+        await task(repo);
+        await reloadActive();
+      } catch (e) {
+        set({ error: errorMessage(e) });
+      }
+    });
+  }
+
+  return {
+    ready: false,
+    error: null,
+    active: null,
+    previous: {},
+    history: [],
+    weekDates: [],
+    lastFinished: null,
+
+    init: async () => {
+      try {
+        const repo = await getWorkoutRepository();
+        const active = await repo.getActiveSession();
+        set({ active, ready: true, error: null });
+        if (active) await loadPrevious(active.exercises.map((e) => e.exerciseId), active.id);
+        await get().refreshHistory();
+      } catch (e) {
+        set({ ready: true, error: errorMessage(e) });
+      }
+    },
+
+    refreshHistory: async () => {
+      try {
+        const repo = await getWorkoutRepository();
+        const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+        const [history, weekDates] = await Promise.all([
+          repo.listCompletedSessions(30),
+          repo.completedSessionDatesSince(weekAgo),
+        ]);
+        set({ history, weekDates });
+      } catch (e) {
+        set({ error: errorMessage(e) });
+      }
+    },
+
+    start: (name) =>
+      mutate(async (repo) => {
+        await repo.startSession(name);
+        set({ previous: {}, lastFinished: null });
+      }),
+
+    addExercise: async (exerciseId) => {
+      await mutate(async (repo) => {
+        const active = get().active ?? (await repo.getActiveSession());
+        if (!active) return;
+        const wexId = await repo.addExercise(active.id, exerciseId);
+        // Start with one set pre-filled from last time to make logging one tap away.
+        const prev = await repo.getPreviousSets(exerciseId, active.id);
+        const first = prev.find((s) => s.setType !== 'warmup') ?? prev[0];
+        await repo.addSet(wexId, first ? { weightKg: first.weightKg, reps: first.reps, durationSeconds: first.durationSeconds, distanceMeters: first.distanceMeters } : {});
+      });
+      const active = get().active;
+      if (active) await loadPrevious([exerciseId], active.id);
+    },
+
+    removeExercise: (id) => mutate((repo) => repo.removeExercise(id)),
+    moveExercise: (id, direction) => mutate((repo) => repo.moveExercise(id, direction)),
+    addSet: (id) => mutate(async (repo) => void (await repo.addSet(id))),
+    updateSet: (setId, patch) => mutate((repo) => repo.updateSet(setId, patch)),
+    removeSet: (setId) => mutate((repo) => repo.removeSet(setId)),
+    setSessionNotes: (notes) =>
+      mutate(async (repo) => {
+        const active = get().active;
+        if (active) await repo.setSessionNotes(active.id, notes);
+      }),
+
+    finish: () =>
+      enqueue(async () => {
+        const active = get().active;
+        if (!active) return null;
+        try {
+          const repo = await getWorkoutRepository();
+          // Records are computed against history BEFORE this session is marked completed.
+          const records: PersonalRecord[] = [];
+          for (const ex of active.exercises) {
+            const meta = getExercise(ex.exerciseId);
+            if (!meta) continue;
+            const history = await repo.getExerciseHistory(ex.exerciseId, active.id);
+            records.push(...detectPersonalRecords(ex.exerciseId, meta.tracking, ex.sets, history));
+          }
+          await repo.finishSession(active.id);
+          const result: FinishedWorkout = { sessionId: active.id, records };
+          set({ active: null, previous: {}, lastFinished: result });
+          await get().refreshHistory();
+          return result;
+        } catch (e) {
+          set({ error: errorMessage(e) });
+          return null;
+        }
+      }),
+
+    discard: () =>
+      enqueue(async () => {
+        const active = get().active;
+        if (!active) return;
+        try {
+          const repo = await getWorkoutRepository();
+          await repo.discardSession(active.id);
+          set({ active: null, previous: {} });
+        } catch (e) {
+          set({ error: errorMessage(e) });
+        }
+      }),
+  };
+});

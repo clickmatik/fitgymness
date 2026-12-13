@@ -1,0 +1,141 @@
+/**
+ * @jest-environment node
+ */
+import { migrate, MIGRATIONS } from '@/db/migrations';
+import { createTestDb } from '@/test/nodeSqlite';
+
+import { detectPersonalRecords } from '../../domain/calculations';
+import { WorkoutRepository } from '../workoutRepository';
+
+function setup() {
+  const db = createTestDb();
+  let n = 0;
+  let clock = Date.parse('2026-12-01T10:00:00.000Z');
+  const repo = new WorkoutRepository(db, {
+    newId: () => `id-${++n}`,
+    nowIso: () => new Date((clock += 1000)).toISOString(),
+  });
+  return { db, repo, advance: (ms: number) => (clock += ms) };
+}
+
+describe('migrations', () => {
+  it('migrates to the latest version idempotently', async () => {
+    const { db } = setup();
+    expect(await migrate(db)).toBe(MIGRATIONS.length);
+    expect(await migrate(db)).toBe(MIGRATIONS.length);
+    db.close();
+  });
+});
+
+describe('WorkoutRepository', () => {
+  it('persists a full workout and recovers the active session (app-kill recovery)', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('Push');
+    const we = await repo.addExercise(s.id, 'barbell_bench_press');
+    const set1 = await repo.addSet(we, { weightKg: 80, reps: 8 });
+    await repo.updateSet(set1, { completed: true });
+    await repo.addSet(we); // prefilled from previous set
+
+    // Simulate a fresh app start: a new repository instance over the same DB.
+    const recovered = await new WorkoutRepository(db).getActiveSession();
+    expect(recovered?.id).toBe(s.id);
+    expect(recovered?.exercises).toHaveLength(1);
+    const sets = recovered?.exercises[0]?.sets ?? [];
+    expect(sets).toHaveLength(2);
+    expect(sets[0]).toMatchObject({ weightKg: 80, reps: 8, completed: true });
+    expect(sets[0]?.completedAt).not.toBeNull();
+    expect(sets[1]).toMatchObject({ weightKg: 80, reps: 8, completed: false, setType: 'working' });
+    db.close();
+  });
+
+  it('allows only one active session', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const a = await repo.startSession('A');
+    const b = await repo.startSession('B');
+    expect(b.id).toBe(a.id);
+    db.close();
+  });
+
+  it('reorders exercises and soft-deletes sets/exercises', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('W');
+    const a = await repo.addExercise(s.id, 'back_squat');
+    const b = await repo.addExercise(s.id, 'leg_press');
+    await repo.moveExercise(b, -1);
+    let session = await repo.getSession(s.id);
+    expect(session?.exercises.map((e) => e.id)).toEqual([b, a]);
+    await repo.moveExercise(b, -1); // already first: no-op
+    const setId = await repo.addSet(a, { weightKg: 100, reps: 5 });
+    await repo.removeSet(setId);
+    await repo.removeExercise(b);
+    session = await repo.getSession(s.id);
+    expect(session?.exercises.map((e) => e.id)).toEqual([a]);
+    expect(session?.exercises[0]?.sets).toHaveLength(0);
+    const raw = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM workout_sets WHERE deleted_at IS NOT NULL', []);
+    expect(raw?.c).toBe(1);
+    db.close();
+  });
+
+  it('finishes sessions, lists history with volume, and feeds PR detection', async () => {
+    const { db, repo, advance } = setup();
+    await migrate(db);
+
+    // Session 1 — baseline
+    const s1 = await repo.startSession('Day 1');
+    const we1 = await repo.addExercise(s1.id, 'barbell_bench_press');
+    const w = await repo.addSet(we1, { weightKg: 40, reps: 10, setType: 'warmup' });
+    await repo.updateSet(w, { completed: true });
+    const a = await repo.addSet(we1, { weightKg: 100, reps: 5, setType: 'working' });
+    await repo.updateSet(a, { completed: true });
+    const incomplete = await repo.addSet(we1, { weightKg: 120, reps: 5 });
+    expect(incomplete).toBeTruthy();
+    await repo.finishSession(s1.id);
+    advance(86_400_000);
+
+    // Session 2 — heavier
+    const s2 = await repo.startSession('Day 2');
+    const we2 = await repo.addExercise(s2.id, 'barbell_bench_press');
+    const b = await repo.addSet(we2, { weightKg: 102.5, reps: 5 });
+    await repo.updateSet(b, { completed: true });
+
+    const prev = await repo.getPreviousSets('barbell_bench_press', s2.id);
+    expect(prev.map((p) => p.weightKg)).toEqual([40, 100]); // completed only, in order
+
+    const history = await repo.getExerciseHistory('barbell_bench_press', s2.id);
+    expect(history).toHaveLength(2); // warm-up included in raw history; filtered by domain
+    const current = (await repo.getSession(s2.id))?.exercises[0]?.sets ?? [];
+    const records = detectPersonalRecords('barbell_bench_press', 'weight_reps', current, history);
+    expect(records.find((r) => r.type === 'max_weight')).toMatchObject({ previousValue: 100, newValue: 102.5, delta: 2.5 });
+
+    await repo.finishSession(s2.id);
+    const list = await repo.listCompletedSessions();
+    expect(list.map((x) => x.name)).toEqual(['Day 2', 'Day 1']);
+    expect(list[1]).toMatchObject({ exerciseCount: 1, setCount: 1, volumeKg: 500 });
+    expect(await repo.getActiveSession()).toBeNull();
+    db.close();
+  });
+
+  it('discarded sessions disappear from history and active state', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('Oops');
+    await repo.discardSession(s.id);
+    expect(await repo.getActiveSession()).toBeNull();
+    expect(await repo.listCompletedSessions()).toEqual([]);
+    db.close();
+  });
+
+  it('rejects invalid values at the database level', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('W');
+    const we = await repo.addExercise(s.id, 'back_squat');
+    const id = await repo.addSet(we);
+    await expect(repo.updateSet(id, { reps: -1 })).rejects.toThrow();
+    await expect(repo.updateSet(id, { rpe: 11 })).rejects.toThrow();
+    db.close();
+  });
+});

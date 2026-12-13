@@ -1,0 +1,48 @@
+export type SetType = 'warmup' | 'working' | 'drop' | 'failure';
+export type SessionStatus = 'active' | 'completed' | 'discarded';
+
+export interface WorkoutSet {
+  id: string;
+  workoutExerciseId: string;
+  position: number;
+  setType: SetType;
+  /** Canonical kilograms. Null when not applicable/entered. */
+  weightKg: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+  rir: number | null;
+  rpe: number | null;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export interface WorkoutExercise {
+  id: string;
+  sessionId: string;
+  exerciseId: string;
+  position: number;
+  notes: string;
+  sets: WorkoutSet[];
+}
+
+export interface WorkoutSession {
+  id: string;
+  name: string;
+  status: SessionStatus;
+  startedAt: string;
+  endedAt: string | null;
+  notes: string;
+  exercises: WorkoutExercise[];
+}
+
+/** Flattened historical set used for PR detection and "previous" values. */
+export interface HistoricalSet {
+  sessionId: string;
+  exerciseId: string;
+  setType: SetType;
+  weightKg: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+  completedAt: string | null;
+}

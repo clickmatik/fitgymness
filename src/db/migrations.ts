@@ -1,0 +1,78 @@
+import type { Db } from './types';
+
+/**
+ * Ordered, append-only local schema migrations. NEVER edit a migration that has
+ * shipped in a build: add a new one. The version is tracked with PRAGMA user_version.
+ *
+ * Sync-ready conventions: client UUID primary keys, ISO-8601 UTC timestamps,
+ * `updated_at` on every mutable row, `deleted_at` soft deletes, and
+ * `sync_status` ('pending' | 'synced') for the future Supabase outbox.
+ */
+export const MIGRATIONS: readonly string[] = [
+  // 1 — workout logging core
+  `
+  CREATE TABLE IF NOT EXISTS workout_sessions (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('active','completed','discarded')),
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_sessions_status_started ON workout_sessions (status, started_at);
+
+  CREATE TABLE IF NOT EXISTS workout_exercises (
+    id TEXT PRIMARY KEY NOT NULL,
+    session_id TEXT NOT NULL REFERENCES workout_sessions(id) ON DELETE CASCADE,
+    exercise_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_wex_session ON workout_exercises (session_id, position);
+  CREATE INDEX IF NOT EXISTS idx_wex_exercise ON workout_exercises (exercise_id);
+
+  CREATE TABLE IF NOT EXISTS workout_sets (
+    id TEXT PRIMARY KEY NOT NULL,
+    workout_exercise_id TEXT NOT NULL REFERENCES workout_exercises(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    set_type TEXT NOT NULL CHECK (set_type IN ('warmup','working','drop','failure')),
+    weight_kg REAL CHECK (weight_kg IS NULL OR weight_kg >= 0),
+    reps INTEGER CHECK (reps IS NULL OR reps >= 0),
+    duration_seconds INTEGER CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
+    distance_meters REAL CHECK (distance_meters IS NULL OR distance_meters >= 0),
+    rir REAL,
+    rpe REAL CHECK (rpe IS NULL OR (rpe >= 1 AND rpe <= 10)),
+    completed INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_sets_wex ON workout_sets (workout_exercise_id, position);
+  `,
+];
+
+export async function migrate(db: Db): Promise<number> {
+  await db.execAsync('PRAGMA foreign_keys = ON;');
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
+  let version = row?.user_version ?? 0;
+  while (version < MIGRATIONS.length) {
+    const sql = MIGRATIONS[version] as string;
+    const next = version + 1;
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(sql);
+      await db.execAsync(`PRAGMA user_version = ${next}`);
+    });
+    version = next;
+  }
+  return version;
+}

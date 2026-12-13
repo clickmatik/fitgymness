@@ -1,0 +1,129 @@
+import Constants from 'expo-constants';
+import { Pressable, Switch, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { AppText, Card, SectionHeader, SegmentedControl, StackScreen } from '@/components/ui';
+import { useSettingsStore } from '@/features/settings/settingsStore';
+import { formatDuration } from '@/lib/time';
+import { useTheme } from '@/theme/ThemeProvider';
+import { touchTarget } from '@/theme/tokens';
+
+const REST_OPTIONS = [60, 90, 120, 180];
+
+export default function SettingsScreen() {
+  const { t } = useTranslation();
+  const { colors, spacing } = useTheme();
+  const s = useSettingsStore();
+
+  return (
+    <StackScreen>
+      <SectionHeader title={t('settings.appearance')} />
+      <Card style={{ gap: spacing.lg }}>
+        <Labeled label={t('settings.theme')}>
+          <SegmentedControl
+            accessibilityLabel={t('settings.theme')}
+            value={s.themePreference}
+            onChange={s.setThemePreference}
+            segments={[
+              { value: 'system', label: t('settings.themeSystem') },
+              { value: 'dark', label: t('settings.themeDark') },
+              { value: 'light', label: t('settings.themeLight') },
+            ]}
+          />
+        </Labeled>
+        <Labeled label={t('settings.language')}>
+          <SegmentedControl
+            accessibilityLabel={t('settings.language')}
+            value={s.language}
+            onChange={s.setLanguage}
+            segments={[
+              { value: 'system', label: t('settings.languageSystem') },
+              { value: 'es', label: 'Español' },
+              { value: 'en', label: 'English' },
+            ]}
+          />
+        </Labeled>
+      </Card>
+
+      <SectionHeader title={t('settings.training')} />
+      <Card style={{ gap: spacing.lg }}>
+        <Labeled label={t('settings.units')}>
+          <SegmentedControl
+            accessibilityLabel={t('settings.units')}
+            value={s.weightUnit}
+            onChange={s.setWeightUnit}
+            segments={[
+              { value: 'kg', label: t('common.kg') },
+              { value: 'lb', label: t('common.lb') },
+            ]}
+          />
+        </Labeled>
+        <Labeled label={t('settings.restTimer')}>
+          <SegmentedControl
+            accessibilityLabel={t('settings.restTimer')}
+            value={String(s.defaultRestSeconds)}
+            onChange={(v) => s.setDefaultRestSeconds(Number(v))}
+            segments={REST_OPTIONS.map((sec) => ({ value: String(sec), label: formatDuration(sec) }))}
+          />
+        </Labeled>
+        <ToggleRow label={t('settings.haptics')} value={s.hapticsEnabled} onChange={s.setHapticsEnabled} />
+      </Card>
+
+      <SectionHeader title={t('settings.wellbeing')} />
+      <Card>
+        <ToggleRow label={t('settings.wellbeing')} description={t('settings.wellbeingDesc')} value={s.wellbeingMode} onChange={s.setWellbeingMode} />
+      </Card>
+
+      <SectionHeader title={t('settings.privacy')} />
+      <Card>
+        <AppText variant="body" tone="secondary">
+          {t('settings.privacyBody')}
+        </AppText>
+      </Card>
+
+      <AppText variant="caption" tone="secondary" align="center" style={{ marginTop: spacing.xxl, color: colors.textSecondary }}>
+        {t('settings.version', { version: Constants.expoConfig?.version ?? '—' })}
+      </AppText>
+    </StackScreen>
+  );
+}
+
+function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
+  const { spacing } = useTheme();
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <AppText variant="bodyStrong">{label}</AppText>
+      {children}
+    </View>
+  );
+}
+
+function ToggleRow({ label, description, value, onChange }: { label: string; description?: string; value: boolean; onChange: (v: boolean) => void }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={label}
+      onPress={() => onChange(!value)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget }}
+    >
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyStrong">{label}</AppText>
+        {description ? (
+          <AppText variant="caption" tone="secondary">
+            {description}
+          </AppText>
+        ) : null}
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.accent, false: colors.surfaceElevated }}
+        thumbColor={colors.textPrimary}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      />
+    </Pressable>
+  );
+}

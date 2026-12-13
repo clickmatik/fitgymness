@@ -1,0 +1,40 @@
+import { Tabs } from 'expo-router/js-tabs';
+import { useTranslation } from 'react-i18next';
+
+import { Icon, type IconName } from '@/components/ui';
+import { useTheme } from '@/theme/ThemeProvider';
+
+const TAB_ICONS: Record<string, { active: IconName; inactive: IconName }> = {
+  index: { active: 'home', inactive: 'home-outline' },
+  gym: { active: 'barbell', inactive: 'barbell-outline' },
+  nutrition: { active: 'nutrition', inactive: 'nutrition-outline' },
+  coach: { active: 'sparkles', inactive: 'sparkles-outline' },
+  progress: { active: 'stats-chart', inactive: 'stats-chart-outline' },
+};
+
+/** Exactly five tabs (FITGYMNESS_MASTER §3.1). Do not add more. */
+export default function TabLayout() {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  return (
+    <Tabs
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.accentText,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarStyle: { backgroundColor: colors.tabBar, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontWeight: '700', fontSize: 11 },
+        tabBarIcon: ({ focused, color }) => {
+          const icons = TAB_ICONS[route.name];
+          return icons ? <Icon name={focused ? icons.active : icons.inactive} color={typeof color === 'string' ? color : undefined} size={24} /> : null;
+        },
+      })}
+    >
+      <Tabs.Screen name="index" options={{ title: t('tabs.home') }} />
+      <Tabs.Screen name="gym" options={{ title: t('tabs.gym') }} />
+      <Tabs.Screen name="nutrition" options={{ title: t('tabs.nutrition') }} />
+      <Tabs.Screen name="coach" options={{ title: t('tabs.coach') }} />
+      <Tabs.Screen name="progress" options={{ title: t('tabs.progress') }} />
+    </Tabs>
+  );
+}
