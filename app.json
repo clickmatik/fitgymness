@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Fitgymness",
-    "slug": "fitgymness",
+    "slug": "fitnessgym",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -35,6 +35,11 @@
     "backgroundColor": "#101410",
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "be796a5d-54e2-43b6-b48e-e50690b9d318"
+      }
     }
   }
 }
