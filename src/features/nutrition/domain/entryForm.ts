@@ -1,7 +1,8 @@
 import { parseDecimalInput } from '@/lib/units';
 
+import { entryNameFor, type FoodProduct } from './foodSearch';
 import { LIMITS, scalePer100g } from './nutrients';
-import type { MealType, Nutrients } from './types';
+import { MANUAL_ORIGIN, type EntryOrigin, type MealType, type Nutrients } from './types';
 
 export type ValueBasis = 'serving' | 'per100g';
 
@@ -74,4 +75,42 @@ export function validateEntryForm(input: EntryFormInput): EntryFormResult {
     return { ok: false, errors: { grams: 'tooLarge' } };
   }
   return { ok: true, value: { name, meal: input.meal, amountG: grams, ...nutrients } };
+}
+
+/** Number → form text (decimal comma, as the user would type it). Null → blank. */
+export function numberText(v: number | null): string {
+  return v == null ? '' : String(v).replace('.', ',');
+}
+
+/** Form prefilled from an Open Food Facts product: per-100 g values, serving grams when known. */
+export function formFromProduct(product: FoodProduct, meal: MealType): EntryFormInput {
+  return {
+    name: entryNameFor(product),
+    meal,
+    basis: 'per100g',
+    grams: numberText(product.servingG),
+    kcal: numberText(product.per100g.kcal),
+    protein: numberText(product.per100g.proteinG),
+    carbs: numberText(product.per100g.carbsG),
+    fat: numberText(product.per100g.fatG),
+  };
+}
+
+/** The numbers an entry had when it came from Open Food Facts. */
+export interface OffBaseline {
+  externalId: string;
+  form: EntryFormInput;
+}
+
+/**
+ * An entry stays "from Open Food Facts" while its nutrient values are the
+ * published ones. Name and meal are free; grams are free with per-100 g values
+ * (they only scale), but with per-serving values changing grams breaks the link.
+ */
+export function originFor(baseline: OffBaseline | null, current: EntryFormInput): EntryOrigin {
+  if (!baseline) return MANUAL_ORIGIN;
+  const b = baseline.form;
+  const sameNumbers = current.basis === b.basis && (['kcal', 'protein', 'carbs', 'fat'] as const).every((k) => current[k].trim() === b[k].trim());
+  const gramsOk = current.basis === 'per100g' || current.grams.trim() === b.grams.trim();
+  return sameNumbers && gramsOk ? { source: 'open_food_facts', externalId: baseline.externalId } : MANUAL_ORIGIN;
 }

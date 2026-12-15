@@ -1,30 +1,43 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Chip, SegmentedControl, StackScreen, TextField } from '@/components/ui';
 import { entrySummary } from '@/features/nutrition/components/MealSection';
 import { formatAmount } from '@/features/nutrition/components/format';
 import { isDateKey, localDateKey } from '@/features/nutrition/domain/dates';
-import { validateEntryForm, type EntryFormField, type EntryFormInput, type ValueBasis } from '@/features/nutrition/domain/entryForm';
+import { formFromProduct, numberText, originFor, validateEntryForm, type EntryFormField, type EntryFormInput, type OffBaseline, type ValueBasis } from '@/features/nutrition/domain/entryForm';
+import { offProductUrl } from '@/features/nutrition/domain/foodSearch';
 import { kcalFromMacros, kcalLooksInconsistent } from '@/features/nutrition/domain/nutrients';
 import { MEAL_TYPES, type DiaryEntry, type MealType } from '@/features/nutrition/domain/types';
 import { useDiaryStore } from '@/features/nutrition/state/diaryStore';
+import { useFoodSearchStore } from '@/features/nutrition/state/foodSearchStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { confirmAsync, notify } from '@/lib/dialogs';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const text = (v: number | null) => (v == null ? '' : String(v).replace('.', ','));
-
 function formFromEntry(e: DiaryEntry): EntryFormInput {
-  return { name: e.name, meal: e.meal, basis: 'serving', grams: text(e.amountG), kcal: text(e.kcal), protein: text(e.proteinG), carbs: text(e.carbsG), fat: text(e.fatG) };
+  return {
+    name: e.name,
+    meal: e.meal,
+    basis: 'serving',
+    grams: numberText(e.amountG),
+    kcal: numberText(e.kcal),
+    protein: numberText(e.proteinG),
+    carbs: numberText(e.carbsG),
+    fat: numberText(e.fatG),
+  };
+}
+
+function baselineFor(e: DiaryEntry, form: EntryFormInput): OffBaseline | null {
+  return e.source === 'open_food_facts' && e.externalId ? { externalId: e.externalId, form } : null;
 }
 
 export default function DiaryEntryScreen() {
   const { t, i18n } = useTranslation();
   const { spacing } = useTheme();
-  const params = useLocalSearchParams<{ id?: string; date?: string; meal?: string }>();
+  const params = useLocalSearchParams<{ id?: string; date?: string; meal?: string; fromSearch?: string }>();
   const id = params.id ?? null;
   const date = params.date && isDateKey(params.date) ? params.date : localDateKey(new Date());
   const initialMeal: MealType = MEAL_TYPES.includes(params.meal as MealType) ? (params.meal as MealType) : 'breakfast';
@@ -36,6 +49,20 @@ export default function DiaryEntryScreen() {
 
   const [form, setForm] = useState<EntryFormInput>({ name: '', meal: initialMeal, basis: 'serving', grams: '', kcal: '', protein: '', carbs: '', fat: '' });
   const [errors, setErrors] = useState<Partial<Record<EntryFormField, string>>>({});
+  // Set when the values came from an Open Food Facts product (search pick or saved entry).
+  const [offBaseline, setOffBaseline] = useState<OffBaseline | null>(null);
+  const [needsCheck, setNeedsCheck] = useState(false);
+  const pick = useFoodSearchStore((s) => s.pick);
+  // Picks made before this screen opened are not applied, unless the search screen opened it with one.
+  const [appliedNonce, setAppliedNonce] = useState(() => (params.fromSearch === '1' ? 0 : (useFoodSearchStore.getState().pick?.nonce ?? 0)));
+  if (pick && pick.nonce !== appliedNonce) {
+    setAppliedNonce(pick.nonce);
+    const next = formFromProduct(pick.product, form.meal);
+    setForm(next);
+    setOffBaseline({ externalId: pick.product.code, form: next });
+    setNeedsCheck(pick.product.needsCheck);
+    setErrors({});
+  }
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(!id);
 
@@ -44,7 +71,11 @@ export default function DiaryEntryScreen() {
     let cancelled = false;
     void getEntry(id).then((e) => {
       if (cancelled) return;
-      if (e) setForm(formFromEntry(e));
+      if (e) {
+        const loadedForm = formFromEntry(e);
+        setForm(loadedForm);
+        setOffBaseline(baselineFor(e, loadedForm));
+      }
       setLoaded(true);
     });
     return () => {
@@ -67,8 +98,10 @@ export default function DiaryEntryScreen() {
   };
   const err = (field: EntryFormField) => (errors[field] ? t(`nutrition.entry.errors.${errors[field]}`) : null);
 
-  // In wellbeing mode numbers are neither shown nor asked for.
-  const effective: EntryFormInput = wellbeingMode ? { ...form, basis: 'serving', kcal: '', protein: '', carbs: '', fat: '' } : form;
+  const origin = originFor(offBaseline, form);
+  const fromOff = origin.source === 'open_food_facts';
+  // In wellbeing mode numbers are neither shown nor asked for; a product's published values are kept silently.
+  const effective: EntryFormInput = wellbeingMode && !fromOff ? { ...form, basis: 'serving', kcal: '', protein: '', carbs: '', fat: '' } : form;
   const preview = validateEntryForm(effective);
   const scaledLine = !wellbeingMode && form.basis === 'per100g' && preview.ok ? entrySummary(preview.value, t, i18n.language) : '';
   const implied = preview.ok ? kcalFromMacros(preview.value) : null;
@@ -84,11 +117,11 @@ export default function DiaryEntryScreen() {
     setBusy(true);
     // Editing in wellbeing mode keeps the numbers already stored.
     let value = result.value;
-    if (wellbeingMode && id) {
+    if (wellbeingMode && id && !fromOff) {
       const existing = await getEntry(id);
       if (existing) value = { ...value, kcal: existing.kcal, proteinG: existing.proteinG, carbsG: existing.carbsG, fatG: existing.fatG };
     }
-    const ok = await save(id, date, value);
+    const ok = await save(id, date, value, origin);
     setBusy(false);
     if (!ok) return notify(t('nutrition.entry.saveFailed'), t('errors.database'));
     router.back();
@@ -107,7 +140,12 @@ export default function DiaryEntryScreen() {
     if (await remove(id)) router.back();
   };
 
-  const fillFromRecent = (e: DiaryEntry) => setForm({ ...formFromEntry(e), meal: form.meal });
+  const fillFromRecent = (e: DiaryEntry) => {
+    const next = { ...formFromEntry(e), meal: form.meal };
+    setForm(next);
+    setOffBaseline(baselineFor(e, next));
+    setNeedsCheck(false);
+  };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -115,6 +153,16 @@ export default function DiaryEntryScreen() {
       <StackScreen>
         {!loaded ? null : (
           <View style={{ gap: spacing.lg }}>
+            {!id ? (
+              <Button
+                label={t('nutrition.foodSearch.open')}
+                variant="secondary"
+                icon="search-outline"
+                fullWidth
+                accessibilityHint={t('nutrition.foodSearch.openHint')}
+                onPress={() => router.push('/food-search')}
+              />
+            ) : null}
             {!id && recent.length > 0 ? (
               <View style={{ gap: spacing.sm }}>
                 <AppText variant="caption" tone="secondary" style={{ fontWeight: '700' }}>
@@ -154,7 +202,13 @@ export default function DiaryEntryScreen() {
 
             {wellbeingMode ? (
               <>
-                <TextField label={t('nutrition.entry.gramsOptional')} value={form.grams} onChangeText={(grams) => set({ grams })} keyboardType="decimal-pad" error={err('grams')} />
+                <TextField
+                  label={fromOff && form.basis === 'per100g' ? t('nutrition.entry.grams') : t('nutrition.entry.gramsOptional')}
+                  value={form.grams}
+                  onChangeText={(grams) => set({ grams })}
+                  keyboardType="decimal-pad"
+                  error={err('grams')}
+                />
                 <AppText variant="caption" tone="secondary">
                   {t('nutrition.entry.wellbeingNote')}
                 </AppText>
@@ -209,6 +263,29 @@ export default function DiaryEntryScreen() {
                 ) : null}
               </>
             )}
+
+            {fromOff ? (
+              <View style={{ gap: spacing.xs }}>
+                {needsCheck && !wellbeingMode ? (
+                  <AppText variant="caption" tone="warning">
+                    {t('nutrition.foodSearch.needsCheck')}
+                  </AppText>
+                ) : null}
+                <AppText variant="caption" tone="secondary">
+                  {t('nutrition.foodSearch.entryAttribution')}
+                </AppText>
+                <Button
+                  label={t('nutrition.foodSearch.viewProduct')}
+                  variant="ghost"
+                  icon="open-outline"
+                  onPress={() => void Linking.openURL(offProductUrl(origin.externalId))}
+                />
+              </View>
+            ) : offBaseline ? (
+              <AppText variant="caption" tone="secondary">
+                {t('nutrition.foodSearch.editedNote')}
+              </AppText>
+            ) : null}
 
             <Button label={t('nutrition.entry.save')} size="lg" fullWidth loading={busy} onPress={() => void onSave()} />
             {id ? <Button label={t('nutrition.entry.delete')} variant="danger" icon="trash-outline" onPress={() => void onDelete()} /> : null}

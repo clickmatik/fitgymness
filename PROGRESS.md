@@ -317,3 +317,37 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 ### Known gaps / planned
 - Export is built from the device. Server-only records (consent audit trail rows, account creation date) are not included; a server-side export (Edge Function) is planned. Soft-deleted rows kept as sync tombstones are not exported; retention/purge policy still planned.
 - CSV export (spreadsheet-friendly) planned.
+
+## Session 13 — 2026-12-15 — Food search (Open Food Facts)
+
+### Decision
+- Founder chose Open Food Facts (ODbL). Read the live API docs and terms before coding: search is limited to **10 req/min per IP** ("per user" when calls come from the app), full-text search is only on the legacy `/cgi/search.pl` (Search-a-licious has no country filter), apps must send `User-Agent: AppName/Version (contact)`, reuse requires naming the licence and crediting Open Food Facts with a link.
+- **Changed from the plan told to the founder:** calls go **directly from the device**, not through a Supabase proxy. A proxy would put all users behind one IP (10 searches/min for the whole app, risk of an IP ban). Privacy trade-off: OFF sees the search words and the device IP; disclosed on the search screen and in Settings → Privacy. Revisit with a self-hosted OFF mirror if traffic grows.
+- Product photos are not used (third-party trademark/packaging rights).
+
+### Completed
+- `domain/foodSearch.ts`: `parseOffProduct`/`parseOffSearch` (name in user language, first brand, per-100 g kcal (kJ→kcal only when kcal missing), out-of-range → null, float noise rounded, serving grams only when in g, `needsCheck` when kcal≠kJ, energy≠macros or macros >100 g), `normalizeQuery`, `checkThrottle` (8 per rolling minute), `offProductUrl`, `entryNameFor`. `domain/entryForm.ts`: `formFromProduct`, `originFor` (stays OFF only while nutrient values are the published ones), `numberText`. `domain/dates.ts`: `mealForTime`.
+- `data/openFoodFacts.ts`: search on submit, `cc=es`, 10 s timeout, `User-Agent` on native (browsers can't set it), 429 → rateLimited, other non-2xx / HTML gate page → unavailable, network → offline. UA contact is the repository URL — **TODO founder: project contact email**.
+- `state/foodSearchStore.ts`: session-only cache (30 queries), throttle, stale-response guard, pick hand-off (nonce).
+- Routes: `/food-search` (modal; from "Añadir" → "Buscar alimento", or from the nutrition tab row, which opens a new entry after the pick). Entry form shows OFF attribution + product link, "Revisa la etiqueta" warning, and "se guardará como entrada manual" after editing values. Wellbeing mode hides numbers in results and keeps the published values silently.
+- Schema: local migration 5 rebuilds `diary_entries` (CHECK can't be altered in SQLite) adding `source in ('manual','open_food_facts')` + `external_id` (barcode, digits 4–24, required iff OFF). Server migration `20261215000003_diary_food_source.sql` mirrors it. Sync columns + export (`openFoodFactsCode`, ODbL note in the file) updated.
+- Nutrition tab: working "Buscar alimento" row; the master-plan "verified basic foods (raw/cooked)" stays planned.
+
+### Bugs found and fixed during the session
+- Server CHECK `source = 'open_food_facts' and external_id ~ '...'` let a NULL barcode through (NULL in a CHECK passes). Caught by the new RLS test; fixed with `external_id is not null` before the migration was applied anywhere.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 182 passed, 2 skipped (new: foodSearch 17, openFoodFacts client 4, store 5, entryForm 9, dates 1, migrations 2, diary repository origin 1).
+- `npm run test:db`: ALL RLS TESTS PASSED (5 new source/barcode checks).
+- `npm run test:api`: 2/2 passed (OFF entry round-trips with its barcode).
+- Web E2E (scratchpad `e2e-foodsearch.js`, `e2e-foodsearch-tab.js`):
+  - Plain browser request → OFF answers 503 "account required" page → app shows "no responde… añade el alimento a mano". This is expected: OFF gates browser traffic; the native app sends requests like curl.
+  - Live OFF with native-style headers (request made from Node with only `User-Agent` + `Accept`): 20 results of 2628 for "pechuga pavo", 2 flagged, prefill name/brand/serving/values, attribution, save, edit → manual note, 0 console errors.
+  - Tab entry flow with a replayed real response: pick → new entry (meal by time), grams required when the label has no gram serving, save → back to diary.
+- Live OFF reliability: during the session OFF also returned 503 intermittently to identified requests from this sandbox. The app handles it, but search availability depends on OFF.
+- Not tested: a real device (iOS/Android network stack), hosted Supabase with the new migration.
+
+### Pending
+- Apply `20261215000003` to the hosted project (`Supabase apply`, founder approval) **before** a build with this code syncs an OFF entry — otherwise the push of that entry is rejected by the old CHECK and retried.
+- Founder: contact email for the OFF User-Agent; optionally tell OFF about the app (reuse@openfoodfacts.org asks apps to get in touch); legal review of the privacy note.
+- Barcode scanning (P1) can reuse the parser with the product endpoint (15 req/min).

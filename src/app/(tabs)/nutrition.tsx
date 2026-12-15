@@ -7,6 +7,7 @@ import { AppText, FeatureRow, SectionHeader, TabScreen } from '@/components/ui';
 import { DaySwitcher } from '@/features/nutrition/components/DaySwitcher';
 import { DayTotalsCard } from '@/features/nutrition/components/DayTotalsCard';
 import { MealSection } from '@/features/nutrition/components/MealSection';
+import { mealForTime } from '@/features/nutrition/domain/dates';
 import { groupByMeal, sumNutrients } from '@/features/nutrition/domain/nutrients';
 import { MEAL_TYPES, type MealType } from '@/features/nutrition/domain/types';
 import { useDiaryStore } from '@/features/nutrition/state/diaryStore';
@@ -65,7 +66,13 @@ export default function NutritionScreen() {
 
       <SectionHeader title={t('nutrition.logMethods')} />
       <View>
-        <FeatureRow icon="search-outline" title={t('nutrition.search')} description={t('nutrition.searchDesc')} badge={p(1)} />
+        <FeatureRow
+          icon="search-outline"
+          title={t('nutrition.foodSearch.open')}
+          description={t('nutrition.foodSearch.rowDesc')}
+          onPress={() => router.push({ pathname: '/food-search', params: { date, meal: mealForTime(new Date()) } })}
+        />
+        <FeatureRow icon="leaf-outline" title={t('nutrition.search')} description={t('nutrition.searchDesc')} badge={p(1)} />
         <FeatureRow icon="barcode-outline" title={t('nutrition.barcode')} description={t('nutrition.barcodeDesc')} badge={p(2)} />
         <FeatureRow icon="camera-outline" title={t('nutrition.photo')} description={t('nutrition.photoDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
         <FeatureRow icon="chatbox-ellipses-outline" title={t('nutrition.text')} description={t('nutrition.textDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />

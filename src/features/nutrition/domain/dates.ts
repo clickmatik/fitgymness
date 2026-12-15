@@ -1,3 +1,5 @@
+import type { MealType } from './types';
+
 const KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Local calendar day of `date` as YYYY-MM-DD (the user's day, not UTC). */
@@ -26,4 +28,16 @@ export function addDays(key: string, days: number): string {
   const d = dateFromKey(key);
   d.setDate(d.getDate() + days);
   return localDateKey(d);
+}
+
+/**
+ * Default meal for a new entry at this local time (Spanish meal times; the user can change it).
+ * Before 11:00 breakfast, before 17:00 lunch, before 20:00 snack, then dinner.
+ */
+export function mealForTime(date: Date): MealType {
+  const h = date.getHours();
+  if (h < 11) return 'breakfast';
+  if (h < 17) return 'lunch';
+  if (h < 20) return 'snack';
+  return 'dinner';
 }
