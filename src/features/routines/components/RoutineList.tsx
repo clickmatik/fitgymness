@@ -8,9 +8,11 @@ import { notify } from '@/lib/dialogs';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import type { RoutineSummary } from '../domain/types';
+import { weekdaysOf } from '../domain/weekdays';
+import { weekdayName } from './weekdayLabels';
 
 export function RoutineList({ routines, workoutActive }: { routines: RoutineSummary[]; workoutActive: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
   const startRoutine = useStartRoutine();
 
@@ -48,6 +50,11 @@ export function RoutineList({ routines, workoutActive }: { routines: RoutineSumm
             <AppText variant="caption" tone="secondary">
               {`${t('routines.exerciseCount', { count: r.exerciseCount })} · ${t('routines.setCount', { count: r.setCount })}`}
             </AppText>
+            {r.weekdays !== 0 ? (
+              <AppText variant="caption" tone="accent" accessibilityLabel={t('weekPlan.plannedDays', { days: weekdaysOf(r.weekdays).map((i) => weekdayName(i, i18n.language, 'long')).join(', ') })}>
+                {t('weekPlan.plannedDays', { days: weekdaysOf(r.weekdays).map((i) => weekdayName(i, i18n.language, 'short')).join(' · ') })}
+              </AppText>
+            ) : null}
           </View>
           <IconButton
             icon="create-outline"

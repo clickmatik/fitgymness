@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 
 import { Button, Card, FeatureRow, SectionHeader, TabScreen } from '@/components/ui';
 import { RoutineList } from '@/features/routines/components/RoutineList';
+import { WeekPlanSection } from '@/features/routines/components/WeekPlanSection';
 import { useRoutineStore } from '@/features/routines/state/routineStore';
+import { useWeekPlan } from '@/features/routines/state/useWeekPlan';
 import { ActiveWorkoutBanner } from '@/features/workouts/components/ActiveWorkoutBanner';
 import { SessionHistoryList } from '@/features/workouts/components/SessionHistoryList';
 import { useStartWorkout } from '@/features/workouts/state/useStartWorkout';
@@ -20,6 +22,7 @@ export default function GymScreen() {
   const startWorkout = useStartWorkout();
   const routines = useRoutineStore((s) => s.routines);
   const refreshRoutines = useRoutineStore((s) => s.refresh);
+  const { plan, hasPlan } = useWeekPlan();
   useEffect(() => {
     void refreshRoutines();
   }, [refreshRoutines]);
@@ -27,6 +30,13 @@ export default function GymScreen() {
   return (
     <TabScreen title={t('gym.title')}>
       {active ? <ActiveWorkoutBanner /> : <Button label={t('gym.startEmpty')} icon="add" size="lg" onPress={() => void startWorkout()} />}
+
+      {routines.length > 0 ? (
+        <>
+          <SectionHeader title={t('weekPlan.title')} />
+          <WeekPlanSection plan={plan} hasPlan={hasPlan} workoutActive={!!active} />
+        </>
+      ) : null}
 
       <SectionHeader title={t('routines.title')} />
       <RoutineList routines={routines} workoutActive={!!active} />

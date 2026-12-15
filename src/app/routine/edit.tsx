@@ -7,6 +7,7 @@ import { AppText, Button, Card, Icon, StackScreen, TextField } from '@/component
 import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { RoutineExerciseEditor } from '@/features/routines/components/RoutineExerciseEditor';
+import { WeekdayPicker } from '@/features/routines/components/WeekdayPicker';
 import { supersetLabel, supersetPosition } from '@/features/workouts/domain/supersets';
 import { ROUTINE_NAME_MAX, validateRoutineDraft } from '@/features/routines/domain/routine';
 import { useRoutineDraftStore, useRoutineStore } from '@/features/routines/state/routineStore';
@@ -21,7 +22,7 @@ export default function RoutineEditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const draft = useRoutineDraftStore((s) => s.draft);
   const dirty = useRoutineDraftStore((s) => s.dirty);
-  const { load, setName, updateExercise, removeExercise, moveExercise, linkWithNext, unlinkSuperset, markSaved } = useRoutineDraftStore.getState();
+  const { load, setName, toggleWeekday, updateExercise, removeExercise, moveExercise, linkWithNext, unlinkSuperset, markSaved } = useRoutineDraftStore.getState();
   const getRoutine = useRoutineStore((s) => s.get);
   const save = useRoutineStore((s) => s.save);
   const remove = useRoutineStore((s) => s.remove);
@@ -121,6 +122,8 @@ export default function RoutineEditScreen() {
             error={showErrors && error === 'nameRequired' ? t('routines.errors.nameRequired') : null}
             returnKeyType="done"
           />
+
+          <WeekdayPicker value={draft.weekdays} onToggle={toggleWeekday} />
 
           {draft.exercises.length === 0 ? (
             <Card style={{ alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl }}>

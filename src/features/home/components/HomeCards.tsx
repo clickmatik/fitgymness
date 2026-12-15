@@ -10,7 +10,9 @@ import { sumNutrients } from '@/features/nutrition/domain/nutrients';
 import { useFoodSearchStore } from '@/features/nutrition/state/foodSearchStore';
 import { useNutritionGoalsStore } from '@/features/nutrition/state/nutritionGoalsStore';
 import { useTodayDiary } from '@/features/nutrition/state/useTodayDiary';
+import { pendingToday } from '@/features/routines/domain/weekdays';
 import { useRoutineStore } from '@/features/routines/state/routineStore';
+import { useWeekPlan } from '@/features/routines/state/useWeekPlan';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ActiveWorkoutBanner } from '@/features/workouts/components/ActiveWorkoutBanner';
 import { WeekStrip } from '@/features/workouts/components/WeekStrip';
@@ -34,23 +36,60 @@ function CardTitle({ children }: { children: string }) {
 /** Next action: resume the active workout, or start a free one or one of the latest routines. */
 export function WorkoutCard() {
   const { t } = useTranslation();
-  const { spacing } = useTheme();
+  const { colors, spacing } = useTheme();
   const active = useWorkoutStore((s) => s.active);
   const routines = useRoutineStore((s) => s.routines);
   const routinesLoaded = useRoutineStore((s) => s.loaded);
   const startWorkout = useStartWorkout();
   const startRoutine = useStartRoutine();
+  const { plan } = useWeekPlan();
 
   useEffect(() => {
     if (!routinesLoaded) void useRoutineStore.getState().refresh();
   }, [routinesLoaded]);
 
   if (active) return <ActiveWorkoutBanner />;
-  const shortcuts = [...routines].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, MAX_ROUTINE_SHORTCUTS);
+  const onStartRoutine = async (id: string) => {
+    const result = await startRoutine(id);
+    if (result === 'busy') notify(t('routines.busyTitle'), t('routines.busyBody'));
+    if (result === 'failed') notify(t('routines.startFailedTitle'), t('errors.database'));
+  };
+  const today = plan.find((d) => d.isToday);
+  const todayPending = pendingToday(plan);
+  const todayAllDone = !!today && today.routines.length > 0 && todayPending.length === 0;
+  const planned = new Set(todayPending.map((r) => r.id));
+  const shortcuts = [...routines]
+    .filter((r) => !planned.has(r.id))
+    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
+    .slice(0, Math.max(0, MAX_ROUTINE_SHORTCUTS - todayPending.length));
   return (
     <Card style={{ gap: spacing.md }}>
       <CardTitle>{t('home.todayWorkout')}</CardTitle>
-      <Button label={t('home.startWorkout')} icon="play" size="lg" onPress={() => void startWorkout()} />
+      {todayPending.map((r) => (
+        <Button
+          key={r.id}
+          label={t('weekPlan.todayRoutine', { name: r.name })}
+          icon="play"
+          size="lg"
+          accessibilityHint={t('home.startRoutineHint')}
+          onPress={() => void onStartRoutine(r.id)}
+        />
+      ))}
+      {todayAllDone ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <Icon name="checkmark-circle" size={20} color={colors.accentText} />
+          <AppText variant="body" style={{ flex: 1 }}>
+            {t('weekPlan.todayDone')}
+          </AppText>
+        </View>
+      ) : null}
+      <Button
+        label={t('home.startWorkout')}
+        icon={todayPending.length > 0 ? 'add' : 'play'}
+        size="lg"
+        variant={todayPending.length > 0 ? 'secondary' : 'primary'}
+        onPress={() => void startWorkout()}
+      />
       {shortcuts.map((r) => (
         <Button
           key={r.id}
@@ -58,11 +97,7 @@ export function WorkoutCard() {
           icon="list-outline"
           variant="secondary"
           accessibilityHint={t('home.startRoutineHint')}
-          onPress={async () => {
-            const result = await startRoutine(r.id);
-            if (result === 'busy') notify(t('routines.busyTitle'), t('routines.busyBody'));
-            if (result === 'failed') notify(t('routines.startFailedTitle'), t('errors.database'));
-          }}
+          onPress={() => void onStartRoutine(r.id)}
         />
       ))}
     </Card>

@@ -570,3 +570,21 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - `npm run check`: typecheck, lint, jest — 286 passed, 2 skipped (new: stats domain 5, repository stats query 1).
 - Web E2E (scratchpad `e2e-stats.js`): empty state → bench 80×5 ×2 and walking lunge 20×12 ×2 → 4 weeks: 2 workouts, 4 sets, 1280 kg, "1 de 4" weeks; chart summary "… 14 dic: 2", volume "14 dic: 1280 kg"; muscles Pecho 2, Glúteos 2, Cuádriceps 2; "Todo" → "1 de 1"; 0 console errors, 0 external requests.
 - No server or schema change. **Not tested:** on a phone.
+
+## Session 25 — 2026-12-15 — Weekly routine calendar
+
+### Completed
+- Schema: `routines.weekdays`, a 7-bit mask (bit 0 = Monday … bit 6 = Sunday, 0 = not planned) with a 0–127 check (SQLite migration 11; Supabase `20261215000009_routine_weekdays.sql`, `smallint not null default 0`). Synced with the routine row (`COLUMNS.routines`, numeric on pull). Added to the schema check and to the JSON export as `plannedWeekdays` (`["monday", …]`), readable instead of a bitmask.
+- Sync hardening: a pulled row without a newer NOT NULL column (`weekdays`, `unilateral`) now gets the local default instead of failing the insert. This happens when the server has not yet run the matching migration (`select('*')` returns no such field).
+- Domain (`routines/domain/weekdays.ts`, pure, `now` injected): mask helpers (normalize, toggle, list), `buildWeekPlan` (current local week Monday → Sunday; a planned routine is "done" only if a completed workout was started from it on that day; any workout marks the day as trained), `pendingToday`.
+- Workouts store keeps this week's completed sessions with their routine id (`completedSessionsSince`); `weekDates` derived from it.
+- UI: day toggles L M X J V S D in the routine editor (checkbox role, full day name as label, 44 pt); routine list shows "Días: …"; Gym "Esta semana" (shown once there is a routine: planning hint when no routine has days, otherwise seven rows with today highlighted, "Hecha" mark, Start button for today's pending routines, missed days shown neutrally with no failure mark); Home workout card shows "Hoy toca: <rutina>" first and "Hoy ya has hecho lo planificado" when done. The date is re-checked on focus, so the plan moves on after midnight.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 296 passed, 2 skipped (new: weekdays domain 8, repository weekdays 1, pull default 1; export test extended).
+- `npm run test:db`: ALL RLS TESTS PASSED (new 9k: default 0, owner update, other user blocked, 128 and −1 rejected).
+- `npm run test:api` (PostgREST): 2/2, the round trip now carries `weekdays`.
+- Schema check SQL against a local database with all migrations: 5 column rows `ok` (including `routines.weekdays`).
+- Web E2E (scratchpad `e2e-weekplan.js`, Madrid time, Tuesday): no section without routines → planning hint with an unplanned routine → "Pierna" planned on Tuesday (chip checked) → Gym row "Hoy, martes: Pierna, planificada", Monday "sin rutina planificada", caption "Días: mar" → Home "Hoy toca: Pierna" above free workout and a "Brazos" shortcut → workout done → Home "Hoy ya has hecho lo planificado", Gym "Hecha" → unplanning Tuesday brings the hint back; 0 console errors, 0 external requests. Fixed during E2E: day chips needed `aria-checked` on web.
+- **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval). Until it is applied, a push from this version stops at the first pending routine row (rows stay pending on the device; nothing is lost).
+
