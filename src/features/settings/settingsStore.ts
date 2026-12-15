@@ -20,6 +20,8 @@ export interface SettingsState {
   defaultRestSeconds: number;
   /** Per-set effort input shown on completed sets. */
   effortScale: EffortScale;
+  /** Local notification when a rest period ends (app in background). */
+  restAlertsEnabled: boolean;
   setDisplayName: (name: string) => void;
   setThemePreference: (value: ThemePreference) => void;
   setLanguage: (value: LanguagePreference) => void;
@@ -28,6 +30,7 @@ export interface SettingsState {
   setWellbeingMode: (value: boolean) => void;
   setDefaultRestSeconds: (value: number) => void;
   setEffortScale: (value: EffortScale) => void;
+  setRestAlertsEnabled: (value: boolean) => void;
 }
 
 /** Local device preferences. Will sync to the user profile once auth exists (Phase 1). */
@@ -42,6 +45,7 @@ export const useSettingsStore = create<SettingsState>()(
       wellbeingMode: false,
       defaultRestSeconds: 90,
       effortScale: 'rir',
+      restAlertsEnabled: true,
       setDisplayName: (displayName) => set({ displayName: displayName.slice(0, 40) }),
       setThemePreference: (themePreference) => set({ themePreference }),
       setLanguage: (language) => set({ language }),
@@ -51,6 +55,7 @@ export const useSettingsStore = create<SettingsState>()(
       setDefaultRestSeconds: (defaultRestSeconds) =>
         set({ defaultRestSeconds: Math.min(600, Math.max(15, Math.round(defaultRestSeconds))) }),
       setEffortScale: (effortScale) => set({ effortScale }),
+      setRestAlertsEnabled: (restAlertsEnabled) => set({ restAlertsEnabled }),
     }),
     {
       name: 'fitgymness.settings',

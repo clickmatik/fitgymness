@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { useElapsed } from '@/features/workouts/components/ActiveWorkoutBanner';
 import { ExerciseBlock } from '@/features/workouts/components/ExerciseBlock';
 import { RestTimer } from '@/features/workouts/components/RestTimer';
 import { completedSetCount, sessionVolumeKg } from '@/features/workouts/domain/calculations';
+import { useRestTimerStore } from '@/features/workouts/state/restTimerStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 import { confirmAsync, notify } from '@/lib/dialogs';
 import { formatDuration } from '@/lib/time';
@@ -31,7 +32,16 @@ export default function ActiveWorkoutScreen() {
   const restSeconds = useSettingsStore((s) => s.defaultRestSeconds);
   const targets = useWorkoutStore((s) => s.targets);
   const elapsed = useElapsed(active?.startedAt ?? null);
-  const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
+  const restEndsAt = useRestTimerStore((r) => r.endsAt);
+  const restSessionId = useRestTimerStore((r) => r.sessionId);
+  const startRest = useRestTimerStore((r) => r.start);
+  const extendRest = useRestTimerStore((r) => r.extend);
+  const stopRest = useRestTimerStore((r) => r.stop);
+  const activeId = active?.id;
+  // A rest left over from another (finished/discarded) workout must not show here.
+  useEffect(() => {
+    if (activeId && restSessionId && restSessionId !== activeId) void stopRest();
+  }, [activeId, restSessionId, stopRest]);
   const [finishing, setFinishing] = useState(false);
   const [notes, setNotes] = useState(active?.notes ?? '');
 
@@ -42,6 +52,7 @@ export default function ActiveWorkoutScreen() {
       return;
     }
     setFinishing(true);
+    void stopRest();
     await setSessionNotes(notes);
     const result = await finish();
     setFinishing(false);
@@ -57,6 +68,7 @@ export default function ActiveWorkoutScreen() {
       destructive: true,
     });
     if (!ok) return;
+    void stopRest();
     await discard();
     router.back();
   };
@@ -118,7 +130,7 @@ export default function ActiveWorkoutScreen() {
               title={exerciseName(getExercise(we.exerciseId), i18n.language)}
               isFirst={i === 0}
               isLast={i === active.exercises.length - 1}
-              onSetCompleted={(exerciseId) => setRestEndsAt(Date.now() + (targets[exerciseId]?.restSeconds ?? restSeconds) * 1000)}
+              onSetCompleted={(exerciseId) => void startRest(active.id, targets[exerciseId]?.restSeconds ?? restSeconds)}
             />
           ))
         )}
@@ -145,9 +157,9 @@ export default function ActiveWorkoutScreen() {
         <Button label={t('workout.discard')} variant="danger" icon="trash-outline" onPress={() => void onDiscard()} />
       </ScrollView>
 
-      {restEndsAt ? (
+      {restEndsAt != null && restSessionId === active.id ? (
         <View style={{ position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: insets.bottom + spacing.lg }}>
-          <RestTimer endsAt={restEndsAt} onAdd={() => setRestEndsAt((v) => (v ?? Date.now()) + 15_000)} onSkip={() => setRestEndsAt(null)} />
+          <RestTimer endsAt={restEndsAt} onAdd={() => void extendRest()} onSkip={() => void stopRest()} />
         </View>
       ) : null}
     </KeyboardAvoidingView>

@@ -4,13 +4,16 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Button } from '@/components/ui';
 import { useHaptics } from '@/lib/haptics';
+
+import { useRestTimerStore } from '../state/restTimerStore';
 import { formatDuration } from '@/lib/time';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Automatic rest timer started when a set is completed. Based on an absolute
  * end time so it stays correct if the JS thread is paused.
- * (Background notifications when the app is closed: Phase 1.)
+ * While mounted, foreground notifications for the rest are silenced
+ * (the countdown + haptic already signal it); in the background the OS alert fires.
  */
 export function RestTimer({ endsAt, onAdd, onSkip }: { endsAt: number; onAdd: () => void; onSkip: () => void }) {
   const { t } = useTranslation();
@@ -24,6 +27,12 @@ export function RestTimer({ endsAt, onAdd, onSkip }: { endsAt: number; onAdd: ()
     onDone.current = onSkip;
     notify.current = haptics.success;
   });
+
+  const setVisible = useRestTimerStore((s) => s.setVisible);
+  useEffect(() => {
+    setVisible(true);
+    return () => setVisible(false);
+  }, [setVisible]);
 
   useEffect(() => {
     const id = setInterval(() => {

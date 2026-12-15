@@ -29,7 +29,13 @@
       "expo-router",
       "expo-sqlite",
       "expo-localization",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "scheme": "fitgymness",
     "backgroundColor": "#101410",

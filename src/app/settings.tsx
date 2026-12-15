@@ -1,11 +1,13 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Pressable, Switch, View } from 'react-native';
+import { useEffect } from 'react';
+import { AppState, Linking, Pressable, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Card, FeatureRow, SectionHeader, SegmentedControl, StackScreen } from '@/components/ui';
 import { AccountSection } from '@/features/auth/components/AccountSection';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { useRestTimerStore } from '@/features/workouts/state/restTimerStore';
 import { formatDuration } from '@/lib/time';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
@@ -86,6 +88,7 @@ export default function SettingsScreen() {
             {t('settings.effortHelp')}
           </AppText>
         </Labeled>
+        <RestAlertToggle />
         <ToggleRow label={t('settings.haptics')} value={s.hapticsEnabled} onChange={s.setHapticsEnabled} />
         <FeatureRow icon="barbell-outline" title={t('settings.editPreferences')} onPress={() => router.push({ pathname: '/onboarding', params: { mode: 'edit' } })} />
       </Card>
@@ -106,6 +109,43 @@ export default function SettingsScreen() {
         {t('settings.version', { version: Constants.expoConfig?.version ?? '—' })}
       </AppText>
     </StackScreen>
+  );
+}
+
+function RestAlertToggle() {
+  const { t } = useTranslation();
+  const enabled = useSettingsStore((s) => s.restAlertsEnabled);
+  const setEnabled = useSettingsStore((s) => s.setRestAlertsEnabled);
+  const permission = useRestTimerStore((s) => s.permission);
+  const applySetting = useRestTimerStore((s) => s.applySetting);
+  const refreshPermission = useRestTimerStore((s) => s.refreshPermission);
+
+  // Re-check when coming back from the system settings app.
+  useEffect(() => {
+    void refreshPermission();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshPermission();
+    });
+    return () => sub.remove();
+  }, [refreshPermission]);
+
+  const onChange = (value: boolean) => {
+    setEnabled(value);
+    void applySetting(value);
+  };
+  const note =
+    permission === 'unsupported'
+      ? t('settings.restAlertsUnsupported')
+      : enabled && permission === 'denied'
+        ? t('settings.restAlertsDenied')
+        : t('settings.restAlertsHelp');
+  return (
+    <View>
+      <ToggleRow label={t('settings.restAlerts')} description={note} value={enabled && permission !== 'unsupported'} onChange={onChange} />
+      {enabled && permission === 'denied' ? (
+        <FeatureRow icon="settings-outline" title={t('settings.openSystemSettings')} onPress={() => void Linking.openSettings()} />
+      ) : null}
+    </View>
   );
 }
 

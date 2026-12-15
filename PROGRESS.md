@@ -194,3 +194,23 @@ Founder: edit the two email templates, then test on the phone: sign up with code
 ### Recommended next action
 Founder: try it on the phone. Next slice candidates: rest-timer background notifications, data export (GDPR), or nutrition diary groundwork.
 
+---
+
+## Session 7 — 2026-12-15 — Rest-timer notifications
+
+### Completed
+- **Local notification when rest ends** (`expo-notifications` ~58.1.11, config plugin with `enableRemoteNotifications: false`: no push entitlement, no token, nothing leaves the phone). One fixed notification id, so +15 s / skip / a new set replace or cancel the alert instead of stacking duplicates. Generic text ("Descanso terminado · A por la siguiente serie."), no exercise or health data on the lock screen.
+- Rest state moved to a persisted store (`workouts/state/restTimerStore.ts`): survives closing the workout screen and app restarts; a rest left from another workout is cleared; finishing/discarding the workout cancels it.
+- While the countdown is on screen, the foreground banner/sound is suppressed (the in-app timer + haptic already signal it); elsewhere in the app the banner shows.
+- Permission is requested the first time a rest starts (or when turning the setting on); never re-asked after denial. Settings: "Aviso al terminar el descanso" toggle (default on), denied state links to system settings, web shows "Disponible en la app del móvil".
+- Domain `workouts/domain/restTimer.ts` (clamping, +15 s from end or now, max 30 min, notification delay).
+
+### Test results (executed this session)
+- typecheck, lint: pass. `npm test`: **104 passing, 2 skipped** (new: rest-timer domain, store tests with a fake notifier: permission flow, reschedule/cancel order, denied, setting toggle, foreground suppression, expired rest).
+- `expo prebuild` (iOS, local check, output deleted): config plugin applies; no `aps-environment` entitlement.
+- Web E2E: rest starts at 1:30 after completing a set, +15 s works, survives reload and leaving/returning to the workout, skip clears it; Settings shows the toggle with the web note; routines and progress regressions pass; 0 console errors.
+- **Not tested:** the actual OS notification on iOS/Android (needs the phone; Expo Go supports local notifications, but this has not been verified here).
+
+### Recommended next action
+Founder: on the phone, complete a set, lock the screen, and check the alert arrives when rest ends. Next slice candidates: data export (GDPR), nutrition diary groundwork.
+
