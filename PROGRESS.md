@@ -528,7 +528,7 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - `npm run test:api`: 2/2 (superset ids and exercise notes round-trip for workouts and routines).
 - Schema check SQL run against a local database with all migrations: new column rows `ok`.
 - Web E2E (scratchpad `e2e-superset.js`, `e2e-superset-routine.js`): link bench + row → badges "Superserie A · 1/2, 2/2" → first set done: no rest; second: rest 2:00 → note "Asiento en 4" survives a reload → finished workout view shows badges and note → unlink in edit mode removes them; routine editor link → saved → starting the routine shows the superset. `e2e-past.js` and `e2e-records.js` re-run: pass. 0 console errors, 0 external requests.
-- **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval in the `supabase-production` environment). Until it is applied, a device on this version cannot push workout/routine exercises (sync retries; local data is safe).
+- **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval in the `supabase-production` environment). Until it is applied, a push from this app version stops at the first pending routine/workout exercise row, so the tables after it in `SYNC_ORDER` (sets, diary, favorites, custom exercises) also wait; rows stay `pending` on the device and go up on the next sync after the apply. Nothing is lost.
 
 ### Pending
 - Unilateral UI (left/right). Showing last session's exercise note as a hint.
