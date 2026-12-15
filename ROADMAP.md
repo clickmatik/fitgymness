@@ -45,7 +45,7 @@ _Last updated: 2026-12-15 (session 5)._
 | Workout logging — supersets, unilateral UI, notes per exercise | Planned | P1 | — | Editable per set. |
 | Rest timer (auto + manual, background notification) | Implemented (in-app timer, +15 s, skip, survives closing the workout screen and app restarts; local notification via expo-notifications with a Settings toggle — domain/store tests + web E2E; **notification not yet verified on a real phone**) | P0 | notifications | Fires when app backgrounded. |
 | Personal records (detection) | Tested | P0 | — | Domain tests pass. |
-| Personal records (stored table + PR history screen) | Planned | P1 | — | Recomputed on edit/delete. |
+| Personal records (bests + PR history screen + recent records) | Tested | P1 | — | Derived from completed sets (not stored): always consistent after edit/delete/sync, no migration. Domain + repository tests and web E2E pass; not tested on a phone. Power XP ledger stays separate. |
 | Routines — create/edit/delete, target sets/reps/rest, start from routine (pre-filled from last time), save workout as routine, sync push | Tested (domain + repository + sync tests, RLS tests, web E2E) | P0 | library | Start workout from routine. |
 | Routines — weekly calendar, folders, sharing, program templates | Planned | P1 | routines | — |
 | Basic nutrition diary — manual entries (per serving or per 100 g from the label, 4 meals, day navigation, totals, recent foods, edit/delete, wellbeing mode hides numbers, offline + sync) | Tested (domain + repository + sync tests, RLS suite, PostgREST API test, web E2E) | P0 | — | Unknown values stay unknown; no fabricated data. |

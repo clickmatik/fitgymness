@@ -440,6 +440,38 @@ export class WorkoutRepository {
     }));
   }
 
+  /** Every completed set of completed sessions, with its exercise id (for records across exercises). */
+  async getAllProgressSets(): Promise<(ProgressSetInput & { exerciseId: string })[]> {
+    const rows = await this.db.getAllAsync<{
+      exercise_id: string;
+      session_id: string;
+      started_at: string;
+      set_type: SetType;
+      weight_kg: number | null;
+      reps: number | null;
+      duration_seconds: number | null;
+    }>(
+      `SELECT we.exercise_id, s.id AS session_id, s.started_at, ws.set_type, ws.weight_kg, ws.reps, ws.duration_seconds
+       FROM workout_sets ws
+       JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+       JOIN workout_sessions s ON s.id = we.session_id
+       WHERE s.status = 'completed'
+         AND s.deleted_at IS NULL AND we.deleted_at IS NULL AND ws.deleted_at IS NULL
+         AND ws.completed = 1
+       ORDER BY s.started_at ASC, we.position ASC, ws.position ASC`,
+      [],
+    );
+    return rows.map((r) => ({
+      exerciseId: r.exercise_id,
+      sessionId: r.session_id,
+      sessionStartedAt: r.started_at,
+      setType: r.set_type,
+      weightKg: r.weight_kg,
+      reps: r.reps,
+      durationSeconds: r.duration_seconds,
+    }));
+  }
+
   /** Sets (by position) from the most recent completed session that included this exercise. */
   async getPreviousSets(exerciseId: string, excludeSessionId?: string): Promise<WorkoutSet[]> {
     const last = await this.db.getFirstAsync<{ id: string }>(

@@ -474,3 +474,23 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - Web E2E (scratchpad `e2e-home.js`): empty Home shows honest empty states → quick manual entry → Home shows 233 kcal, protein 8 g, carbs/fat "—" with the note → free workout with one set → last-workout card and "1 sesión" → hide quick log and move last workout up → order persists after reload → hiding all but one locks the last switch → restore default → wellbeing mode shows "Hoy has registrado 1 alimento." and no numbers; 0 console errors; 0 external requests. `e2e-basicfoods.js` re-run: passes.
 - No server or schema change in this session.
 - **Not tested:** on a phone.
+
+## Session 20 — 2026-12-15 — Personal records (bests, history, recent)
+
+### Decision
+- Personal records are **derived, not stored**: computed from completed (non-warm-up) sets with the same `detectPersonalRecords` rules used at the end of a workout. Editing or deleting a workout, on any device after sync, updates them automatically; no SQLite migration and no server table. The future Power XP ledger (idempotent rewards) is a separate piece.
+
+### Completed
+- Domain (`features/workouts/domain/records.ts`): `recordTimeline` (replays sessions in order), `personalBests` (max weight with its reps, estimated 1RM with the set it came from, max reps / max duration; earliest session wins ties; distance tracking has no bests yet), `recentRecords` across exercises.
+- Repository: `getAllProgressSets()` (completed sessions and sets, in order). Hooks: `useExerciseProgress` also returns the sets; `useRecentRecords(limit)`.
+- Shared `RecordCard` (summary screen now uses it). Exercise progress screen: "Tus mejores marcas", "Historial de récords" (newest first, max 20) and a note explaining how they are computed (Epley estimate, not a measurement). Progress tab: "Récords recientes" (tap opens the exercise), with empty and error states. i18n ES/EN.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 258 passed, 2 skipped (new: records domain 7; repository query covered in `workoutRepository.test.ts`).
+- Web E2E (scratchpad `e2e-records.js`): empty state → 80×5 gives no record → 82.5×5 gives max weight and e1RM → 80×8 gives more reps with 80 kg and e1RM → Progress tab lists 4 recent records and opens the exercise → bests and history correct; 0 console errors; 0 external requests.
+- No server or schema change.
+- **Not tested:** on a phone.
+
+### Known gaps
+- No UI yet to edit or delete a completed workout (records would follow automatically).
+- `formatWeight` shows a decimal point in Spanish ("93.3 kg").

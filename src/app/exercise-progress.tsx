@@ -8,7 +8,9 @@ import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ProgressBarChart } from '@/features/workouts/components/ProgressBarChart';
+import { RecordCard, useRecordFormat } from '@/features/workouts/components/RecordCard';
 import { metricSeries, metricsFor, metricValue, summarizeProgress, type ProgressMetric } from '@/features/workouts/domain/progress';
+import { personalBests, recordTimeline } from '@/features/workouts/domain/records';
 import { useExerciseProgress } from '@/features/workouts/state/useExerciseProgress';
 import { formatDuration } from '@/lib/time';
 import { formatWeight } from '@/lib/units';
@@ -24,7 +26,12 @@ export default function ExerciseProgressScreen() {
   const metrics = metricsFor(exercise?.tracking ?? 'weight_reps');
   const [picked, setMetric] = useState<ProgressMetric | null>(null);
   const metric: ProgressMetric = picked && metrics.includes(picked) ? picked : (metrics[0] as ProgressMetric);
-  const { points, loading } = useExerciseProgress(id);
+  const { points, sets, loading } = useExerciseProgress(id);
+  const recordFormat = useRecordFormat(unit);
+  const tracking = exercise?.tracking ?? null;
+  const bests = tracking ? personalBests(tracking, sets) : [];
+  const timeline = tracking && id ? [...recordTimeline(id, tracking, sets)].reverse() : [];
+  const longDate = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
 
   const series = metricSeries(points, metric);
   const summary = summarizeProgress(points, metric);
@@ -126,6 +133,64 @@ export default function ExerciseProgressScreen() {
                 );
               })}
           </Card>
+        </>
+      )}
+
+      {loading || !exercise ? null : (
+        <>
+          <SectionHeader title={t('records.bestsTitle')} />
+          {bests.length === 0 ? (
+            <AppText variant="body" tone="secondary">
+              {tracking === 'distance_duration' ? t('records.bestsNoDistance') : t('records.bestsEmpty')}
+            </AppText>
+          ) : (
+            <Card>
+              {bests.map((b, idx) => {
+                const f = recordFormat({ type: b.type, weightKg: b.weightKg });
+                const detail =
+                  b.type === 'estimated_1rm' && b.weightKg != null && b.reps != null
+                    ? t('records.e1rmFrom', { weight: `${formatWeight(b.weightKg, unit)} ${unit}`, reps: t('records.reps', { count: b.reps }) })
+                    : b.type === 'max_weight' && b.reps != null
+                      ? t('records.reps', { count: b.reps })
+                      : null;
+                const when = longDate.format(new Date(b.date));
+                return (
+                  <View
+                    key={b.type}
+                    accessible
+                    accessibilityLabel={[f.label, f.value(b.value), detail, when].filter(Boolean).join('. ')}
+                    style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.sm, borderTopWidth: idx === 0 ? 0 : 1, borderTopColor: colors.border }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <AppText variant="body">{f.label}</AppText>
+                      <AppText variant="caption" tone="secondary">
+                        {[detail, when].filter(Boolean).join(' · ')}
+                      </AppText>
+                    </View>
+                    <AppText variant="heading" tabular>
+                      {f.value(b.value)}
+                    </AppText>
+                  </View>
+                );
+              })}
+            </Card>
+          )}
+
+          <SectionHeader title={t('records.historyTitle')} />
+          {timeline.length === 0 ? (
+            <AppText variant="body" tone="secondary">
+              {t('records.historyEmpty')}
+            </AppText>
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              {timeline.slice(0, 20).map((r) => (
+                <RecordCard key={`${r.sessionId}-${r.type}`} record={r} unit={unit} name={longDate.format(new Date(r.date))} />
+              ))}
+            </View>
+          )}
+          <AppText variant="caption" tone="secondary" style={{ marginTop: spacing.md }}>
+            {t('records.how')}
+          </AppText>
         </>
       )}
     </StackScreen>

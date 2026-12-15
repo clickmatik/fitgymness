@@ -159,6 +159,15 @@ describe('WorkoutRepository', () => {
     ]);
     expect(sets[0]?.sessionId).toBe(s1.id);
     expect(sets[0]?.sessionStartedAt).toBe(s1.startedAt);
+
+    // All exercises at once (records): completed sessions only, never the active one, never incomplete sets.
+    const all = await repo.getAllProgressSets();
+    expect(all.map((x) => [x.exerciseId, x.setType, x.weightKg])).toEqual([
+      ['barbell_bench_press', 'warmup', 40],
+      ['barbell_bench_press', 'working', 100],
+      ['back_squat', 'warmup', 60],
+      ['overhead_press', 'working', 50],
+    ]);
     db.close();
   });
 

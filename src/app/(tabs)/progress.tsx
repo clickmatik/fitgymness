@@ -2,18 +2,24 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Card, FeatureRow, SectionHeader, Stat, TabScreen } from '@/components/ui';
+import { AppText, Card, FeatureRow, SectionHeader, Stat, TabScreen } from '@/components/ui';
+import { exerciseName } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { RecordCard } from '@/features/workouts/components/RecordCard';
 import { TrainedExerciseList } from '@/features/workouts/components/TrainedExerciseList';
 import { SessionHistoryList } from '@/features/workouts/components/SessionHistoryList';
-import { useTrainedExercises } from '@/features/workouts/state/useExerciseProgress';
+import { useRecentRecords, useTrainedExercises } from '@/features/workouts/state/useExerciseProgress';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 import { formatWeight } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function ProgressScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { spacing } = useTheme();
+  const getExercise = useExerciseLookup();
+  const recent = useRecentRecords(5);
+  const dateFmt = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' });
   const history = useWorkoutStore((s) => s.history);
   const unit = useSettingsStore((s) => s.weightUnit);
   const totalVolume = history.reduce((sum, s) => sum + s.volumeKg, 0);
@@ -28,6 +34,32 @@ export default function ProgressScreen() {
         <Stat label={t('progress.setsLogged')} value={String(totalSets)} />
         <Stat label={t('progress.totalVolume')} value={formatWeight(totalVolume, unit)} unit={unit} />
       </Card>
+
+      <SectionHeader title={t('records.recentTitle')} />
+      {recent.error ? (
+        <AppText variant="caption" tone="danger">
+          {t('records.loadError')}
+        </AppText>
+      ) : recent.loading ? null : recent.records.length === 0 ? (
+        <Card>
+          <AppText variant="body" tone="secondary">
+            {t('records.recentEmpty')}
+          </AppText>
+        </Card>
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          {recent.records.map((r) => (
+            <RecordCard
+              key={`${r.exerciseId}-${r.sessionId}-${r.type}`}
+              record={r}
+              unit={unit}
+              name={exerciseName(getExercise(r.exerciseId), i18n.language)}
+              date={dateFmt.format(new Date(r.date))}
+              onPress={() => router.push({ pathname: '/exercise-progress', params: { id: r.exerciseId } })}
+            />
+          ))}
+        </View>
+      )}
 
       <SectionHeader title={t('progress.byExercise')} />
       <Card>
