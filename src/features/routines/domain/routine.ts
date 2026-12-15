@@ -1,3 +1,4 @@
+import { supersetBlocks } from '@/features/workouts/domain/supersets';
 import type { TrackingType } from '@/features/exercises/domain/types';
 import type { WorkoutSession, WorkoutSet } from '@/features/workouts/domain/types';
 
@@ -45,6 +46,11 @@ const COUNTED = new Set(['working', 'drop', 'failure']);
  */
 export function routineExercisesFromSession(session: WorkoutSession, newId: () => string): RoutineExercise[] {
   const out: RoutineExercise[] = [];
+  // Only real supersets of the session carry over (a stale group id on a lone exercise must
+  // not join a neighbour once skipped exercises are left out).
+  const inSuperset = new Set(
+    supersetBlocks(session.exercises).flatMap((b) => (b.supersetId == null ? [] : b.items.map((i) => i.id))),
+  );
   for (const ex of session.exercises) {
     const done = ex.sets.filter((s) => s.completed && COUNTED.has(s.setType));
     if (done.length === 0) continue;
@@ -58,6 +64,7 @@ export function routineExercisesFromSession(session: WorkoutSession, newId: () =
       ...range,
       restSeconds: null,
       notes: '',
+      supersetId: inSuperset.has(ex.id) ? ex.supersetId : null,
     });
   }
   return out;

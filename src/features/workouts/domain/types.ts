@@ -23,6 +23,8 @@ export interface WorkoutExercise {
   exerciseId: string;
   position: number;
   notes: string;
+  /** Adjacent exercises with the same id form a superset; null = on its own. */
+  supersetId: string | null;
   sets: WorkoutSet[];
 }
 

@@ -30,6 +30,7 @@ export interface WorkoutExerciseRow {
   exercise_id: string;
   position: number;
   notes: string;
+  superset_id?: string | null;
 }
 export interface SetRow {
   id: string;
@@ -62,6 +63,7 @@ export interface RoutineExerciseRow {
   rep_max: number | null;
   rest_seconds: number | null;
   notes: string;
+  superset_id?: string | null;
 }
 export interface DiaryRow {
   id: string;
@@ -155,7 +157,7 @@ export interface FitgymnessExport {
     routineId: string | null;
     createdAt: string;
     updatedAt: string;
-    exercises: { id: string; exerciseId: string; exerciseName: string | null; position: number; notes: string; sets: ExportedSet[] }[];
+    exercises: { id: string; exerciseId: string; exerciseName: string | null; position: number; notes: string; supersetId: string | null; sets: ExportedSet[] }[];
   }[];
   routines: {
     id: string;
@@ -173,6 +175,7 @@ export interface FitgymnessExport {
       repMax: number | null;
       restSeconds: number | null;
       notes: string;
+      supersetId: string | null;
     }[];
   }[];
   nutritionDiary: {
@@ -251,6 +254,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
         exerciseName: input.exerciseName(e.exercise_id),
         position: e.position,
         notes: e.notes,
+        supersetId: e.superset_id ?? null,
         sets: [...(setsByExercise.get(e.id) ?? [])].sort(byPosition).map(
           (set): ExportedSet => ({
             position: set.position,
@@ -286,6 +290,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
         repMax: e.rep_max,
         restSeconds: e.rest_seconds,
         notes: e.notes,
+        supersetId: e.superset_id ?? null,
       })),
     }));
 

@@ -215,6 +215,11 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_custom_exercises_sync ON custom_exercises (sync_status, updated_at);
   `,
+  // 9 — supersets: adjacent exercises sharing a superset_id are done back to back
+  `
+  ALTER TABLE workout_exercises ADD COLUMN superset_id TEXT;
+  ALTER TABLE routine_exercises ADD COLUMN superset_id TEXT;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

@@ -9,6 +9,8 @@ export interface RoutineExercise {
   /** Rest after each set; null = use the user's default. */
   restSeconds: number | null;
   notes: string;
+  /** Adjacent exercises with the same id form a superset; null = on its own. */
+  supersetId: string | null;
 }
 
 export interface Routine {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, Chip, IconButton } from '@/components/ui';
+import { AppText, Button, Card, Chip, Icon, IconButton } from '@/components/ui';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { parseDecimalInput } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,6 +19,9 @@ export function RoutineExerciseEditor({
   onChange,
   onMove,
   onRemove,
+  superset,
+  onLinkNext,
+  onUnlink,
 }: {
   exercise: RoutineExercise;
   title: string;
@@ -27,6 +30,9 @@ export function RoutineExerciseEditor({
   onChange: (patch: Partial<Omit<RoutineExercise, 'id' | 'position'>>) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
+  superset: { label: string; position: number; size: number } | null;
+  onLinkNext: () => void;
+  onUnlink: () => void;
 }) {
   const { t } = useTranslation();
   const getExercise = useExerciseLookup();
@@ -35,7 +41,15 @@ export function RoutineExerciseEditor({
   const usesReps = tracking === 'weight_reps' || tracking === 'bodyweight_reps';
 
   return (
-    <Card style={{ gap: spacing.md, paddingHorizontal: spacing.md }}>
+    <Card style={[{ gap: spacing.md, paddingHorizontal: spacing.md }, superset ? { borderLeftWidth: 4, borderLeftColor: colors.accent } : null]}>
+      {superset ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs }}>
+          <Icon name="link" size={14} color={colors.accentText} />
+          <AppText variant="overline" tone="accent">
+            {t('supersets.badge', { label: superset.label, position: superset.position + 1, size: superset.size })}
+          </AppText>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <AppText variant="heading" tone="accent" style={{ flex: 1, paddingLeft: spacing.xs }} accessibilityRole="header" numberOfLines={2}>
           {title}
@@ -97,6 +111,14 @@ export function RoutineExerciseEditor({
             <Chip key={sec} label={t('routines.restChip', { seconds: sec })} selected={exercise.restSeconds === sec} onPress={() => onChange({ restSeconds: sec })} />
           ))}
         </ScrollView>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        {superset ? (
+          <Button label={t('supersets.unlink')} accessibilityLabel={`${t('supersets.unlink')}: ${title}`} icon="unlink-outline" variant="ghost" onPress={onUnlink} />
+        ) : null}
+        {!isLast && !(superset && superset.position < superset.size - 1) ? (
+          <Button label={t('supersets.linkNext')} accessibilityLabel={`${t('supersets.linkNext')}: ${title}`} icon="link-outline" variant="ghost" onPress={onLinkNext} />
+        ) : null}
       </View>
     </Card>
   );

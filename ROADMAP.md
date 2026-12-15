@@ -43,7 +43,8 @@ _Last updated: 2026-12-15 (session 5)._
 | Workout logging — core sets/reps/weight/kg-lb/warm-up/drop/failure | Tested | P0 | — | See Phase 0. |
 | Workout logging — RIR/RPE per set (user picks scale in Settings) | Tested (domain tests + web E2E) | P0 | — | Editable per set. |
 | Past workouts — detail screen, edit (name, notes, sets, add/remove/reorder exercises), delete (soft delete synced to all devices) | Tested (repository + store tests, web E2E; not tested on a phone) | P0 | — | Stats and records recompute automatically. Editing date/time: Planned. |
-| Workout logging — supersets, unilateral UI, notes per exercise | Planned | P1 | — | Editable per set. |
+| Workout logging — supersets (workouts + routines; rest only after the last exercise of the superset) and notes per exercise | Tested locally (domain, repository, store, RLS, PostgREST API, web E2E; not tested on a phone). Server migration `20261215000007` written, **pending apply to the hosted project** | P1 | — | Editable per set. |
+| Workout logging — unilateral UI (left/right) | Planned | P1 | — | Editable per set. |
 | Rest timer (auto + manual, background notification) | Implemented (in-app timer, +15 s, skip, survives closing the workout screen and app restarts; local notification via expo-notifications with a Settings toggle — domain/store tests + web E2E; **notification not yet verified on a real phone**) | P0 | notifications | Fires when app backgrounded. |
 | Personal records (detection) | Tested | P0 | — | Domain tests pass. |
 | Personal records (bests + PR history screen + recent records) | Tested | P1 | — | Derived from completed sets (not stored): always consistent after edit/delete/sync, no migration. Domain + repository tests and web E2E pass; not tested on a phone. Power XP ledger stays separate. |

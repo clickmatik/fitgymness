@@ -26,6 +26,7 @@ interface ExerciseRow {
   exercise_id: string;
   position: number;
   notes: string;
+  superset_id: string | null;
 }
 interface SetRow {
   id: string;
@@ -118,7 +119,7 @@ export class WorkoutRepository {
     );
     if (!s) return null;
     const exRows = await this.db.getAllAsync<ExerciseRow>(
-      `SELECT id, session_id, exercise_id, position, notes FROM workout_exercises
+      `SELECT id, session_id, exercise_id, position, notes, superset_id FROM workout_exercises
        WHERE session_id = ? AND deleted_at IS NULL ORDER BY position ASC`,
       [id],
     );
@@ -143,6 +144,7 @@ export class WorkoutRepository {
       exerciseId: r.exercise_id,
       position: r.position,
       notes: r.notes,
+      supersetId: r.superset_id ?? null,
       sets: setsByExercise.get(r.id) ?? [],
     }));
     return {
@@ -261,7 +263,7 @@ export class WorkoutRepository {
 
   // ---------- Exercises within a session ----------
 
-  async addExercise(sessionId: string, exerciseId: string): Promise<string> {
+  async addExercise(sessionId: string, exerciseId: string, supersetId: string | null = null): Promise<string> {
     const row = await this.db.getFirstAsync<{ maxPos: number | null }>(
       `SELECT MAX(position) AS maxPos FROM workout_exercises WHERE session_id = ? AND deleted_at IS NULL`,
       [sessionId],
@@ -269,9 +271,9 @@ export class WorkoutRepository {
     const id = this.newId();
     const now = this.nowIso();
     await this.db.runAsync(
-      `INSERT INTO workout_exercises (id, session_id, exercise_id, position, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [id, sessionId, exerciseId, (row?.maxPos ?? -1) + 1, now, now],
+      `INSERT INTO workout_exercises (id, session_id, exercise_id, position, superset_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, sessionId, exerciseId, (row?.maxPos ?? -1) + 1, supersetId, now, now],
     );
     return id;
   }
@@ -292,6 +294,20 @@ export class WorkoutRepository {
 
   async setExerciseNotes(workoutExerciseId: string, notes: string): Promise<void> {
     await this.touch('workout_exercises', workoutExerciseId, 'notes = ?', [notes.slice(0, 1000)]);
+  }
+
+  /** Applies superset group changes (from the supersets domain) in one transaction. */
+  async setSupersets(changes: readonly { id: string; supersetId: string | null }[]): Promise<void> {
+    if (changes.length === 0) return;
+    const now = this.nowIso();
+    await this.db.withTransactionAsync(async () => {
+      for (const c of changes) {
+        await this.db.runAsync(
+          `UPDATE workout_exercises SET superset_id = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+          [c.supersetId, now, c.id],
+        );
+      }
+    });
   }
 
   /** Swaps the exercise with its neighbour. No-op at the edges. */

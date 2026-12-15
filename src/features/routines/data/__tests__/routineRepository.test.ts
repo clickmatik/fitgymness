@@ -24,8 +24,8 @@ const draft = (p: Partial<RoutineDraft> = {}): RoutineDraft => ({
   name: '  Push A ',
   notes: '',
   exercises: [
-    { id: 'e1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 10, repMax: 6, restSeconds: 120, notes: '' },
-    { id: 'e2', exerciseId: 'overhead_press', position: 1, targetSets: 15, repMin: 8, repMax: 12, restSeconds: null, notes: '' },
+    { id: 'e1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 10, repMax: 6, restSeconds: 120, notes: '', supersetId: null },
+    { id: 'e2', exerciseId: 'overhead_press', position: 1, targetSets: 15, repMin: 8, repMax: 12, restSeconds: null, notes: '', supersetId: null },
   ],
   ...p,
 });
@@ -65,6 +65,20 @@ describe('RoutineRepository', () => {
       ['e1', 'pending', false],
       ['e2', 'pending', true],
     ]);
+    db.close();
+  });
+
+  it('stores superset groups and re-queues a row when only its group changes', async () => {
+    const { db, repo } = await setup();
+    const base = draft();
+    const linked = base.exercises.map((e) => ({ ...e, supersetId: 'grp-1' }));
+    const id = await repo.save({ ...base, exercises: linked });
+    expect((await repo.get(id))?.exercises.map((e) => e.supersetId)).toEqual(['grp-1', 'grp-1']);
+    await db.runAsync("UPDATE routine_exercises SET sync_status = 'synced'", []);
+    await repo.save({ ...base, id, exercises: linked.map((e) => ({ ...e, supersetId: null })) });
+    expect((await repo.get(id))?.exercises.map((e) => e.supersetId)).toEqual([null, null]);
+    const pending = await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM routine_exercises WHERE sync_status = 'pending'", []);
+    expect(pending?.n).toBe(2);
     db.close();
   });
 

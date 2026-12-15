@@ -183,7 +183,7 @@ describe('pushPending with routines', () => {
       id: null,
       name: 'Push A',
       notes: '',
-      exercises: [{ id: 'draft-1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '' }],
+      exercises: [{ id: 'draft-1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '', supersetId: null }],
     });
     const s = await repo.startSession('Push A', routineId);
     await repo.finishSession(s.id);

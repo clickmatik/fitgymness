@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { useState } from 'react';
+import { TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, IconButton } from '@/components/ui';
@@ -17,18 +18,22 @@ export function ExerciseBlock({
   isLast,
   onSetCompleted,
   actions,
+  superset,
 }: {
   workoutExercise: WorkoutExercise;
   title: string;
   isFirst: boolean;
   isLast: boolean;
-  onSetCompleted: (exerciseId: string) => void;
+  /** Called with the workout-exercise row id when a set is marked done. */
+  onSetCompleted: (workoutExerciseId: string) => void;
+  /** Present when this exercise is part of a superset. */
+  superset?: { label: string; position: number; size: number } | null;
   /** Writes for a finished workout. Omitted → the active workout (with previous sets and routine targets). */
   actions?: ExerciseBlockActions;
 }) {
   const { t } = useTranslation();
   const getExercise = useExerciseLookup();
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, radii, typography } = useTheme();
   const meta = getExercise(workoutExercise.exerciseId);
   const activePrevious = useWorkoutStore((s) => s.previous[workoutExercise.exerciseId]);
   const activeTarget = useWorkoutStore((s) => s.targets[workoutExercise.exerciseId]);
@@ -37,13 +42,21 @@ export function ExerciseBlock({
   const activeRemoveSet = useWorkoutStore((s) => s.removeSet);
   const activeRemoveExercise = useWorkoutStore((s) => s.removeExercise);
   const activeMoveExercise = useWorkoutStore((s) => s.moveExercise);
-  const { addSet, updateSet, removeSet, removeExercise, moveExercise } = actions ?? {
+  const activeLinkWithNext = useWorkoutStore((s) => s.linkWithNext);
+  const activeUnlink = useWorkoutStore((s) => s.unlinkSuperset);
+  const activeSetNotes = useWorkoutStore((s) => s.setExerciseNotes);
+  const { addSet, updateSet, removeSet, removeExercise, moveExercise, linkWithNext, unlinkSuperset, setExerciseNotes } = actions ?? {
     addSet: activeAddSet,
     updateSet: activeUpdateSet,
     removeSet: activeRemoveSet,
     removeExercise: activeRemoveExercise,
     moveExercise: activeMoveExercise,
+    linkWithNext: activeLinkWithNext,
+    unlinkSuperset: activeUnlink,
+    setExerciseNotes: activeSetNotes,
   };
+  const [notes, setNotes] = useState(workoutExercise.notes);
+  const [notesOpen, setNotesOpen] = useState(workoutExercise.notes.length > 0);
   const previous = actions ? undefined : activePrevious;
   const target = actions ? undefined : activeTarget;
   const tracking = meta?.tracking ?? 'weight_reps';
@@ -52,7 +65,25 @@ export function ExerciseBlock({
   const workingIndexes = workoutExercise.sets.map((s) => (s.setType === 'working' ? ++working : null));
 
   return (
-    <Card style={{ gap: spacing.sm, paddingHorizontal: spacing.md }}>
+    <Card
+      style={[
+        { gap: spacing.sm, paddingHorizontal: spacing.md },
+        superset ? { borderLeftWidth: 4, borderLeftColor: colors.accent } : null,
+      ]}
+    >
+      {superset ? (
+        <View style={{ gap: 2, paddingHorizontal: spacing.xs }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <Icon name="link" size={14} color={colors.accentText} />
+            <AppText variant="overline" tone="accent">
+              {t('supersets.badge', { label: superset.label, position: superset.position + 1, size: superset.size })}
+            </AppText>
+          </View>
+          <AppText variant="caption" tone="secondary">
+            {superset.position < superset.size - 1 ? t('supersets.noRestHint') : t('supersets.restHint')}
+          </AppText>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <AppText variant="heading" tone="accent" style={{ flex: 1, paddingLeft: spacing.xs }} accessibilityRole="header" numberOfLines={2}>
           {title}
@@ -99,10 +130,53 @@ export function ExerciseBlock({
           previous={previous?.[i]}
           onChange={(patch) => void updateSet(s.id, patch)}
           onRemove={() => void removeSet(s.id)}
-          onCompleted={() => onSetCompleted(workoutExercise.exerciseId)}
+          onCompleted={() => onSetCompleted(workoutExercise.id)}
         />
       ))}
       <Button label={t('workout.addSet')} icon="add" variant="ghost" onPress={() => void addSet(workoutExercise.id)} />
+
+      {notesOpen ? (
+        <TextInput
+          accessibilityLabel={t('exerciseNotes.label', { name: title })}
+          value={notes}
+          onChangeText={setNotes}
+          onBlur={() => {
+            if (notes !== workoutExercise.notes) void setExerciseNotes(workoutExercise.id, notes);
+            if (!notes.trim()) setNotesOpen(false);
+          }}
+          placeholder={t('exerciseNotes.placeholder')}
+          placeholderTextColor={colors.textSecondary}
+          multiline
+          maxLength={1000}
+          style={{ minHeight: 44, borderRadius: radii.md, backgroundColor: colors.surfaceElevated, color: colors.textPrimary, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, textAlignVertical: 'top', ...typography.body }}
+        />
+      ) : null}
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        {!notesOpen ? (
+          <Button label={t('exerciseNotes.add')} accessibilityLabel={`${t('exerciseNotes.add')}: ${title}`} icon="create-outline" variant="ghost" onPress={() => setNotesOpen(true)} />
+        ) : (
+          <View />
+        )}
+        {superset ? (
+          <Button
+            label={t('supersets.unlink')}
+            accessibilityLabel={`${t('supersets.unlink')}: ${title}`}
+            icon="unlink-outline"
+            variant="ghost"
+            onPress={() => void unlinkSuperset(workoutExercise.id)}
+          />
+        ) : null}
+        {!isLast && !(superset && superset.position < superset.size - 1) ? (
+          <Button
+            label={t('supersets.linkNext')}
+            accessibilityLabel={`${t('supersets.linkNext')}: ${title}`}
+            icon="link-outline"
+            variant="ghost"
+            onPress={() => void linkWithNext(workoutExercise.id)}
+          />
+        ) : null}
+      </View>
     </Card>
   );
 }
@@ -113,6 +187,9 @@ export interface ExerciseBlockActions {
   removeSet: (setId: string) => Promise<void>;
   removeExercise: (workoutExerciseId: string) => Promise<void>;
   moveExercise: (workoutExerciseId: string, direction: -1 | 1) => Promise<void>;
+  linkWithNext: (workoutExerciseId: string) => Promise<void>;
+  unlinkSuperset: (workoutExerciseId: string) => Promise<void>;
+  setExerciseNotes: (workoutExerciseId: string, notes: string) => Promise<void>;
 }
 
 function ColHeader({ label }: { label: string }) {

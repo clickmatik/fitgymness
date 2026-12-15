@@ -203,6 +203,18 @@ const es: TranslationShape = {
       noExercises: 'Añade al menos un ejercicio.',
     },
   },
+  supersets: {
+    badge: 'Superserie {{label}} · {{position}}/{{size}}',
+    noRestHint: 'Sin descanso: sigue con el siguiente ejercicio.',
+    restHint: 'Descansa después de este ejercicio.',
+    linkNext: 'Superserie con el siguiente',
+    unlink: 'Quitar de la superserie',
+  },
+  exerciseNotes: {
+    add: 'Añadir nota',
+    label: 'Nota de {{name}}',
+    placeholder: 'Ej.: asiento en 4, agarre estrecho…',
+  },
   pastWorkout: {
     title: 'Entrenamiento',
     edit: 'Editar entrenamiento',

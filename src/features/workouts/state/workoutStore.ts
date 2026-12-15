@@ -6,7 +6,10 @@ import { planSets } from '@/features/routines/domain/routine';
 import type { RoutineExercise } from '@/features/routines/domain/types';
 import { getRoutineRepository } from '@/features/routines/state/routineStore';
 
+import { newId } from '@/lib/id';
+
 import { WorkoutRepository, type SessionSummaryRow, type SetPatch } from '../data/workoutRepository';
+import { linkWithNext, unlink } from '../domain/supersets';
 import { detectPersonalRecords, type PersonalRecord } from '../domain/calculations';
 import type { WorkoutSession, WorkoutSet } from '../domain/types';
 
@@ -55,6 +58,9 @@ interface WorkoutState {
   addExercise: (exerciseId: string) => Promise<void>;
   removeExercise: (workoutExerciseId: string) => Promise<void>;
   moveExercise: (workoutExerciseId: string, direction: -1 | 1) => Promise<void>;
+  linkWithNext: (workoutExerciseId: string) => Promise<void>;
+  unlinkSuperset: (workoutExerciseId: string) => Promise<void>;
+  setExerciseNotes: (workoutExerciseId: string, notes: string) => Promise<void>;
   addSet: (workoutExerciseId: string) => Promise<void>;
   updateSet: (setId: string, patch: SetPatch) => Promise<void>;
   removeSet: (setId: string) => Promise<void>;
@@ -166,7 +172,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
           for (const target of routine.exercises) {
             const tracking = getExercise(target.exerciseId)?.tracking ?? 'weight_reps';
             previous[target.exerciseId] ??= await repo.getPreviousSets(target.exerciseId, session.id);
-            const wexId = await repo.addExercise(session.id, target.exerciseId);
+            const wexId = await repo.addExercise(session.id, target.exerciseId, target.supersetId ?? null);
             for (const planned of planSets(target, previous[target.exerciseId] ?? [], tracking)) {
               await repo.addSet(wexId, planned);
             }
@@ -197,6 +203,17 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
 
     removeExercise: (id) => mutate((repo) => repo.removeExercise(id)),
     moveExercise: (id, direction) => mutate((repo) => repo.moveExercise(id, direction)),
+    linkWithNext: (id) =>
+      mutate(async (repo) => {
+        const exercises = get().active?.exercises ?? [];
+        await repo.setSupersets(linkWithNext(exercises, id, newId));
+      }),
+    unlinkSuperset: (id) =>
+      mutate(async (repo) => {
+        const exercises = get().active?.exercises ?? [];
+        await repo.setSupersets(unlink(exercises, id, newId));
+      }),
+    setExerciseNotes: (id, notes) => mutate((repo) => repo.setExerciseNotes(id, notes)),
     addSet: (id) => mutate(async (repo) => void (await repo.addSet(id))),
     updateSet: (setId, patch) => mutate((repo) => repo.updateSet(setId, patch)),
     removeSet: (setId) => mutate((repo) => repo.removeSet(setId)),

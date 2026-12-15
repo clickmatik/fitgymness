@@ -8,7 +8,7 @@ const set = (p: Partial<WorkoutSet> = {}): WorkoutSet => ({
   durationSeconds: null, distanceMeters: null, rir: null, rpe: null, completed: true, completedAt: null, ...p,
 });
 const target = (p: Partial<RoutineExercise> = {}): RoutineExercise => ({
-  id: 'r', exerciseId: 'bench', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: null, notes: '', ...p,
+  id: 'r', exerciseId: 'bench', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: null, notes: '', supersetId: null, ...p,
 });
 
 describe('normalizeRepRange', () => {
@@ -40,15 +40,36 @@ describe('routineExercisesFromSession', () => {
     const session: WorkoutSession = {
       id: 'x', name: 'W', status: 'completed', startedAt: '', endedAt: null, notes: '', routineId: null,
       exercises: [
-        { id: 'a', sessionId: 'x', exerciseId: 'bench', position: 0, notes: '', sets: [set({ setType: 'warmup', reps: 15 }), set({ reps: 10 }), set({ reps: 7 }), set({ completed: false, reps: 2 })] },
-        { id: 'b', sessionId: 'x', exerciseId: 'row', position: 1, notes: '', sets: [set({ completed: false })] },
-        { id: 'c', sessionId: 'x', exerciseId: 'plank', position: 2, notes: '', sets: [set({ weightKg: null, reps: null, durationSeconds: 60 })] },
+        { id: 'a', sessionId: 'x', exerciseId: 'bench', position: 0, notes: '', supersetId: null, sets: [set({ setType: 'warmup', reps: 15 }), set({ reps: 10 }), set({ reps: 7 }), set({ completed: false, reps: 2 })] },
+        { id: 'b', sessionId: 'x', exerciseId: 'row', position: 1, notes: '', supersetId: null, sets: [set({ completed: false })] },
+        { id: 'c', sessionId: 'x', exerciseId: 'plank', position: 2, notes: '', supersetId: null, sets: [set({ weightKg: null, reps: null, durationSeconds: 60 })] },
       ],
     };
     const out = routineExercisesFromSession(session, () => `id${++n}`);
     expect(out).toEqual([
-      { id: 'id1', exerciseId: 'bench', position: 0, targetSets: 2, repMin: 7, repMax: 10, restSeconds: null, notes: '' },
-      { id: 'id2', exerciseId: 'plank', position: 1, targetSets: 1, repMin: null, repMax: null, restSeconds: null, notes: '' },
+      { id: 'id1', exerciseId: 'bench', position: 0, targetSets: 2, repMin: 7, repMax: 10, restSeconds: null, notes: '', supersetId: null },
+      { id: 'id2', exerciseId: 'plank', position: 1, targetSets: 1, repMin: null, repMax: null, restSeconds: null, notes: '', supersetId: null },
+    ]);
+  });
+});
+
+describe('routineExercisesFromSession supersets', () => {
+  it('keeps real supersets (even with a skipped member) and drops stale lone groups', () => {
+    let n = 0;
+    const we = (id: string, position: number, supersetId: string | null, done = true) => ({
+      id, sessionId: 'x', exerciseId: id, position, notes: '', supersetId, sets: [set({ completed: done, reps: 8 })],
+    });
+    const session: WorkoutSession = {
+      id: 'x', name: 'W', status: 'completed', startedAt: '', endedAt: null, notes: '', routineId: null,
+      exercises: [
+        we('a', 0, 'tri'), we('b', 1, 'tri', false), we('c', 2, 'tri'), // tri-set, middle skipped
+        we('d', 3, 'stale'), we('e', 4, null), we('f', 5, 'stale'), // not a superset in the session
+        we('g', 6, null, false),
+      ],
+    };
+    const out = routineExercisesFromSession(session, () => `id${++n}`);
+    expect(out.map((e) => [e.exerciseId, e.supersetId])).toEqual([
+      ['a', 'tri'], ['c', 'tri'], ['d', null], ['e', null], ['f', null],
     ]);
   });
 });

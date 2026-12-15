@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 
+import { newId } from '@/lib/id';
+
 import type { SetPatch, WorkoutRepository } from '../data/workoutRepository';
+import { linkWithNext, unlink } from '../domain/supersets';
 import type { WorkoutSession } from '../domain/types';
 import { enqueueWorkoutWrite, getWorkoutRepository, useWorkoutStore } from './workoutStore';
 
@@ -20,6 +23,9 @@ interface SessionEditState {
   addExercise: (exerciseId: string) => Promise<void>;
   removeExercise: (workoutExerciseId: string) => Promise<void>;
   moveExercise: (workoutExerciseId: string, direction: -1 | 1) => Promise<void>;
+  linkWithNext: (workoutExerciseId: string) => Promise<void>;
+  unlinkSuperset: (workoutExerciseId: string) => Promise<void>;
+  setExerciseNotes: (workoutExerciseId: string, notes: string) => Promise<void>;
   addSet: (workoutExerciseId: string) => Promise<void>;
   updateSet: (setId: string, patch: SetPatch) => Promise<void>;
   removeSet: (setId: string) => Promise<void>;
@@ -82,6 +88,9 @@ export const useSessionEditStore = create<SessionEditState>()((set, get) => {
       }),
     removeExercise: (id) => mutate((repo) => repo.removeExercise(id)),
     moveExercise: (id, direction) => mutate((repo) => repo.moveExercise(id, direction)),
+    linkWithNext: (id) => mutate((repo, s) => repo.setSupersets(linkWithNext(s.exercises, id, newId))),
+    unlinkSuperset: (id) => mutate((repo, s) => repo.setSupersets(unlink(s.exercises, id, newId))),
+    setExerciseNotes: (id, notes) => mutate((repo) => repo.setExerciseNotes(id, notes)),
     addSet: (id) => mutate(async (repo) => void (await repo.addSet(id))),
     updateSet: (setId, patch) => mutate((repo) => repo.updateSet(setId, patch)),
     removeSet: (setId) => mutate((repo) => repo.removeSet(setId)),

@@ -94,15 +94,17 @@ const d = API_URL ? describe : describe.skip;
 d('sync against PostgREST + RLS', () => {
   it('pushes from one device and restores on another; other users see nothing', async () => {
     const a = await device();
+    const group = a.deps.newId();
     const routineId = await a.routines.save({
       id: null, name: 'Push A', notes: '',
-      exercises: [{ id: a.deps.newId(), exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '' }],
+      exercises: [{ id: a.deps.newId(), exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: 'Agarre medio', supersetId: group }],
     });
     const s = await a.workouts.startSession('Push A', routineId);
-    const we = await a.workouts.addExercise(s.id, 'barbell_bench_press');
+    const we = await a.workouts.addExercise(s.id, 'barbell_bench_press', group);
+    await a.workouts.setExerciseNotes(we, 'Hombros atrás');
     const customRow = await a.custom.add({ name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps' });
     const customId = customExerciseId(customRow);
-    await a.workouts.addExercise(s.id, customId);
+    await a.workouts.addExercise(s.id, customId, group);
     for (const reps of [8, 7, 6]) {
       const id = await a.workouts.addSet(we, { weightKg: 82.5, reps });
       await a.workouts.updateSet(id, { completed: true, rir: 2 });
@@ -154,7 +156,11 @@ d('sync against PostgREST + RLS', () => {
       [82.5, 7, 2, true],
       [82.5, 6, 2, true],
     ]);
-    expect((await b.routines.get(routineId))?.exercises[0]).toMatchObject({ targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120 });
+    expect((await b.routines.get(routineId))?.exercises[0]).toMatchObject({ targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: 'Agarre medio', supersetId: group });
+    expect(restored?.exercises.map((e) => [e.supersetId, e.notes])).toEqual([
+      [group, 'Hombros atrás'],
+      [group, ''],
+    ]);
 
     // Bob's device gets nothing.
     const bobDevice = await device();

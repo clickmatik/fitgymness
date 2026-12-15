@@ -127,7 +127,7 @@ describe('pullChanges', () => {
     const { sessionId } = await logWorkout(a.workouts);
     const routineId = await a.routines.save({
       id: null, name: 'Push A', notes: '',
-      exercises: [{ id: 'a-r1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '' }],
+      exercises: [{ id: 'a-r1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '', supersetId: null }],
     });
     await pushPending(a.db, server.sink);
 

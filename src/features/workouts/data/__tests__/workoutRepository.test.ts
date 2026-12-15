@@ -218,6 +218,24 @@ describe('WorkoutRepository', () => {
     db.close();
   });
 
+  it('stores superset groups and exercise notes', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('Arms');
+    const a = await repo.addExercise(s.id, 'barbell_curl', 'grp-r');
+    const b = await repo.addExercise(s.id, 'triceps_pushdown');
+    await repo.setSupersets([{ id: b, supersetId: 'grp-r' }]);
+    await repo.setExerciseNotes(a, 'Agarre estrecho');
+    const loaded = await repo.getSession(s.id);
+    expect(loaded?.exercises.map((e) => [e.supersetId, e.notes])).toEqual([
+      ['grp-r', 'Agarre estrecho'],
+      ['grp-r', ''],
+    ]);
+    await repo.setSupersets([{ id: a, supersetId: null }, { id: b, supersetId: null }]);
+    expect((await repo.getSession(s.id))?.exercises.map((e) => e.supersetId)).toEqual([null, null]);
+    db.close();
+  });
+
   it('rejects invalid values at the database level', async () => {
     const { db, repo } = setup();
     await migrate(db);

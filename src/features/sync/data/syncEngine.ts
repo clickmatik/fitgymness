@@ -18,10 +18,10 @@ export const COLUMNS: Record<SyncTable, readonly string[]> = {
   routines: ['id', 'name', 'notes', 'created_at', 'updated_at', 'deleted_at'],
   routine_exercises: [
     'id', 'routine_id', 'exercise_id', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'notes',
-    'created_at', 'updated_at', 'deleted_at',
+    'superset_id', 'created_at', 'updated_at', 'deleted_at',
   ],
   workout_sessions: ['id', 'name', 'status', 'started_at', 'ended_at', 'notes', 'routine_id', 'created_at', 'updated_at', 'deleted_at'],
-  workout_exercises: ['id', 'session_id', 'exercise_id', 'position', 'notes', 'created_at', 'updated_at', 'deleted_at'],
+  workout_exercises: ['id', 'session_id', 'exercise_id', 'position', 'notes', 'superset_id', 'created_at', 'updated_at', 'deleted_at'],
   workout_sets: [
     'id', 'workout_exercise_id', 'position', 'set_type', 'weight_kg', 'reps', 'duration_seconds', 'distance_meters',
     'rir', 'rpe', 'completed', 'completed_at', 'created_at', 'updated_at', 'deleted_at',

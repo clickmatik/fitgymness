@@ -512,3 +512,23 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Pending
 - Editing a workout's date/time; the summary shown right after finishing still lists the records detected at that moment.
+
+## Session 22 — 2026-12-15 — Supersets and notes per exercise
+
+### Completed
+- Model: nullable `superset_id` on `workout_exercises` and `routine_exercises` (SQLite migration 9; Supabase `20261215000007_supersets.sql`, uuid, no FK: it only groups rows inside one session/routine). Synced (`COLUMNS`), exported in the JSON export (`supersetId`).
+- Domain (`workouts/domain/supersets.ts`): a superset is a run of ADJACENT exercises sharing an id (≥2); a stale lone id is a plain exercise, so stored data can never describe an impossible superset. `linkWithNext` (merges into tri-sets), `unlink` (splits a superset with a fresh id for the second half), `restAfterSet` (rest only after the last exercise of a superset), labels A, B…
+- Active workout: "Superserie con el siguiente" / "Quitar de la superserie", superset badge with position and a hint; marking a set done inside a superset does not start the rest timer, the last exercise does. Routines: same link/unlink in the editor; starting a routine carries its supersets; "save workout as routine" keeps only real supersets of the session.
+- Notes per exercise (column existed, no UI): "Añadir nota" in the active and finished workout editors (saved on blur), shown in the finished workout view.
+- Schema check now also reports the two new columns.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 275 passed, 2 skipped (new: supersets domain 11, routine-from-session supersets 1, workout repository 1, routine repository 1, store flow 1).
+- `npm run test:db`: ALL RLS TESTS PASSED (new 9i: owner-only, stale update ignored, non-uuid rejected).
+- `npm run test:api`: 2/2 (superset ids and exercise notes round-trip for workouts and routines).
+- Schema check SQL run against a local database with all migrations: new column rows `ok`.
+- Web E2E (scratchpad `e2e-superset.js`, `e2e-superset-routine.js`): link bench + row → badges "Superserie A · 1/2, 2/2" → first set done: no rest; second: rest 2:00 → note "Asiento en 4" survives a reload → finished workout view shows badges and note → unlink in edit mode removes them; routine editor link → saved → starting the routine shows the superset. `e2e-past.js` and `e2e-records.js` re-run: pass. 0 console errors, 0 external requests.
+- **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval in the `supabase-production` environment). Until it is applied, a device on this version cannot push workout/routine exercises (sync retries; local data is safe).
+
+### Pending
+- Unilateral UI (left/right). Showing last session's exercise note as a hint.

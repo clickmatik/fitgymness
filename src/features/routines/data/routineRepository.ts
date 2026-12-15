@@ -14,6 +14,7 @@ interface RoutineExerciseRow {
   rep_max: number | null;
   rest_seconds: number | null;
   notes: string;
+  superset_id: string | null;
 }
 
 export interface RoutineRepositoryDeps {
@@ -53,7 +54,7 @@ export class RoutineRepository {
     );
     if (!r) return null;
     const rows = await this.db.getAllAsync<RoutineExerciseRow>(
-      `SELECT id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, notes
+      `SELECT id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, notes, superset_id
        FROM routine_exercises WHERE routine_id = ? AND deleted_at IS NULL ORDER BY position ASC`,
       [id],
     );
@@ -71,6 +72,7 @@ export class RoutineRepository {
         repMax: e.rep_max,
         restSeconds: e.rest_seconds,
         notes: e.notes,
+        supersetId: e.superset_id ?? null,
       })),
     };
   }
@@ -98,7 +100,7 @@ export class RoutineRepository {
         );
       }
       const existing = await this.db.getAllAsync<RoutineExerciseRow>(
-        `SELECT id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, notes
+        `SELECT id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, notes, superset_id
          FROM routine_exercises WHERE routine_id = ? AND deleted_at IS NULL`,
         [id],
       );
@@ -111,20 +113,21 @@ export class RoutineRepository {
           keep.add(ex.id);
           const unchanged =
             prev.exercise_id === ex.exerciseId && prev.position === position && prev.target_sets === v.targetSets &&
-            prev.rep_min === v.repMin && prev.rep_max === v.repMax && prev.rest_seconds === v.restSeconds && prev.notes === v.notes;
+            prev.rep_min === v.repMin && prev.rep_max === v.repMax && prev.rest_seconds === v.restSeconds && prev.notes === v.notes &&
+            (prev.superset_id ?? null) === v.supersetId;
           if (unchanged) continue;
           await this.db.runAsync(
             `UPDATE routine_exercises SET exercise_id = ?, position = ?, target_sets = ?, rep_min = ?, rep_max = ?,
-               rest_seconds = ?, notes = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
-            [ex.exerciseId, position, v.targetSets, v.repMin, v.repMax, v.restSeconds, v.notes, now, ex.id],
+               rest_seconds = ?, notes = ?, superset_id = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+            [ex.exerciseId, position, v.targetSets, v.repMin, v.repMax, v.restSeconds, v.notes, v.supersetId, now, ex.id],
           );
         } else {
           // New rows get a fresh id unless the draft id is unused (keeps ids client-generated and unique).
           const rowId = (await this.idInUse(ex.id)) ? this.newId() : ex.id;
           await this.db.runAsync(
-            `INSERT INTO routine_exercises (id, routine_id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, notes, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [rowId, id, ex.exerciseId, position, v.targetSets, v.repMin, v.repMax, v.restSeconds, v.notes, now, now],
+            `INSERT INTO routine_exercises (id, routine_id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, notes, superset_id, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [rowId, id, ex.exerciseId, position, v.targetSets, v.repMin, v.repMax, v.restSeconds, v.notes, v.supersetId, now, now],
           );
         }
       }
@@ -159,5 +162,5 @@ export class RoutineRepository {
 function sanitize(ex: RoutineExercise) {
   const range = normalizeRepRange(ex.repMin, ex.repMax);
   const rest = ex.restSeconds == null ? null : Math.min(600, Math.max(15, Math.round(ex.restSeconds)));
-  return { targetSets: clampTargetSets(ex.targetSets), ...range, restSeconds: rest, notes: ex.notes.slice(0, 1000) };
+  return { targetSets: clampTargetSets(ex.targetSets), ...range, restSeconds: rest, notes: ex.notes.slice(0, 1000), supersetId: ex.supersetId ?? null };
 }

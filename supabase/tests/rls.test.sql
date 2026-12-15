@@ -404,6 +404,38 @@ begin
   raise notice 'ok - anon and authenticated cannot execute handle_new_user';
 end $$;
 
+-- 9i. Supersets: nullable group id on workout and routine exercises; owner-only like the rows
+begin;
+select pg_temp.as_user(:alice);
+update public.workout_exercises set superset_id = 'aaaaaaaa-0000-0000-0000-0000000000a1', updated_at = now() + interval '10 days'
+  where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+update public.routine_exercises set superset_id = 'aaaaaaaa-0000-0000-0000-0000000000a1', updated_at = now() + interval '10 days'
+  where id = 'aaaaaaaa-0000-0000-0000-000000000011';
+commit;
+select pg_temp.check((select superset_id from public.workout_exercises where id = 'aaaaaaaa-0000-0000-0000-000000000002') = 'aaaaaaaa-0000-0000-0000-0000000000a1'::uuid, 'alice sets a workout superset');
+select pg_temp.check((select superset_id from public.routine_exercises where id = 'aaaaaaaa-0000-0000-0000-000000000011') = 'aaaaaaaa-0000-0000-0000-0000000000a1'::uuid, 'alice sets a routine superset');
+begin;
+select pg_temp.as_user(:bob);
+update public.workout_exercises set superset_id = null, updated_at = now() + interval '20 days';
+update public.routine_exercises set superset_id = null, updated_at = now() + interval '20 days';
+commit;
+select pg_temp.check((select count(*) from public.workout_exercises where superset_id is not null) = 1
+  and (select count(*) from public.routine_exercises where superset_id is not null) = 1, 'bob cannot change alice supersets');
+begin;
+select pg_temp.as_user(:alice);
+update public.workout_exercises set superset_id = null, updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+commit;
+select pg_temp.check((select superset_id from public.workout_exercises where id = 'aaaaaaaa-0000-0000-0000-000000000002') is not null, 'stale superset update ignored');
+do $$
+begin
+  begin
+    update public.workout_exercises set superset_id = 'not-a-uuid' where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+    raise exception 'FAILED: non-uuid superset id accepted';
+  exception when invalid_text_representation then
+    raise notice 'ok - non-uuid superset id rejected';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

@@ -10,6 +10,7 @@ import { useExerciseLookup } from '@/features/exercises/state/customExercisesSto
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useElapsed } from '@/features/workouts/components/ActiveWorkoutBanner';
 import { ExerciseBlock } from '@/features/workouts/components/ExerciseBlock';
+import { restAfterSet, supersetLabel, supersetPosition } from '@/features/workouts/domain/supersets';
 import { RestTimer } from '@/features/workouts/components/RestTimer';
 import { completedSetCount, sessionVolumeKg } from '@/features/workouts/domain/calculations';
 import { useRestTimerStore } from '@/features/workouts/state/restTimerStore';
@@ -125,16 +126,24 @@ export default function ActiveWorkoutScreen() {
             </AppText>
           </Card>
         ) : (
-          active.exercises.map((we, i) => (
-            <ExerciseBlock
-              key={we.id}
-              workoutExercise={we}
-              title={exerciseName(getExercise(we.exerciseId), i18n.language)}
-              isFirst={i === 0}
-              isLast={i === active.exercises.length - 1}
-              onSetCompleted={(exerciseId) => void startRest(active.id, targets[exerciseId]?.restSeconds ?? restSeconds)}
-            />
-          ))
+          active.exercises.map((we, i) => {
+            const pos = supersetPosition(active.exercises, we.id);
+            return (
+              <ExerciseBlock
+                key={we.id}
+                workoutExercise={we}
+                title={exerciseName(getExercise(we.exerciseId), i18n.language)}
+                isFirst={i === 0}
+                isLast={i === active.exercises.length - 1}
+                superset={pos ? { label: supersetLabel(pos.supersetIndex), position: pos.position, size: pos.size } : null}
+                onSetCompleted={(wexId) => {
+                  // Inside a superset you go straight to the next exercise; rest comes after the last one.
+                  if (restAfterSet(active.exercises, wexId) === 'next_exercise') return;
+                  void startRest(active.id, targets[we.exerciseId]?.restSeconds ?? restSeconds);
+                }}
+              />
+            );
+          })
         )}
 
         <Button label={t('workout.addExercise')} icon="add" variant="secondary" size="lg" onPress={() => router.push({ pathname: '/workout/exercises', params: { mode: 'add' } })} />

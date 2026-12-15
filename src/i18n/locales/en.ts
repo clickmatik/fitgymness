@@ -201,6 +201,18 @@ const en = {
       noExercises: 'Add at least one exercise.',
     },
   },
+  supersets: {
+    badge: 'Superset {{label}} · {{position}}/{{size}}',
+    noRestHint: 'No rest: go straight to the next exercise.',
+    restHint: 'Rest after this exercise.',
+    linkNext: 'Superset with next',
+    unlink: 'Remove from superset',
+  },
+  exerciseNotes: {
+    add: 'Add note',
+    label: 'Note for {{name}}',
+    placeholder: 'E.g. seat at 4, close grip…',
+  },
   pastWorkout: {
     title: 'Workout',
     edit: 'Edit workout',

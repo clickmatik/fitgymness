@@ -33,4 +33,9 @@ union all
 select 'fn:' || f, to_regprocedure('public.' || f) is not null, null, null, null, null,
        case when to_regprocedure('public.' || f) is null then 'MISSING' else 'ok' end
 from (values ('delete_my_account()'), ('skip_stale_update()'), ('set_server_updated_at()')) as fns(f)
+union all
+select 'col:' || t || '.' || c, exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = c),
+       null, null, null, null,
+       case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = c) then 'ok' else 'MISSING' end
+from (values ('workout_exercises', 'superset_id'), ('routine_exercises', 'superset_id')) as cols(t, c)
 order by 1;

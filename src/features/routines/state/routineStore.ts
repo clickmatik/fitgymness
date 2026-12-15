@@ -6,6 +6,7 @@ import { newId } from '@/lib/id';
 import { RoutineRepository } from '../data/routineRepository';
 import { moveItem, reindex, routineExercisesFromSession } from '../domain/routine';
 import type { Routine, RoutineDraft, RoutineExercise, RoutineSummary } from '../domain/types';
+import { linkWithNext, unlink, type SupersetChange } from '@/features/workouts/domain/supersets';
 import type { WorkoutSession } from '@/features/workouts/domain/types';
 
 let repoPromise: Promise<RoutineRepository> | null = null;
@@ -80,6 +81,8 @@ interface RoutineDraftState {
   updateExercise: (id: string, patch: Partial<Omit<RoutineExercise, 'id' | 'position'>>) => void;
   removeExercise: (id: string) => void;
   moveExercise: (id: string, direction: -1 | 1) => void;
+  linkWithNext: (id: string) => void;
+  unlinkSuperset: (id: string) => void;
   markSaved: () => void;
 }
 
@@ -101,7 +104,7 @@ export const useRoutineDraftStore = create<RoutineDraftState>()((set) => ({
         ...s.draft,
         exercises: [
           ...s.draft.exercises,
-          { id: newId(), exerciseId, position: s.draft.exercises.length, targetSets: 3, repMin: 8, repMax: 12, restSeconds: null, notes: '' },
+          { id: newId(), exerciseId, position: s.draft.exercises.length, targetSets: 3, repMin: 8, repMax: 12, restSeconds: null, notes: '', supersetId: null },
         ],
       },
     })),
@@ -114,5 +117,16 @@ export const useRoutineDraftStore = create<RoutineDraftState>()((set) => ({
       const index = s.draft.exercises.findIndex((e) => e.id === id);
       return { dirty: true, draft: { ...s.draft, exercises: reindex(moveItem(s.draft.exercises, index, direction)) } };
     }),
+  linkWithNext: (id) => set((s) => applySupersetChanges(s.draft, linkWithNext(s.draft.exercises, id, newId))),
+  unlinkSuperset: (id) => set((s) => applySupersetChanges(s.draft, unlink(s.draft.exercises, id, newId))),
   markSaved: () => set({ dirty: false }),
 }));
+
+function applySupersetChanges(draft: RoutineDraft, changes: SupersetChange[]): Partial<RoutineDraftState> {
+  if (changes.length === 0) return {};
+  const byId = new Map(changes.map((c) => [c.id, c.supersetId]));
+  return {
+    dirty: true,
+    draft: { ...draft, exercises: draft.exercises.map((e) => (byId.has(e.id) ? { ...e, supersetId: byId.get(e.id) ?? null } : e)) },
+  };
+}

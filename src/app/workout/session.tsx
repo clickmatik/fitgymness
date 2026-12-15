@@ -11,6 +11,7 @@ import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ExerciseBlock } from '@/features/workouts/components/ExerciseBlock';
 import { completedSetCount, sessionVolumeKg } from '@/features/workouts/domain/calculations';
 import type { WorkoutSet } from '@/features/workouts/domain/types';
+import { supersetLabel, supersetPosition } from '@/features/workouts/domain/supersets';
 import { useSessionEditStore } from '@/features/workouts/state/sessionEditStore';
 import { confirmAsync, notify } from '@/lib/dialogs';
 import { formatDuration, secondsBetween } from '@/lib/time';
@@ -36,6 +37,9 @@ export default function PastWorkoutScreen() {
   const removeSet = useSessionEditStore((s) => s.removeSet);
   const removeExercise = useSessionEditStore((s) => s.removeExercise);
   const moveExercise = useSessionEditStore((s) => s.moveExercise);
+  const linkWithNext = useSessionEditStore((s) => s.linkWithNext);
+  const unlinkSuperset = useSessionEditStore((s) => s.unlinkSuperset);
+  const setExerciseNotes = useSessionEditStore((s) => s.setExerciseNotes);
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -92,7 +96,11 @@ export default function PastWorkoutScreen() {
   }
 
   const dateFmt = new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const actions = { addSet, updateSet, removeSet, removeExercise, moveExercise };
+  const actions = { addSet, updateSet, removeSet, removeExercise, moveExercise, linkWithNext, unlinkSuperset, setExerciseNotes };
+  const supersetOf = (wexId: string) => {
+    const pos = supersetPosition(session.exercises, wexId);
+    return pos ? { label: supersetLabel(pos.supersetIndex), position: pos.position, size: pos.size } : null;
+  };
 
   return (
     <StackScreen>
@@ -150,6 +158,7 @@ export default function PastWorkoutScreen() {
               isLast={i === session.exercises.length - 1}
               onSetCompleted={() => undefined}
               actions={actions}
+              superset={supersetOf(we.id)}
             />
           ))}
         </View>
@@ -162,6 +171,8 @@ export default function PastWorkoutScreen() {
               tracking={getExercise(we.exerciseId)?.tracking ?? 'weight_reps'}
               sets={we.sets}
               unit={unit}
+              notes={we.notes}
+              superset={supersetOf(we.id)}
             />
           ))}
         </View>
@@ -205,9 +216,23 @@ export default function PastWorkoutScreen() {
   );
 }
 
-function ReadOnlyExercise({ title, tracking, sets, unit }: { title: string; tracking: TrackingType; sets: WorkoutSet[]; unit: WeightUnit }) {
+function ReadOnlyExercise({
+  title,
+  tracking,
+  sets,
+  unit,
+  notes,
+  superset,
+}: {
+  title: string;
+  tracking: TrackingType;
+  sets: WorkoutSet[];
+  unit: WeightUnit;
+  notes: string;
+  superset: { label: string; position: number; size: number } | null;
+}) {
   const { t } = useTranslation();
-  const { spacing } = useTheme();
+  const { colors, spacing } = useTheme();
   const done = sets.filter((s) => s.completed);
   const notDone = sets.length - done.length;
 
@@ -222,7 +247,12 @@ function ReadOnlyExercise({ title, tracking, sets, unit }: { title: string; trac
   };
 
   return (
-    <Card style={{ gap: spacing.xs }}>
+    <Card style={[{ gap: spacing.xs }, superset ? { borderLeftWidth: 4, borderLeftColor: colors.accent } : null]}>
+      {superset ? (
+        <AppText variant="overline" tone="accent">
+          {t('supersets.badge', { label: superset.label, position: superset.position + 1, size: superset.size })}
+        </AppText>
+      ) : null}
       <AppText variant="bodyStrong" accessibilityRole="header">
         {title}
       </AppText>
@@ -241,6 +271,14 @@ function ReadOnlyExercise({ title, tracking, sets, unit }: { title: string; trac
         <AppText variant="caption" tone="secondary">
           {t('pastWorkout.notDone', { count: notDone })}
         </AppText>
+      ) : null}
+      {notes.trim() ? (
+        <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs }}>
+          <Icon name="create-outline" size={14} color={colors.textSecondary} />
+          <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>
+            {notes}
+          </AppText>
+        </View>
       ) : null}
     </Card>
   );
