@@ -71,7 +71,11 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
   /** Re-reads the active session from SQLite (source of truth) after a write. */
   async function reloadActive(): Promise<void> {
     const repo = await getWorkoutRepository();
-    const active = await repo.getActiveSession();
+    // Stay on the workout being logged even if sync brings in another active
+    // session from a different device; drop it if it was finished elsewhere.
+    const currentId = get().active?.id;
+    const pinned = currentId ? await repo.getSession(currentId) : null;
+    const active = pinned ? (pinned.status === 'active' ? pinned : null) : await repo.getActiveSession();
     set({ active });
   }
 

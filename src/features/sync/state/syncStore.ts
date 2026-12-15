@@ -6,7 +6,12 @@ import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
-import { countPending, getMeta, META_LAST_PUSH, META_OWNER, pushPending, setMeta, type RemoteSink } from '../data/syncEngine';
+import { useRoutineStore } from '@/features/routines/state/routineStore';
+import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
+
+import { META_LAST_PULL, pullChanges } from '../data/pullEngine';
+import { createSupabaseSink, createSupabaseSource } from '../data/supabaseRemote';
+import { countPending, getMeta, META_LAST_PUSH, META_OWNER, pushPending, setMeta } from '../data/syncEngine';
 import { decideSync } from '../domain/ownership';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'blocked' | 'off';
@@ -23,13 +28,6 @@ interface SyncState {
 
 const CONSENT_VERSION = 'draft-2026-12';
 
-const supabaseSink: RemoteSink = {
-  upsert: async (table, rows) => {
-    if (!supabase) throw new Error('Supabase not configured');
-    const { error } = await supabase.from(table).upsert(rows, { onConflict: 'id' });
-    if (error) throw new Error(`${table}: ${error.code ?? ''} ${error.message}`);
-  },
-};
 
 async function pushProfile(userId: string): Promise<void> {
   if (!supabase) return;
@@ -114,10 +112,17 @@ export const useSyncStore = create<SyncState>()((set) => ({
       set({ status: 'syncing', reasonKey: null });
       try {
         if (decision.kind === 'claimAndPush') await setMeta(db, META_OWNER, userId);
+        if (!supabase) throw new Error('Supabase not configured');
         await pushProfile(userId as string);
-        await pushPending(db, supabaseSink);
+        // Push first so local edits are on the server before we compare with it.
+        await pushPending(db, createSupabaseSink(supabase));
+        const pulled = await pullChanges(db, createSupabaseSource(supabase));
         const now = new Date().toISOString();
         await setMeta(db, META_LAST_PUSH, now);
+        await setMeta(db, META_LAST_PULL, now);
+        if (pulled.applied > 0) {
+          await Promise.all([useWorkoutStore.getState().refreshHistory(), useRoutineStore.getState().refresh()]);
+        }
         set({ status: 'synced', lastSyncedAt: now, pendingCount: await countPending(db) });
       } catch {
         // Never surface raw server errors (may contain data); keep rows pending for retry.
