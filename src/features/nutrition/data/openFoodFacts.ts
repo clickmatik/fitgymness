@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { parseOffSearch, type FoodProduct } from '../domain/foodSearch';
+import { parseOffProduct, parseOffSearch, type FoodProduct } from '../domain/foodSearch';
 
 /**
  * Open Food Facts client (read-only, no account, no key).
@@ -12,6 +12,7 @@ import { parseOffSearch, type FoodProduct } from '../domain/foodSearch';
  * reveals: IP address and app identity) — never account or diary data.
  */
 const SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl';
+const PRODUCT_URL = 'https://world.openfoodfacts.org/api/v3/product/';
 const FIELDS = 'code,product_name,product_name_es,product_name_en,brands,quantity,serving_size,serving_quantity,serving_quantity_unit,nutriments';
 const TIMEOUT_MS = 10_000;
 
@@ -64,6 +65,40 @@ export async function searchOpenFoodFacts(query: string, opts: OffSearchOptions)
     }
     const total = json && typeof json === 'object' && typeof (json as { count?: unknown }).count === 'number' ? (json as { count: number }).count : 0;
     return { ok: true, products: parseOffSearch(json, opts.language), total };
+  } catch {
+    return { ok: false, error: 'offline' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export type FoodLookupResult = { ok: true; product: FoodProduct } | { ok: false; error: FoodSearchError | 'notFound' | 'noData' };
+
+/**
+ * Reads one product by barcode (API v3). `notFound` = not in Open Food Facts;
+ * `noData` = found but without a name or any usable nutrient.
+ */
+export async function lookupOpenFoodFacts(code: string, opts: Omit<OffSearchOptions, 'country' | 'pageSize'>): Promise<FoodLookupResult> {
+  const doFetch = opts.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if ((opts.platform ?? Platform.OS) !== 'web') headers['User-Agent'] = OFF_USER_AGENT;
+  try {
+    const url = `${PRODUCT_URL}${encodeURIComponent(code)}?fields=${FIELDS}`;
+    const res = await doFetch(url, { headers, signal: controller.signal });
+    if (res.status === 429) return { ok: false, error: 'rateLimited' };
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      return { ok: false, error: 'unavailable' };
+    }
+    const body = (json && typeof json === 'object' ? json : {}) as { status?: unknown; result?: { id?: unknown }; product?: unknown };
+    if (body.result?.id === 'product_not_found') return { ok: false, error: 'notFound' };
+    if (!res.ok || body.status === 'failure') return { ok: false, error: 'unavailable' };
+    const product = parseOffProduct(body.product, opts.language);
+    return product ? { ok: true, product } : { ok: false, error: 'noData' };
   } catch {
     return { ok: false, error: 'offline' };
   } finally {

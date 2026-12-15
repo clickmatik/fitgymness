@@ -11,6 +11,7 @@ import { mealForTime } from '@/features/nutrition/domain/dates';
 import { groupByMeal, sumNutrients } from '@/features/nutrition/domain/nutrients';
 import { MEAL_TYPES, type MealType } from '@/features/nutrition/domain/types';
 import { useDiaryStore } from '@/features/nutrition/state/diaryStore';
+import { useFoodSearchStore } from '@/features/nutrition/state/foodSearchStore';
 import { useNutritionGoalsStore } from '@/features/nutrition/state/nutritionGoalsStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -73,7 +74,15 @@ export default function NutritionScreen() {
           onPress={() => router.push({ pathname: '/food-search', params: { date, meal: mealForTime(new Date()) } })}
         />
         <FeatureRow icon="leaf-outline" title={t('nutrition.search')} description={t('nutrition.searchDesc')} badge={p(1)} />
-        <FeatureRow icon="barcode-outline" title={t('nutrition.barcode')} description={t('nutrition.barcodeDesc')} badge={p(2)} />
+        <FeatureRow
+          icon="barcode-outline"
+          title={t('nutrition.barcodeScan.open')}
+          description={t('nutrition.barcodeScan.rowDesc')}
+          onPress={() => {
+            useFoodSearchStore.getState().resetLookup();
+            router.push({ pathname: '/barcode-scan', params: { date, meal: mealForTime(new Date()) } });
+          }}
+        />
         <FeatureRow icon="camera-outline" title={t('nutrition.photo')} description={t('nutrition.photoDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
         <FeatureRow icon="chatbox-ellipses-outline" title={t('nutrition.text')} description={t('nutrition.textDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
         {!wellbeingMode ? <FeatureRow icon="calculator-outline" title={t('nutrition.calculator')} description={t('nutrition.calculatorDesc')} onPress={openCalculator} /> : null}

@@ -10,17 +10,24 @@ const products = parseOffSearch(OFF_SEARCH_PAVO, 'es');
 describe('foodSearchStore', () => {
   let clock = 0;
   let calls: string[] = [];
+  let lookups: string[] = [];
   beforeEach(() => {
     clock = 1_000_000;
     calls = [];
+    lookups = [];
     setFoodSearchDeps({
       now: () => clock,
+      lookup: async (code) => {
+        lookups.push(code);
+        if (code === '8480000057105' && products[0]) return { ok: true, product: products[0] };
+        return { ok: false, error: 'notFound' };
+      },
       search: async (q) => {
         calls.push(q);
         return q.startsWith('fail') ? { ok: false, error: 'unavailable' } : { ok: true, products, total: 2628 };
       },
     });
-    useFoodSearchStore.setState({ status: { kind: 'idle' }, lastQuery: null, pick: null });
+    useFoodSearchStore.setState({ status: { kind: 'idle' }, lastQuery: null, pick: null, lookupStatus: { kind: 'idle' } });
   });
 
   it('ignores too-short queries and searches normalised text', async () => {
@@ -64,5 +71,35 @@ describe('foodSearchStore', () => {
     useFoodSearchStore.getState().choose(first);
     useFoodSearchStore.getState().choose(first);
     expect(useFoodSearchStore.getState().pick).toEqual({ product: first, nonce: 2 });
+  });
+
+  it('rejects misread barcodes without calling Open Food Facts', async () => {
+    expect(await useFoodSearchStore.getState().lookup('8480000057106', 'es')).toBeNull();
+    expect(useFoodSearchStore.getState().lookupStatus).toEqual({ kind: 'invalid' });
+    expect(lookups).toEqual([]);
+  });
+
+  it('looks up a valid code, makes it the pick, and serves repeats from cache', async () => {
+    const p = await useFoodSearchStore.getState().lookup('8480000057105', 'es');
+    expect(p?.code).toBe('8480000057105');
+    expect(useFoodSearchStore.getState().pick?.product.code).toBe('8480000057105');
+    await useFoodSearchStore.getState().lookup(' 8480000057105 ', 'es');
+    expect(lookups).toEqual(['8480000057105']);
+    expect(useFoodSearchStore.getState().pick?.nonce).toBe(2);
+  });
+
+  it('reports products that are not in Open Food Facts', async () => {
+    expect(await useFoodSearchStore.getState().lookup('96385074', 'es')).toBeNull();
+    expect(useFoodSearchStore.getState().lookupStatus).toEqual({ kind: 'error', code: '96385074', error: 'notFound' });
+  });
+
+  it('throttles lookups below the Open Food Facts product limit', async () => {
+    for (let i = 0; i < 12; i++) {
+      clock += 100;
+      await useFoodSearchStore.getState().lookup('96385074', 'es');
+    }
+    await useFoodSearchStore.getState().lookup('96385074', 'es');
+    expect(lookups).toHaveLength(12);
+    expect(useFoodSearchStore.getState().lookupStatus).toMatchObject({ kind: 'throttled' });
   });
 });

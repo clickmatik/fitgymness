@@ -154,14 +154,31 @@ export default function DiaryEntryScreen() {
         {!loaded ? null : (
           <View style={{ gap: spacing.lg }}>
             {!id ? (
-              <Button
-                label={t('nutrition.foodSearch.open')}
-                variant="secondary"
-                icon="search-outline"
-                fullWidth
-                accessibilityHint={t('nutrition.foodSearch.openHint')}
-                onPress={() => router.push('/food-search')}
-              />
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label={t('nutrition.foodSearch.open')}
+                    variant="secondary"
+                    icon="search-outline"
+                    fullWidth
+                    accessibilityHint={t('nutrition.foodSearch.openHint')}
+                    onPress={() => router.push('/food-search')}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label={t('nutrition.barcodeScan.open')}
+                    variant="secondary"
+                    icon="barcode-outline"
+                    fullWidth
+                    accessibilityHint={t('nutrition.barcodeScan.openHint')}
+                    onPress={() => {
+                      useFoodSearchStore.getState().resetLookup();
+                      router.push('/barcode-scan');
+                    }}
+                  />
+                </View>
+              </View>
             ) : null}
             {!id && recent.length > 0 ? (
               <View style={{ gap: spacing.sm }}>

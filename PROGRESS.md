@@ -353,3 +353,21 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 ### Pending
 - Founder: optionally tell OFF about the app (reuse@openfoodfacts.org asks apps to get in touch); legal review of the privacy note.
 - Barcode scanning (P1) can reuse the parser with the product endpoint (15 req/min).
+
+## Session 14 — 2026-12-15 — Barcode scanning (Open Food Facts)
+
+### Completed
+- `expo-camera ~58.0.15` (SDK version; included in Expo Go, so no development build is needed to try it — correction of what was told to the founder earlier). Config plugin: camera permission text (ES/EN in one string until iOS permission localisation exists), **microphone off** (`microphonePermission: false`, `recordAudioAndroid: false`); `android.blockedPermissions` removes the storage and audio permissions the plugin adds. Resolved manifest checked with `expo config --type introspect`: CAMERA, INTERNET, VIBRATE, SYSTEM_ALERT_WINDOW (already present before).
+- `domain/barcode.ts`: GS1 mod-10 check (EAN-8/13, UPC-A, GTIN-14), UPC-E → UPC-A expansion, `normalizeBarcode` (spaces/dashes allowed; misreads and typos never sent), `LOOKUP_LIMIT` 12/min (OFF allows 15 product reads/min per user). OFF's API pads leading zeros itself (read its barcode-normalisation reference).
+- `data/openFoodFacts.ts` `lookupOpenFoodFacts`: API v3 product read with the app identity; `notFound` (404 `product_not_found`) vs `noData` (no name/nutrients) vs outage errors. Fixtures: real v3 responses (found / not found), ODbL attribution in the fixture.
+- `foodSearchStore`: `lookup` (validate → cache → throttle → read → becomes the pick), `lookupStatus`, `resetLookup`.
+- `/barcode-scan` (modal): camera with food barcode types only (EAN-13/8, UPC-A/E; no QR), one code handled at a time, permission card (ask / open system settings when denied), "Escanear otro", typed-code fallback (the only option on web), not-found → "Añadir a mano", privacy note, ODbL attribution. Entry points: "Escanear código" next to "Buscar alimento" in the entry form, and the nutrition tab row (no longer "planned").
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 194 passed, 2 skipped (new: barcode 6, lookup client 2, store lookup 4).
+- Web E2E (scratchpad `e2e-barcode.js`, live OFF via Node with native-style headers): typed invalid code rejected with 0 OFF calls; `8480000057105` → 200 → entry prefilled (meal kept, 100 g serving, attribution) → saved; `8480000999993` → 404 → "no está en Open Food Facts" → "Añadir a mano" opens an empty entry; 0 console errors.
+- **Not tested:** the camera itself and the permission flow (needs a phone).
+
+### Pending
+- Founder: try "Escanear código" on the iPhone with Expo Go (the permission prompt there shows Expo Go's own text; ours applies to the built app).
+- iOS permission text localisation (one ES/EN string for now).

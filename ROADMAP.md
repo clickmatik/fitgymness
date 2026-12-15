@@ -76,7 +76,7 @@ _Last updated: 2026-12-15 (session 5)._
 | AI text logging | Planned | P0 | AI layer, food DB |
 | Voice logging | Planned | P2 | text logging |
 | Nutrition label recognition | Planned | P1 | AI layer |
-| Barcode scanning (Open Food Facts) | Planned | P1 | camera |
+| Barcode scanning (Open Food Facts) | Implemented (barcode validation, v3 lookup, store and E2E with typed codes against live OFF; **camera scanning not yet run on a device**) | P1 | camera |
 | Validated food data (FDC/OFF) | Planned | P0 | licensing review |
 | Adaptive training & substitutions | Planned | P1 | library metadata, rules review |
 | Personalized coach (proposals, tool permissions) | Planned | P1 | AI layer |
