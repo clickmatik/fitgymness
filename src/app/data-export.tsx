@@ -11,6 +11,7 @@ export default function DataExportScreen() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const { status, run } = useDataExport();
+  const working = status.kind === 'working' ? status.exportKind : null;
 
   return (
     <StackScreen>
@@ -53,20 +54,53 @@ export default function DataExportScreen() {
         icon="download-outline"
         size="lg"
         fullWidth
-        loading={status.kind === 'working'}
+        loading={working === 'json'}
+        disabled={working !== null}
         accessibilityHint={t('privacy.export.buttonHint')}
-        onPress={() => void run()}
+        onPress={() => void run('json')}
       />
+
+      <SectionHeader title={t('privacy.export.csv.title')} />
+      <Card style={{ gap: spacing.md }}>
+        <AppText variant="body" tone="secondary">
+          {t('privacy.export.csv.intro')}
+        </AppText>
+        <AppText variant="caption" tone="secondary">
+          {t('privacy.export.csv.format')}
+        </AppText>
+        <Button
+          label={t('privacy.export.csv.workoutsButton')}
+          icon="barbell-outline"
+          variant="secondary"
+          fullWidth
+          loading={working === 'workoutsCsv'}
+          disabled={working !== null}
+          accessibilityHint={t('privacy.export.csv.workoutsHint')}
+          onPress={() => void run('workoutsCsv')}
+        />
+        <Button
+          label={t('privacy.export.csv.diaryButton')}
+          icon="nutrition-outline"
+          variant="secondary"
+          fullWidth
+          loading={working === 'diaryCsv'}
+          disabled={working !== null}
+          accessibilityHint={t('privacy.export.csv.diaryHint')}
+          onPress={() => void run('diaryCsv')}
+        />
+      </Card>
 
       <View accessibilityLiveRegion="polite" style={{ marginTop: spacing.md }}>
         {status.kind === 'done' ? (
           <AppText variant="body" align="center">
-            {t('privacy.export.done', {
-              workouts: status.summary.workouts,
-              sets: status.summary.sets,
-              routines: status.summary.routines,
-              entries: status.summary.diaryEntries,
-            })}
+            {status.exportKind === 'json'
+              ? t('privacy.export.done', {
+                  workouts: status.summary.workouts,
+                  sets: status.summary.sets,
+                  routines: status.summary.routines,
+                  entries: status.summary.diaryEntries,
+                })
+              : t(`privacy.export.csv.done.${status.exportKind}`, { rows: status.rows })}
           </AppText>
         ) : status.kind === 'unavailable' ? (
           <AppText variant="body" tone="warning" align="center">

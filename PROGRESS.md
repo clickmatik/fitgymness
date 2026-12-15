@@ -371,3 +371,17 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 ### Pending
 - Founder: try "Escanear código" on the iPhone with Expo Go (the permission prompt there shows Expo Go's own text; ours applies to the built app).
 - iOS permission text localisation (one ES/EN string for now).
+
+## Session 15 — 2026-12-15 — CSV export (spreadsheets)
+
+### Completed
+- `privacy/domain/csvExport.ts` (pure): two tables built from the same document as the JSON export — **workout sets** (one row per set; discarded workouts skipped; set number 1-based) and **nutrition diary** (one row per food, with the Open Food Facts code when the entry came from OFF).
+- Format follows the app language: Spanish → `;` separator and decimal comma (what Excel in Spanish expects); English → `,` and `.`. UTF-8 BOM so accents open correctly in Excel; CRLF line ends; RFC 4180 quoting; numbers rounded to 2 decimals; unknown values are empty cells, never 0.
+- CSV/formula injection guard: text cells starting with `= + - @`, tab or CR get a leading `'` (food and workout names are user text).
+- File delivery now takes the MIME type (`text/csv` + UTI `public.comma-separated-values-text` on iOS; JSON unchanged). File names: `fitgymness-workouts-YYYY-MM-DD.csv`, `fitgymness-diary-YYYY-MM-DD.csv`.
+- `useDataExport().run(kind)`; export screen has a "Para hojas de cálculo (CSV)" card with two buttons and a format note; status shows the row count. i18n ES/EN for column headers, labels and source (`Open Food Facts (ODbL)`).
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 202 passed, 2 skipped (new: csvExport 8).
+- Web E2E (scratchpad `e2e-export-csv.js`, Spanish): both files downloaded with BOM + CRLF + `;`; a name with `;` and quotes is quoted correctly; a food named `=1+1` is written as `'=1+1`; the deleted entry is excluded; 0 console errors.
+- **Not tested:** share sheet on a device; opening the files in Excel/Numbers (format chosen to match Excel's Spanish locale, not verified in Excel here).

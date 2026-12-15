@@ -62,7 +62,7 @@ _Last updated: 2026-12-15 (session 5)._
 | Email code confirmation on sign-up + password reset by email code | Tested (web E2E with simulated Supabase; needs email templates with `{{ .Token }}`) | P0 | Supabase templates | Works in Expo Go and store builds. |
 | Custom SMTP for auth emails | Blocked (founder decision: provider) | P1 | — | No rate limits in production. |
 | Account deletion (server data) | Implemented (RPC tested in RLS suite; UI not run against real project) | P0 | auth | GDPR erasure end-to-end. |
-| Data export (device → JSON file: share sheet on mobile, download on web) | Implemented (domain + repository unit tests, web E2E; not yet run on a device). Server-only records (consent audit rows) not included yet. | P0 | auth | Download of all personal data. |
+| Data export (device → JSON file, plus CSV tables for workout sets and the nutrition diary: share sheet on mobile, download on web) | Implemented (domain + repository unit tests, web E2E for JSON and both CSVs; not yet run on a device). Server-only records (consent audit rows) not included yet. | P0 | auth | Download of all personal data. |
 | Consent management (cloud storage consent recorded) | Implemented (final legal texts pending) | P0 | legal review | Versioned, auditable. |
 | Session storage hardening (encrypted at rest) | Planned | P1 | — | Tokens not stored in plaintext. |
 | Sentry (privacy-scrubbed) | Planned | P1 | founder approval | No PII in events. |
