@@ -454,5 +454,8 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - Web E2E (scratchpad `e2e-custom.js`): empty save shows 4 errors → create "  Press   Hammer  " (saved as "Press Hammer") → listed as "Pecho · Máquina · Tuyo" → duplicate name rejected → detail shows custom notice, no level, alternatives from the catalog → edit (tracking locked) → added to a free workout → deleted: gone from the library, the workout still shows its name after a reload; 0 console errors; 0 external requests. `e2e-library.js` re-run: still passes.
 - **Not tested:** on a phone.
 
+### Applied to the hosted project
+- `20261215000006` applied via `Supabase apply` after founder approval: recorded in the remote history; schema check all ok (`custom_exercises`: RLS on, 4 policies, 2 triggers, no anon read); advisors only the intended `delete_my_account()` warning.
+
 ### Pending
-- Founder approval to apply `20261215000006` to the hosted project (until then custom exercises stay local; sync reports an error for that table and keeps rows pending — nothing is lost).
+- Technique guides and media: blocked until written and professionally reviewed content exists.
