@@ -1,0 +1,27 @@
+import { preferencesFromRemote, shouldApplyRemoteProfile } from '../profileMerge';
+
+describe('shouldApplyRemoteProfile', () => {
+  const remote = '2026-12-10T10:00:00.000000+00:00';
+  it('applies a newer server profile on a fresh device', () => {
+    expect(shouldApplyRemoteProfile({ remoteUpdatedAt: remote, localDirtyAt: null, lastRemoteAt: null })).toBe(true);
+  });
+  it('skips what this device already has or uploaded', () => {
+    expect(shouldApplyRemoteProfile({ remoteUpdatedAt: remote, localDirtyAt: null, lastRemoteAt: '2026-12-10T10:00:00.000Z' })).toBe(false);
+  });
+  it('keeps newer local edits (they upload next)', () => {
+    expect(shouldApplyRemoteProfile({ remoteUpdatedAt: remote, localDirtyAt: '2026-12-11T00:00:00.000Z', lastRemoteAt: null })).toBe(false);
+    expect(shouldApplyRemoteProfile({ remoteUpdatedAt: remote, localDirtyAt: '2026-12-09T00:00:00.000Z', lastRemoteAt: null })).toBe(true);
+  });
+  it('ignores missing or invalid timestamps', () => {
+    expect(shouldApplyRemoteProfile({ remoteUpdatedAt: null, localDirtyAt: null, lastRemoteAt: null })).toBe(false);
+    expect(shouldApplyRemoteProfile({ remoteUpdatedAt: 'x', localDirtyAt: null, lastRemoteAt: null })).toBe(false);
+  });
+});
+
+describe('preferencesFromRemote', () => {
+  it('maps and sanitizes server values', () => {
+    expect(
+      preferencesFromRemote({ goals: ['strength', 'flying'], experience: 'advanced', weekly_days: 9, session_minutes: 60, location: 'gym', limitations: null }),
+    ).toEqual({ goals: ['strength'], experience: 'advanced', weeklyDays: null, sessionMinutes: 60, location: 'gym', limitations: '' });
+  });
+});

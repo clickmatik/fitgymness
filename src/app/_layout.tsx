@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/features/auth/state/authStore';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
-import { useSyncStore } from '@/features/sync/state/syncStore';
+import { isApplyingRemoteProfile, useSyncStore } from '@/features/sync/state/syncStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 // Importing the i18n module also initializes i18next before the first render.
 import { resolveLanguage } from '@/i18n';
@@ -68,6 +68,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="auth" options={{ title: t('auth.title'), presentation: 'modal' }} />
+        <Stack.Screen name="reset-password" options={{ title: t('auth.resetTitle') }} />
         <Stack.Screen name="profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="workout/active" options={{ title: t('workout.title'), presentation: 'fullScreenModal', gestureEnabled: false }} />
@@ -105,6 +106,7 @@ function useSyncTriggers() {
   useEffect(
     () =>
       useSettingsStore.subscribe((now, prev) => {
+        if (isApplyingRemoteProfile()) return;
         if (
           now.displayName !== prev.displayName ||
           now.language !== prev.language ||

@@ -13,6 +13,7 @@ import { META_LAST_PULL, pullChanges } from '../data/pullEngine';
 import { createSupabaseSink, createSupabaseSource } from '../data/supabaseRemote';
 import { countPending, getMeta, META_LAST_PUSH, META_OWNER, pushPending, setMeta } from '../data/syncEngine';
 import { decideSync } from '../domain/ownership';
+import { preferencesFromRemote, shouldApplyRemoteProfile, type RemotePreferencesRow, type RemoteProfileRow } from '../domain/profileMerge';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'blocked' | 'off';
 
@@ -65,6 +66,46 @@ async function pushProfile(userId: string): Promise<void> {
   );
   if (tErr) throw new Error(`training_preferences: ${tErr.message}`);
   useProfileStore.getState().clearProfileDirty(dirtyAt);
+  useProfileStore.getState().setProfileRemoteAt(dirtyAt);
+}
+
+let applyingRemoteProfile = false;
+/** True while sync writes server values into local settings (they must not count as local edits). */
+export const isApplyingRemoteProfile = () => applyingRemoteProfile;
+
+/** Restores profile + training preferences from the server when its copy is newer (e.g. a new phone). */
+async function pullProfile(userId: string): Promise<void> {
+  if (!supabase) return;
+  const { data: profile, error } = await supabase
+    .from('profiles')
+    .select('display_name, birth_date, weight_unit, wellbeing_mode, onboarding_completed_at, updated_at')
+    .eq('id', userId)
+    .maybeSingle<RemoteProfileRow>();
+  if (error) throw new Error(`profiles: ${error.code ?? 'error'}`);
+  const local = useProfileStore.getState();
+  if (!profile || !shouldApplyRemoteProfile({ remoteUpdatedAt: profile.updated_at, localDirtyAt: local.profileDirtyAt, lastRemoteAt: local.profileRemoteAt })) return;
+  const { data: prefs, error: pErr } = await supabase
+    .from('training_preferences')
+    .select('goals, experience, weekly_days, session_minutes, location, limitations')
+    .eq('user_id', userId)
+    .maybeSingle<RemotePreferencesRow>();
+  if (pErr) throw new Error(`training_preferences: ${pErr.code ?? 'error'}`);
+
+  applyingRemoteProfile = true;
+  try {
+    const settings = useSettingsStore.getState();
+    if (profile.display_name) settings.setDisplayName(profile.display_name);
+    if (profile.weight_unit === 'kg' || profile.weight_unit === 'lb') settings.setWeightUnit(profile.weight_unit);
+    if (profile.wellbeing_mode != null) settings.setWellbeingMode(profile.wellbeing_mode);
+    local.applyRemote({
+      birthDate: profile.birth_date,
+      preferences: prefs ? preferencesFromRemote(prefs) : null,
+      onboardingCompletedAt: profile.onboarding_completed_at,
+      remoteAt: new Date(Date.parse(profile.updated_at)).toISOString(),
+    });
+  } finally {
+    applyingRemoteProfile = false;
+  }
 }
 
 /** Records the cloud-storage consent server-side (append-only audit trail). */
@@ -117,6 +158,7 @@ export const useSyncStore = create<SyncState>()((set) => ({
         // Push first so local edits are on the server before we compare with it.
         await pushPending(db, createSupabaseSink(supabase));
         const pulled = await pullChanges(db, createSupabaseSource(supabase));
+        await pullProfile(userId as string);
         const now = new Date().toISOString();
         await setMeta(db, META_LAST_PUSH, now);
         await setMeta(db, META_LAST_PULL, now);
