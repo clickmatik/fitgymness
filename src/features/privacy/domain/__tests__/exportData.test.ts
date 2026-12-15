@@ -29,6 +29,9 @@ function rows(): ExportRows {
       { id: 'f1', exercise_id: 'barbell_bench_press', created_at: '2026-12-14T09:00:00.000Z' },
       { id: 'f3', exercise_id: 'push_up', created_at: '2026-12-13T09:00:00.000Z' }, // same exercise saved on another device
     ],
+    customExercises: [
+      { id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', name: 'Press Hammer', primary_muscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', created_at: T, updated_at: T },
+    ],
   };
 }
 
@@ -100,6 +103,12 @@ describe('buildExport', () => {
     ]);
   });
 
+  it('exports the user’s own exercises with the id workouts use for them', () => {
+    expect(buildExport(input()).customExercises).toEqual([
+      { exerciseId: 'custom_3f2504e04f8941d39a0c0305e82c3301', name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', createdAt: T, updatedAt: T },
+    ]);
+  });
+
   it('does not leak sync bookkeeping columns', () => {
     const text = serializeExport(buildExport(input()));
     expect(text).not.toMatch(/sync_status|deleted_at|server_updated_at/);
@@ -119,7 +128,7 @@ describe('summarizeExport / serializeExport', () => {
   });
 
   it('handles an empty device', () => {
-    const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [] };
+    const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [], customExercises: [] };
     expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0 });
   });
 });

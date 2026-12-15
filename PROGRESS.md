@@ -435,3 +435,24 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Pending
 - Next slice: custom exercises (synced table, `custom_` ids usable in workouts/routines, name shown in history after deletion).
+
+## Session 18 — 2026-12-15 — Exercise library v1: custom exercises
+
+### Completed
+- Domain (`exercises/domain/customExercises.ts`): record type; exercise id = `custom_` + the row UUID without dashes (fits the server's `^[a-z0-9_]{1,64}$`); form validation (name 1–80 after whitespace cleanup, unique among the user's active exercises ignoring accents/case, catalog names may be reused; muscle, equipment, movement and tracking required); `toExercise` (no level assigned, no secondary muscles invented). `Exercise.difficulty` is now nullable; `custom`/`archived` flags.
+- Catalog registry: `setCustomExercises` / `libraryExercises`; `getExercise` resolves catalog first, then the user's exercises (deleted ones too, so history keeps names); a custom entry can never shadow a catalog id.
+- New synced table `custom_exercises`: SQLite migration 8 and `supabase/migrations/20261215000006_custom_exercises.sql` (owner-only RLS, stale-update + server timestamp triggers, value checks matching the app enums, anon revoked) + RLS test 9h; first in `SYNC_ORDER`; added to `schema_check.sql`.
+- `CustomExercisesRepository` + `useCustomExercisesStore` (create/edit/soft delete; tracking type fixed after creation because logged sets depend on it) + `useExerciseLookup` hook so every screen that shows exercise names re-renders when the user's exercises load or change (active workout, routines, summary, progress, history, detail). Loaded at start-up before restoring an in-progress workout, and again after a sync pull.
+- UI: "Crear ejercicio" in the library (all modes); `/exercise-custom` form (wrapping chip groups, inline errors); custom rows marked "Tuyo"; detail screen shows Edit/Delete for the user's own exercises, an honest notice (no level or technique guide), and hides fields the app never asked for.
+- Data export (JSON) gains `customExercises` with the id workouts use.
+- Fixed a pull-engine test whose fake source answered every table with a routine row.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 244 passed, 2 skipped (new: custom exercise domain 10, repository 2, store 2, export 1).
+- `npm run test:db`: ALL RLS TESTS PASSED (incl. 9h: owner-only, stale update ignored, unknown muscle/equipment/movement/tracking and bad names rejected, anon denied, cascade on account deletion).
+- `npm run test:api`: 2/2 (a custom exercise and a workout using it round-trip through PostgREST + RLS; 15 rows).
+- Web E2E (scratchpad `e2e-custom.js`): empty save shows 4 errors → create "  Press   Hammer  " (saved as "Press Hammer") → listed as "Pecho · Máquina · Tuyo" → duplicate name rejected → detail shows custom notice, no level, alternatives from the catalog → edit (tracking locked) → added to a free workout → deleted: gone from the library, the workout still shows its name after a reload; 0 console errors; 0 external requests. `e2e-library.js` re-run: still passes.
+- **Not tested:** on a phone.
+
+### Pending
+- Founder approval to apply `20261215000006` to the hosted project (until then custom exercises stay local; sync reports an error for that table and keeps rows pending — nothing is lost).

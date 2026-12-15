@@ -8,6 +8,7 @@ import { useAuthStore } from '@/features/auth/state/authStore';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { isApplyingRemoteProfile, useSyncStore } from '@/features/sync/state/syncStore';
+import { useCustomExercisesStore } from '@/features/exercises/state/customExercisesStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 // Importing the i18n module also initializes i18next before the first render.
 import { resolveLanguage } from '@/i18n';
@@ -33,8 +34,12 @@ function RootNavigator() {
   }, [language, i18n]);
 
   useEffect(() => {
+    // The user's own exercises load first: restoring a workout needs their tracking types.
     // Restores any in-progress workout after an app kill (offline-first recovery).
-    void initWorkouts();
+    void useCustomExercisesStore
+      .getState()
+      .refresh()
+      .finally(() => void initWorkouts());
   }, [initWorkouts]);
 
   useSyncTriggers();
@@ -73,6 +78,7 @@ function RootNavigator() {
         <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="exercise-progress" options={{ title: t('progress.exerciseTitle') }} />
         <Stack.Screen name="exercise-detail" options={{ title: t('exerciseDetail.title') }} />
+        <Stack.Screen name="exercise-custom" options={{ title: t('customExercise.titleNew'), presentation: 'modal' }} />
         <Stack.Screen name="nutrition-calculator" options={{ title: t('nutrition.calc.title') }} />
         <Stack.Screen name="data-export" options={{ title: t('privacy.export.title') }} />
         <Stack.Screen name="diary-entry" options={{ title: t('nutrition.entry.newTitle'), presentation: 'modal' }} />

@@ -2,7 +2,8 @@ import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Icon } from '@/components/ui';
-import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
+import { exerciseName } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
 
@@ -18,6 +19,7 @@ export function TrainedExerciseList({
   onOpen: (exerciseId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const getExercise = useExerciseLookup();
   const { colors, spacing } = useTheme();
   if (rows.length === 0) {
     return (

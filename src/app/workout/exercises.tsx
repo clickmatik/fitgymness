@@ -4,10 +4,10 @@ import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Chip, Icon, IconButton } from '@/components/ui';
-import { SEED_EXERCISES } from '@/features/exercises/data/seedExercises';
-import { activeFilterCount, exerciseName, filterExercises, type ExerciseFilter } from '@/features/exercises/domain/catalog';
+import { AppText, Button, Chip, Icon, IconButton } from '@/components/ui';
+import { activeFilterCount, exerciseName, filterExercises, libraryExercises, type ExerciseFilter } from '@/features/exercises/domain/catalog';
 import type { Difficulty, Equipment, MovementPattern, MuscleGroup } from '@/features/exercises/domain/types';
+import { useCustomExercisesStore } from '@/features/exercises/state/customExercisesStore';
 import { useFavoritesStore } from '@/features/exercises/state/favoritesStore';
 import { useRoutineDraftStore } from '@/features/routines/state/routineStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
@@ -46,6 +46,7 @@ export default function ExercisePickerScreen() {
   const favorites = useFavoritesStore((s) => s.ids);
   const favoritesLoaded = useFavoritesStore((s) => s.loaded);
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
+  const customVersion = useCustomExercisesStore((s) => s.version);
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | null>(null);
   const [equipment, setEquipment] = useState<Equipment | null>(null);
@@ -65,9 +66,10 @@ export default function ExercisePickerScreen() {
   const anyFilter = activeFilterCount(filter) > 0;
 
   const results = useMemo(() => {
-    const list = filterExercises(SEED_EXERCISES, { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null });
+    void customVersion; // the library list changes when the user's own exercises do
+    const list = filterExercises(libraryExercises(), { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null });
     return list.sort((a, b) => exerciseName(a, i18n.language).localeCompare(exerciseName(b, i18n.language), i18n.language));
-  }, [query, muscle, equipment, difficulty, movement, onlyFavorites, favorites, i18n.language]);
+  }, [query, muscle, equipment, difficulty, movement, onlyFavorites, favorites, i18n.language, customVersion]);
 
   const clearFilters = () => {
     setMuscle(null);
@@ -99,6 +101,13 @@ export default function ExercisePickerScreen() {
             style={{ flex: 1, height: 46, color: colors.textPrimary, ...typography.body }}
           />
         </View>
+        <Button
+          label={t('library.create')}
+          icon="add"
+          variant="secondary"
+          accessibilityHint={t('library.createHint')}
+          onPress={() => router.push('/exercise-custom')}
+        />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
           <Chip label={t('library.favorites')} selected={onlyFavorites} onPress={() => setOnlyFavorites(!onlyFavorites)} />
           <Chip label={t('library.allMuscles')} selected={muscle === null} onPress={() => setMuscle(null)} />
@@ -167,7 +176,13 @@ export default function ExercisePickerScreen() {
         }
         renderItem={({ item }) => {
           const name = exerciseName(item, i18n.language);
-          const subtitle = [item.primaryMuscles.map((m) => t(`muscles.${m}`)).join(', '), t(`equipment.${item.equipment}`), t(`difficulty.${item.difficulty}`)].join(' · ');
+          const subtitle = [
+            item.primaryMuscles.map((m) => t(`muscles.${m}`)).join(', '),
+            t(`equipment.${item.equipment}`),
+            item.custom ? t('library.mine') : item.difficulty ? t(`difficulty.${item.difficulty}`) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
           const isFavorite = favorites.has(item.id);
           return (
             <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}>

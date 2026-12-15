@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, SectionHeader, Stat, StackScreen } from '@/components/ui';
-import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
+import { exerciseName } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { completedSetCount, sessionVolumeKg, type PersonalRecord } from '@/features/workouts/domain/calculations';
 import type { WorkoutSession } from '@/features/workouts/domain/types';
@@ -17,6 +18,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export default function WorkoutSummaryScreen() {
   const { t, i18n } = useTranslation();
+  const getExercise = useExerciseLookup();
   const { colors, spacing, radii } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const unit = useSettingsStore((s) => s.weightUnit);

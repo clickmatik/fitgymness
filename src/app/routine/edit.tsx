@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, StackScreen, TextField } from '@/components/ui';
-import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
+import { exerciseName } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { RoutineExerciseEditor } from '@/features/routines/components/RoutineExerciseEditor';
 import { ROUTINE_NAME_MAX, validateRoutineDraft } from '@/features/routines/domain/routine';
 import { useRoutineDraftStore, useRoutineStore } from '@/features/routines/state/routineStore';
@@ -14,6 +15,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 /** Create (no id) or edit (id) a routine. */
 export default function RoutineEditScreen() {
   const { t, i18n } = useTranslation();
+  const getExercise = useExerciseLookup();
   const { colors, spacing } = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const draft = useRoutineDraftStore((s) => s.draft);

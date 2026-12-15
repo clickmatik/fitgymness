@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Card, SectionHeader, SegmentedControl, Stat, StackScreen } from '@/components/ui';
-import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
+import { exerciseName } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ProgressBarChart } from '@/features/workouts/components/ProgressBarChart';
 import { metricSeries, metricsFor, metricValue, summarizeProgress, type ProgressMetric } from '@/features/workouts/domain/progress';
@@ -15,6 +16,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export default function ExerciseProgressScreen() {
   const { t, i18n } = useTranslation();
+  const getExercise = useExerciseLookup();
   const { colors, spacing } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const unit = useSettingsStore((s) => s.weightUnit);

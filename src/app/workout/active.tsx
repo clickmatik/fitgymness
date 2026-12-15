@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, Stat } from '@/components/ui';
-import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
+import { exerciseName } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useElapsed } from '@/features/workouts/components/ActiveWorkoutBanner';
 import { ExerciseBlock } from '@/features/workouts/components/ExerciseBlock';
@@ -20,6 +21,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export default function ActiveWorkoutScreen() {
   const { t, i18n } = useTranslation();
+  const getExercise = useExerciseLookup();
   const { colors, spacing, radii, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const active = useWorkoutStore((s) => s.active);

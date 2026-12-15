@@ -4,9 +4,10 @@ import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, SectionHeader, StackScreen } from '@/components/ui';
-import { SEED_EXERCISES } from '@/features/exercises/data/seedExercises';
-import { alternativesFor, exerciseName, getExercise } from '@/features/exercises/domain/catalog';
+import { alternativesFor, exerciseName, libraryExercises } from '@/features/exercises/domain/catalog';
+import { customRowIdFor, useCustomExercisesStore, useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useFavoritesStore } from '@/features/exercises/state/favoritesStore';
+import { confirmAsync } from '@/lib/dialogs';
 import { useTheme } from '@/theme/ThemeProvider';
 
 function InfoRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
@@ -30,13 +31,15 @@ function InfoRow({ label, value, last }: { label: string; value: string; last?: 
 /** Exercise detail: classification, favorite, history link and alternatives. No unverified technique text. */
 export default function ExerciseDetailScreen() {
   const { t, i18n } = useTranslation();
+  const getExercise = useExerciseLookup();
   const { colors, spacing } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const exercise = id ? getExercise(id) : undefined;
   const favorites = useFavoritesStore((s) => s.ids);
   const loaded = useFavoritesStore((s) => s.loaded);
   const toggle = useFavoritesStore((s) => s.toggle);
-  const [error, setError] = useState(false);
+  const removeCustom = useCustomExercisesStore((s) => s.remove);
+  const [error, setError] = useState<'favorite' | 'delete' | null>(null);
 
   useEffect(() => {
     if (!loaded) void useFavoritesStore.getState().refresh();
@@ -54,7 +57,8 @@ export default function ExerciseDetailScreen() {
 
   const name = exerciseName(exercise, i18n.language);
   const isFavorite = favorites.has(exercise.id);
-  const alternatives = alternativesFor(exercise, SEED_EXERCISES);
+  const alternatives = alternativesFor(exercise, libraryExercises());
+  const editable = !!exercise.custom && !exercise.archived;
   const muscles = (list: readonly string[]) => (list.length > 0 ? list.map((m) => t(`muscles.${m}`)).join(', ') : t('exerciseDetail.none'));
 
   return (
@@ -63,16 +67,18 @@ export default function ExerciseDetailScreen() {
         {name}
       </AppText>
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        <Button
-          label={isFavorite ? t('exerciseDetail.unfavorite') : t('exerciseDetail.favorite')}
-          icon={isFavorite ? 'star' : 'star-outline'}
-          variant="secondary"
-          accessibilityState={{ selected: isFavorite }}
-          onPress={async () => {
-            setError(false);
-            if (!(await toggle(exercise.id))) setError(true);
-          }}
-        />
+        {exercise.archived ? null : (
+          <Button
+            label={isFavorite ? t('exerciseDetail.unfavorite') : t('exerciseDetail.favorite')}
+            icon={isFavorite ? 'star' : 'star-outline'}
+            variant="secondary"
+            accessibilityState={{ selected: isFavorite }}
+            onPress={async () => {
+              setError(null);
+              if (!(await toggle(exercise.id))) setError('favorite');
+            }}
+          />
+        )}
         <Button
           label={t('exerciseDetail.viewProgress')}
           icon="stats-chart-outline"
@@ -80,27 +86,62 @@ export default function ExerciseDetailScreen() {
           onPress={() => router.push({ pathname: '/exercise-progress', params: { id: exercise.id } })}
         />
       </View>
+      {editable ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+          <Button
+            label={t('exerciseDetail.edit')}
+            icon="create-outline"
+            variant="secondary"
+            onPress={() => {
+              const rowId = customRowIdFor(exercise.id);
+              if (rowId) router.push({ pathname: '/exercise-custom', params: { id: rowId } });
+            }}
+          />
+          <Button
+            label={t('exerciseDetail.delete')}
+            icon="trash-outline"
+            variant="danger"
+            onPress={async () => {
+              const rowId = customRowIdFor(exercise.id);
+              if (!rowId) return;
+              const ok = await confirmAsync({
+                title: t('exerciseDetail.deleteTitle'),
+                message: t('exerciseDetail.deleteBody'),
+                confirmLabel: t('exerciseDetail.delete'),
+                cancelLabel: t('common.cancel'),
+                destructive: true,
+              });
+              if (!ok) return;
+              setError(null);
+              if (await removeCustom(rowId)) router.back();
+              else setError('delete');
+            }}
+          />
+        </View>
+      ) : null}
       {error ? (
         <AppText variant="caption" style={{ color: colors.danger }} accessibilityLiveRegion="assertive">
-          {t('library.favoriteError')}
+          {error === 'favorite' ? t('library.favoriteError') : t('exerciseDetail.deleteError')}
         </AppText>
       ) : null}
 
       <Card>
         <InfoRow label={t('exerciseDetail.primaryMuscles', { count: exercise.primaryMuscles.length })} value={muscles(exercise.primaryMuscles)} />
-        <InfoRow label={t('exerciseDetail.secondaryMuscles')} value={muscles(exercise.secondaryMuscles)} />
+        {exercise.custom ? null : <InfoRow label={t('exerciseDetail.secondaryMuscles')} value={muscles(exercise.secondaryMuscles)} />}
         <InfoRow label={t('exerciseDetail.equipment')} value={t(`equipment.${exercise.equipment}`)} />
         <InfoRow label={t('exerciseDetail.movement')} value={t(`movement.${exercise.movement}`)} />
-        <InfoRow label={t('exerciseDetail.difficulty')} value={t(`difficulty.${exercise.difficulty}`)} />
-        <InfoRow label={t('exerciseDetail.tracking')} value={t(`tracking.${exercise.tracking}`)} />
-        <InfoRow label={t('exerciseDetail.unilateral')} value={exercise.unilateral ? t('exerciseDetail.yes') : t('exerciseDetail.no')} last />
+        {exercise.difficulty ? <InfoRow label={t('exerciseDetail.difficulty')} value={t(`difficulty.${exercise.difficulty}`)} /> : null}
+        <InfoRow label={t('exerciseDetail.tracking')} value={t(`tracking.${exercise.tracking}`)} last={!!exercise.custom} />
+        {exercise.custom ? null : (
+          <InfoRow label={t('exerciseDetail.unilateral')} value={exercise.unilateral ? t('exerciseDetail.yes') : t('exerciseDetail.no')} last />
+        )}
       </Card>
 
       <SectionHeader title={t('exerciseDetail.techniqueTitle')} />
       <Card style={{ flexDirection: 'row', gap: spacing.md }}>
         <Icon name="information-circle-outline" size={22} color={colors.info} />
         <AppText variant="body" tone="secondary" style={{ flex: 1 }}>
-          {t('exerciseDetail.techniquePending')}
+          {exercise.archived ? t('exerciseDetail.archivedNotice') : exercise.custom ? t('exerciseDetail.customNotice') : t('exerciseDetail.techniquePending')}
         </AppText>
       </Card>
 
@@ -133,7 +174,7 @@ export default function ExerciseDetailScreen() {
                 <View style={{ flex: 1 }}>
                   <AppText variant="bodyStrong">{altName}</AppText>
                   <AppText variant="caption" tone="secondary">
-                    {[t(`equipment.${alt.equipment}`), t(`difficulty.${alt.difficulty}`)].join(' · ')}
+                    {[t(`equipment.${alt.equipment}`), alt.custom ? t('library.mine') : alt.difficulty ? t(`difficulty.${alt.difficulty}`) : null].filter(Boolean).join(' · ')}
                   </AppText>
                 </View>
                 <Icon name="chevron-forward" size={20} color={colors.textSecondary} />

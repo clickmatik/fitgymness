@@ -38,6 +38,7 @@ function data() {
       { id: 'd2', entry_date: '2026-12-14', meal: 'dinner', name: '=HYPERLINK("http://x")', amount_g: null, kcal: null, protein_g: null, carbs_g: null, fat_g: null, source: 'manual', external_id: null, created_at: T, updated_at: T },
     ],
     favorites: [],
+    customExercises: [],
   };
   return buildExport({
     exportedAt: T, appVersion: '1', about: '', account: null, profile: {}, settings: {}, nutritionGoals: {}, rows,

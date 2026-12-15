@@ -3,7 +3,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Card, Chip, IconButton } from '@/components/ui';
-import { getExercise } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { parseDecimalInput } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
@@ -29,6 +29,7 @@ export function RoutineExerciseEditor({
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
+  const getExercise = useExerciseLookup();
   const { colors, spacing } = useTheme();
   const tracking = getExercise(exercise.exerciseId)?.tracking ?? 'weight_reps';
   const usesReps = tracking === 'weight_reps' || tracking === 'bodyweight_reps';

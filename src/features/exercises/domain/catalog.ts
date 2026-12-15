@@ -2,9 +2,26 @@ import { SEED_EXERCISES } from '../data/seedExercises';
 import type { Difficulty, Equipment, Exercise, MovementPattern, MuscleGroup } from './types';
 
 const byId = new Map(SEED_EXERCISES.map((e) => [e.id, e] as const));
+let customById = new Map<string, Exercise>();
+let libraryList: readonly Exercise[] = SEED_EXERCISES;
 
+/**
+ * Installs the user's own exercises (archived ones included, so history keeps their names).
+ * Called by the custom-exercises store whenever its data changes.
+ */
+export function setCustomExercises(list: readonly Exercise[]): void {
+  customById = new Map(list.filter((e) => !byId.has(e.id)).map((e) => [e.id, e] as const));
+  libraryList = [...SEED_EXERCISES, ...[...customById.values()].filter((e) => !e.archived)];
+}
+
+/** Catalog + the user's own exercises, archived ones included. */
 export function getExercise(id: string): Exercise | undefined {
-  return byId.get(id);
+  return byId.get(id) ?? customById.get(id);
+}
+
+/** What the library lists: the catalog plus the user's active exercises. */
+export function libraryExercises(): readonly Exercise[] {
+  return libraryList;
 }
 
 export function exerciseName(exercise: Exercise | undefined, language: string): string {

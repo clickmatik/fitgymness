@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, IconButton } from '@/components/ui';
-import { getExercise } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import type { WorkoutExercise } from '../domain/types';
@@ -23,6 +23,7 @@ export function ExerciseBlock({
   onSetCompleted: (exerciseId: string) => void;
 }) {
   const { t } = useTranslation();
+  const getExercise = useExerciseLookup();
   const { colors, spacing } = useTheme();
   const meta = getExercise(workoutExercise.exerciseId);
   const previous = useWorkoutStore((s) => s.previous[workoutExercise.exerciseId]);

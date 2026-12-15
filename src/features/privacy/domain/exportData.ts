@@ -7,6 +7,8 @@
  * converted to the user's display unit, so the file stays unambiguous.
  */
 
+import { customExerciseId } from '@/features/exercises/domain/customExercises';
+
 export const EXPORT_FORMAT = 'fitgymness-export';
 export const EXPORT_VERSION = 1;
 
@@ -83,6 +85,17 @@ export interface FavoriteRow {
   created_at: string;
 }
 
+export interface CustomExerciseRow {
+  id: string;
+  name: string;
+  primary_muscle: string;
+  equipment: string;
+  movement: string;
+  tracking: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ExportRows {
   sessions: SessionRow[];
   workoutExercises: WorkoutExerciseRow[];
@@ -91,6 +104,7 @@ export interface ExportRows {
   routineExercises: RoutineExerciseRow[];
   diary: DiaryRow[];
   favorites: FavoriteRow[];
+  customExercises: CustomExerciseRow[];
 }
 
 export interface ExportInput {
@@ -181,6 +195,17 @@ export interface FitgymnessExport {
   }[];
   /** One entry per exercise, even if two devices each saved it. */
   favoriteExercises: { exerciseId: string; exerciseName: string | null; addedAt: string }[];
+  /** Exercises the user created; exerciseId is how workouts and routines refer to them. */
+  customExercises: {
+    exerciseId: string;
+    name: string;
+    primaryMuscle: string;
+    equipment: string;
+    movement: string;
+    tracking: string;
+    createdAt: string;
+    updatedAt: string;
+  }[];
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
@@ -292,6 +317,19 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     .sort((a, b) => byText(a.created_at, b.created_at) || byText(a.exercise_id, b.exercise_id))
     .map((f) => ({ exerciseId: f.exercise_id, exerciseName: input.exerciseName(f.exercise_id), addedAt: f.created_at }));
 
+  const customExercises = [...rows.customExercises]
+    .sort((a, b) => byText(a.created_at, b.created_at) || byText(a.id, b.id))
+    .map((c) => ({
+      exerciseId: customExerciseId(c.id),
+      name: c.name,
+      primaryMuscle: c.primary_muscle,
+      equipment: c.equipment,
+      movement: c.movement,
+      tracking: c.tracking,
+      createdAt: c.created_at,
+      updatedAt: c.updated_at,
+    }));
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -306,6 +344,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     routines,
     nutritionDiary,
     favoriteExercises,
+    customExercises,
   };
 }
 
