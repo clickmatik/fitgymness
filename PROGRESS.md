@@ -430,6 +430,8 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - Web E2E (scratchpad `e2e-library.js`, ES dark + EN light): 30 → advanced 1 → hinge + barbell 3 → cleared 30; favorite two, favorites view 2, remove one → 1; detail shows classification, technique notice and alternatives; alternative → its own detail → progress link; favorites persist after reload; 0 console errors; 0 external requests.
 - **Not tested:** on a phone.
 
+### Applied to the hosted project
+- `20261215000005` applied via `Supabase apply` after founder approval: recorded in the remote history; schema check all ok (`exercise_favorites`: RLS on, 4 policies, 2 triggers, no anon read); advisors only the intended `delete_my_account()` warning.
+
 ### Pending
-- Founder approval to apply `20261215000005` to the hosted project (until then, favorites stay local and sync would fail for that table only — rows stay pending, nothing is lost).
 - Next slice: custom exercises (synced table, `custom_` ids usable in workouts/routines, name shown in history after deletion).
