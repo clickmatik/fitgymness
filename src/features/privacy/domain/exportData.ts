@@ -77,6 +77,12 @@ export interface DiaryRow {
   updated_at: string;
 }
 
+export interface FavoriteRow {
+  id: string;
+  exercise_id: string;
+  created_at: string;
+}
+
 export interface ExportRows {
   sessions: SessionRow[];
   workoutExercises: WorkoutExerciseRow[];
@@ -84,6 +90,7 @@ export interface ExportRows {
   routines: RoutineRow[];
   routineExercises: RoutineExerciseRow[];
   diary: DiaryRow[];
+  favorites: FavoriteRow[];
 }
 
 export interface ExportInput {
@@ -172,6 +179,8 @@ export interface FitgymnessExport {
     createdAt: string;
     updatedAt: string;
   }[];
+  /** One entry per exercise, even if two devices each saved it. */
+  favoriteExercises: { exerciseId: string; exerciseName: string | null; addedAt: string }[];
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
@@ -274,6 +283,15 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       updatedAt: d.updated_at,
     }));
 
+  const firstFavorite = new Map<string, FavoriteRow>();
+  for (const f of rows.favorites) {
+    const seen = firstFavorite.get(f.exercise_id);
+    if (!seen || byText(f.created_at, seen.created_at) < 0) firstFavorite.set(f.exercise_id, f);
+  }
+  const favoriteExercises = [...firstFavorite.values()]
+    .sort((a, b) => byText(a.created_at, b.created_at) || byText(a.exercise_id, b.exercise_id))
+    .map((f) => ({ exerciseId: f.exercise_id, exerciseName: input.exerciseName(f.exercise_id), addedAt: f.created_at }));
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -287,6 +305,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     workouts,
     routines,
     nutritionDiary,
+    favoriteExercises,
   };
 }
 

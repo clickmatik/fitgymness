@@ -412,3 +412,24 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Pending
 - Professional review of the Spanish names and of the selection; more foods can be added by editing `selection.tsv` and re-running `build.py`.
+
+## Session 17 — 2026-12-15 — Exercise library v1: filters, detail, favorites
+
+### Completed
+- Domain (`exercises/domain/catalog.ts`): filters by difficulty, movement pattern and an id set (favorites) on top of search/muscle/equipment; `activeFilterCount`; `alternativesFor` (same main muscle + movement pattern; same tracking type first, then other equipment, then muscle overlap). Presented as a classification match, not a coaching recommendation.
+- Favorites: new synced table `exercise_favorites` — SQLite migration 7 and `supabase/migrations/20261215000005_exercise_favorites.sql` (owner-only RLS, stale-update and server timestamp triggers, exercise id `^[a-z0-9_]{1,64}$`, anon revoked) + RLS test 9g; added to `SYNC_ORDER`/`COLUMNS` and `schema_check.sql`. No server unique constraint: two offline devices may each favorite the same exercise; reads dedupe by exercise id and un-favoriting soft-deletes every live row. `FavoritesRepository` + `useFavoritesStore` (optimistic toggle, reverted on a write error; refreshed after a sync pull).
+- Library screen: favorites chip, "More filters" panel (equipment, level, movement type), clear filters, result count, star per row; in browse mode a row opens the new `/exercise-detail` screen (add/routine modes unchanged).
+- Detail screen: muscles, equipment, movement, level, tracking, unilateral; favorite toggle; link to progress; alternatives; an explicit notice that there is **no technique guide yet** (nothing unverified is shown).
+- Data export (JSON) gains `favoriteExercises` (one per exercise, with catalog name).
+- Fixed a brittle migration test that hard-coded the latest schema version.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 229 passed, 2 skipped (new: catalog filters/alternatives, favorites repository ×3, favorites store ×2, favorites push, favorites export).
+- `npm run test:db`: ALL RLS TESTS PASSED (incl. 9g: owner-only, stale update ignored, bad ids rejected, anon denied, cascade on account deletion).
+- `npm run test:api`: 2/2 (favorites round-trip through PostgREST + RLS; a removed favorite stays removed on the second device; 13 rows).
+- Web E2E (scratchpad `e2e-library.js`, ES dark + EN light): 30 → advanced 1 → hinge + barbell 3 → cleared 30; favorite two, favorites view 2, remove one → 1; detail shows classification, technique notice and alternatives; alternative → its own detail → progress link; favorites persist after reload; 0 console errors; 0 external requests.
+- **Not tested:** on a phone.
+
+### Pending
+- Founder approval to apply `20261215000005` to the hosted project (until then, favorites stay local and sync would fail for that table only — rows stay pending, nothing is lost).
+- Next slice: custom exercises (synced table, `custom_` ids usable in workouts/routines, name shown in history after deletion).

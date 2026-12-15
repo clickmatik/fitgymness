@@ -37,6 +37,7 @@ function data() {
       { id: 'd1', entry_date: '2026-12-14', meal: 'breakfast', name: 'Yogur "griego"', amount_g: 125, kcal: 129, protein_g: 4.9, carbs_g: 4.9, fat_g: 13.5, source: 'open_food_facts', external_id: '8480000205599', created_at: T, updated_at: T },
       { id: 'd2', entry_date: '2026-12-14', meal: 'dinner', name: '=HYPERLINK("http://x")', amount_g: null, kcal: null, protein_g: null, carbs_g: null, fat_g: null, source: 'manual', external_id: null, created_at: T, updated_at: T },
     ],
+    favorites: [],
   };
   return buildExport({
     exportedAt: T, appVersion: '1', about: '', account: null, profile: {}, settings: {}, nutritionGoals: {}, rows,

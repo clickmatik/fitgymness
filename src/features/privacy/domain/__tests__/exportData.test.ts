@@ -24,6 +24,11 @@ function rows(): ExportRows {
       { id: 'd2', entry_date: '2026-12-15', meal: 'lunch', name: 'Arroz', amount_g: 150, kcal: 195, protein_g: 4, carbs_g: 42, fat_g: 0.4, source: 'manual', external_id: null, created_at: '2026-12-15T13:00:00.000Z', updated_at: T },
       { id: 'd1', entry_date: '2026-12-14', meal: 'snack', name: 'Manzana', amount_g: null, kcal: null, protein_g: null, carbs_g: null, fat_g: null, source: 'open_food_facts', external_id: '8480000057105', created_at: '2026-12-15T20:00:00.000Z', updated_at: T },
     ],
+    favorites: [
+      { id: 'f2', exercise_id: 'push_up', created_at: '2026-12-15T09:00:00.000Z' },
+      { id: 'f1', exercise_id: 'barbell_bench_press', created_at: '2026-12-14T09:00:00.000Z' },
+      { id: 'f3', exercise_id: 'push_up', created_at: '2026-12-13T09:00:00.000Z' }, // same exercise saved on another device
+    ],
   };
 }
 
@@ -88,6 +93,13 @@ describe('buildExport', () => {
     expect(data.nutritionDiary[1]).toMatchObject({ amountG: 150, kcal: 195, carbsG: 42, fatG: 0.4 });
   });
 
+  it('exports favorite exercises once each, oldest first, with catalog names', () => {
+    expect(buildExport(input()).favoriteExercises).toEqual([
+      { exerciseId: 'push_up', exerciseName: 'Flexiones', addedAt: '2026-12-13T09:00:00.000Z' },
+      { exerciseId: 'barbell_bench_press', exerciseName: 'Press de banca con barra', addedAt: '2026-12-14T09:00:00.000Z' },
+    ]);
+  });
+
   it('does not leak sync bookkeeping columns', () => {
     const text = serializeExport(buildExport(input()));
     expect(text).not.toMatch(/sync_status|deleted_at|server_updated_at/);
@@ -107,7 +119,7 @@ describe('summarizeExport / serializeExport', () => {
   });
 
   it('handles an empty device', () => {
-    const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [] };
+    const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [] };
     expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0 });
   });
 });
