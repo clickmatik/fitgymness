@@ -10,7 +10,7 @@ export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 
 /** Parents before children so composite foreign keys always resolve on the server. */
 export const SYNC_ORDER: readonly SyncTable[] = ['routines', 'routine_exercises', 'workout_sessions', 'workout_exercises', 'workout_sets'];
 
-const COLUMNS: Record<SyncTable, readonly string[]> = {
+export const COLUMNS: Record<SyncTable, readonly string[]> = {
   routines: ['id', 'name', 'notes', 'created_at', 'updated_at', 'deleted_at'],
   routine_exercises: [
     'id', 'routine_id', 'exercise_id', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'notes',
