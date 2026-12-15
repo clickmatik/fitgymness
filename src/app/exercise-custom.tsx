@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Chip, StackScreen, TextField } from '@/components/ui';
@@ -68,7 +68,7 @@ export default function CustomExerciseScreen() {
     setForm((f) => ({ ...f, ...patch }));
     setErrors((e) => {
       const next = { ...e };
-      for (const k of Object.keys(patch) as (keyof CustomExerciseForm)[]) delete next[k];
+      for (const k of Object.keys(patch) as (keyof CustomExerciseForm)[]) if (k !== 'unilateral') delete next[k];
       return next;
     });
   };
@@ -154,6 +154,20 @@ export default function CustomExerciseScreen() {
         disabled={editing}
         hint={t('customExercise.trackingLocked')}
       />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.lg }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="bodyStrong">{t('customExercise.unilateral')}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {t('customExercise.unilateralHint')}
+          </AppText>
+        </View>
+        <Switch
+          accessibilityLabel={t('customExercise.unilateral')}
+          value={form.unilateral}
+          onValueChange={(unilateral) => update({ unilateral })}
+          trackColor={{ true: colors.accent, false: colors.border }}
+        />
+      </View>
       {saveError ? (
         <AppText variant="caption" style={{ color: colors.danger }} accessibilityLiveRegion="assertive">
           {t('customExercise.saveError')}

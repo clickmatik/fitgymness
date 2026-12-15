@@ -102,12 +102,12 @@ d('sync against PostgREST + RLS', () => {
     const s = await a.workouts.startSession('Push A', routineId);
     const we = await a.workouts.addExercise(s.id, 'barbell_bench_press', group);
     await a.workouts.setExerciseNotes(we, 'Hombros atrás');
-    const customRow = await a.custom.add({ name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps' });
+    const customRow = await a.custom.add({ name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', unilateral: true });
     const customId = customExerciseId(customRow);
     await a.workouts.addExercise(s.id, customId, group);
     for (const reps of [8, 7, 6]) {
       const id = await a.workouts.addSet(we, { weightKg: 82.5, reps });
-      await a.workouts.updateSet(id, { completed: true, rir: 2 });
+      await a.workouts.updateSet(id, { completed: true, rir: 2, side: reps === 7 ? 'left' : null });
     }
     await a.workouts.finishSession(s.id);
     const oatsId = await a.diary.add('2026-12-15', { name: 'Avena', meal: 'breakfast', amountG: 60, kcal: 233.4, proteinG: 8.1, carbsG: 35.8, fatG: 4.2 });
@@ -137,7 +137,7 @@ d('sync against PostgREST + RLS', () => {
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
     expect(res.applied).toBe(15);
-    expect(await b.custom.listAll()).toEqual([{ id: customRow, name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', deletedAt: null }]);
+    expect(await b.custom.listAll()).toEqual([{ id: customRow, name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', unilateral: true, deletedAt: null }]);
     expect(await b.favorites.listIds()).toEqual(['barbell_bench_press']); // the removed favorite stays removed
     expect((await b.diary.listDay('2026-12-15')).map((e) => [e.id, e.name, e.kcal, e.proteinG, e.amountG])).toEqual([
       [oatsId, 'Avena', 233.4, 8.1, 60],
@@ -151,10 +151,10 @@ d('sync against PostgREST + RLS', () => {
     const restored = await b.workouts.getSession(s.id);
     expect(restored?.routineId).toBe(routineId);
     expect(restored?.exercises.map((e) => e.exerciseId)).toEqual(['barbell_bench_press', customId]);
-    expect(restored?.exercises[0]?.sets.map((x) => [x.weightKg, x.reps, x.rir, x.completed])).toEqual([
-      [82.5, 8, 2, true],
-      [82.5, 7, 2, true],
-      [82.5, 6, 2, true],
+    expect(restored?.exercises[0]?.sets.map((x) => [x.weightKg, x.reps, x.rir, x.side, x.completed])).toEqual([
+      [82.5, 8, 2, null, true],
+      [82.5, 7, 2, 'left', true],
+      [82.5, 6, 2, null, true],
     ]);
     expect((await b.routines.get(routineId))?.exercises[0]).toMatchObject({ targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: 'Agarre medio', supersetId: group });
     expect(restored?.exercises.map((e) => [e.supersetId, e.notes])).toEqual([

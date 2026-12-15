@@ -5,7 +5,7 @@ import type { RoutineExercise } from '../types';
 
 const set = (p: Partial<WorkoutSet> = {}): WorkoutSet => ({
   id: 's', workoutExerciseId: 'we', position: 0, setType: 'working', weightKg: 80, reps: 8,
-  durationSeconds: null, distanceMeters: null, rir: null, rpe: null, completed: true, completedAt: null, ...p,
+  durationSeconds: null, distanceMeters: null, rir: null, rpe: null, side: null, completed: true, completedAt: null, ...p,
 });
 const target = (p: Partial<RoutineExercise> = {}): RoutineExercise => ({
   id: 'r', exerciseId: 'bench', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: null, notes: '', supersetId: null, ...p,
@@ -75,21 +75,27 @@ describe('routineExercisesFromSession supersets', () => {
 });
 
 describe('planSets', () => {
+  it('keeps last time\'s side by position and then keeps alternating', () => {
+    const prev = [set({ side: 'left', reps: 10 }), set({ side: 'right', reps: 9 })];
+    expect(planSets(target({ targetSets: 4 }), prev, 'weight_reps').map((p) => p.side)).toEqual(['left', 'right', 'left', 'right']);
+    expect(planSets(target({ targetSets: 2 }), [set()], 'weight_reps').map((p) => p.side)).toEqual([null, null]);
+  });
+
   it('pre-fills from last time by position, then last working set', () => {
     const prev = [set({ setType: 'warmup', weightKg: 40 }), set({ weightKg: 80, reps: 8 }), set({ weightKg: 85, reps: 6 })];
     expect(planSets(target(), prev, 'weight_reps')).toEqual([
-      { weightKg: 80, reps: 8, durationSeconds: null, distanceMeters: null },
-      { weightKg: 85, reps: 6, durationSeconds: null, distanceMeters: null },
-      { weightKg: 85, reps: 6, durationSeconds: null, distanceMeters: null },
+      { weightKg: 80, reps: 8, durationSeconds: null, distanceMeters: null, side: null },
+      { weightKg: 85, reps: 6, durationSeconds: null, distanceMeters: null, side: null },
+      { weightKg: 85, reps: 6, durationSeconds: null, distanceMeters: null, side: null },
     ]);
   });
   it('falls back to the bottom of the rep range and never invents weight', () => {
     expect(planSets(target({ targetSets: 2 }), [], 'weight_reps')).toEqual([
-      { weightKg: null, reps: 6, durationSeconds: null, distanceMeters: null },
-      { weightKg: null, reps: 6, durationSeconds: null, distanceMeters: null },
+      { weightKg: null, reps: 6, durationSeconds: null, distanceMeters: null, side: null },
+      { weightKg: null, reps: 6, durationSeconds: null, distanceMeters: null, side: null },
     ]);
     expect(planSets(target({ targetSets: 1, repMin: null }), [], 'duration')).toEqual([
-      { weightKg: null, reps: null, durationSeconds: null, distanceMeters: null },
+      { weightKg: null, reps: null, durationSeconds: null, distanceMeters: null, side: null },
     ]);
   });
 });

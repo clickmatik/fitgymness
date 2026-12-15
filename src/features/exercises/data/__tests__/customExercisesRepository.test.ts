@@ -17,7 +17,7 @@ function setup() {
   return { db, repo };
 }
 
-const hammer = { name: 'Press Hammer', primaryMuscle: 'chest' as const, equipment: 'machine' as const, movement: 'horizontal_push' as const, tracking: 'weight_reps' as const };
+const hammer = { name: 'Press Hammer', primaryMuscle: 'chest' as const, equipment: 'machine' as const, movement: 'horizontal_push' as const, tracking: 'weight_reps' as const, unilateral: false };
 
 describe('CustomExercisesRepository', () => {
   it('adds, edits (tracking fixed) and soft-deletes, keeping deleted rows listed', async () => {
@@ -27,18 +27,19 @@ describe('CustomExercisesRepository', () => {
     expect(await repo.listAll()).toEqual([{ id, ...hammer, deletedAt: null }]);
 
     await db.runAsync(`UPDATE custom_exercises SET sync_status = 'synced'`, []);
-    await repo.update(id, { name: 'Press Hammer inclinado', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push' });
-    const row = await db.getFirstAsync<{ name: string; tracking: string; sync_status: string; updated_at: string }>(
-      'SELECT name, tracking, sync_status, updated_at FROM custom_exercises WHERE id = ?',
+    await repo.update(id, { name: 'Press Hammer inclinado', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', unilateral: true });
+    const row = await db.getFirstAsync<{ name: string; tracking: string; unilateral: number; sync_status: string; updated_at: string }>(
+      'SELECT name, tracking, unilateral, sync_status, updated_at FROM custom_exercises WHERE id = ?',
       [id],
     );
-    expect(row).toEqual({ name: 'Press Hammer inclinado', tracking: 'weight_reps', sync_status: 'pending', updated_at: '2026-12-15T08:00:02.000Z' });
+    expect(row).toEqual({ name: 'Press Hammer inclinado', tracking: 'weight_reps', unilateral: 1, sync_status: 'pending', updated_at: '2026-12-15T08:00:02.000Z' });
+    expect((await repo.listAll())[0]?.unilateral).toBe(true);
 
     await repo.remove(id);
     const [deleted] = await repo.listAll();
     expect(deleted?.deletedAt).toBe('2026-12-15T08:00:03.000Z');
     // A deleted exercise cannot be edited or deleted again.
-    await repo.update(id, { name: 'Other', primaryMuscle: 'back', equipment: 'cable', movement: 'horizontal_pull' });
+    await repo.update(id, { name: 'Other', primaryMuscle: 'back', equipment: 'cable', movement: 'horizontal_pull', unilateral: false });
     await repo.remove(id);
     expect((await repo.listAll())[0]).toMatchObject({ name: 'Press Hammer inclinado', deletedAt: '2026-12-15T08:00:03.000Z' });
   });

@@ -12,7 +12,7 @@ const mockHolder: { db: Db | null } = { db: null };
 jest.mock('@/db/client', () => ({ getDb: async () => mockHolder.db }));
 jest.mock('@/lib/id', () => ({ newId: () => crypto.randomUUID() }));
 
-const form = { name: 'Remo Gironda', primaryMuscle: 'back' as const, equipment: 'cable' as const, movement: 'horizontal_pull' as const, tracking: 'weight_reps' as const };
+const form = { name: 'Remo Gironda', primaryMuscle: 'back' as const, equipment: 'cable' as const, movement: 'horizontal_pull' as const, tracking: 'weight_reps' as const, unilateral: false };
 
 describe('customExercisesStore', () => {
   beforeAll(async () => {

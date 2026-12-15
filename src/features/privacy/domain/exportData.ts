@@ -43,6 +43,7 @@ export interface SetRow {
   distance_meters: number | null;
   rir: number | null;
   rpe: number | null;
+  side?: string | null;
   completed: number;
   completed_at: string | null;
 }
@@ -94,6 +95,7 @@ export interface CustomExerciseRow {
   equipment: string;
   movement: string;
   tracking: string;
+  unilateral?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -133,6 +135,8 @@ export interface ExportedSet {
   distanceMeters: number | null;
   rir: number | null;
   rpe: number | null;
+  /** 'left' | 'right'; null = both sides / not recorded. */
+  side: string | null;
   completed: boolean;
   completedAt: string | null;
 }
@@ -206,6 +210,7 @@ export interface FitgymnessExport {
     equipment: string;
     movement: string;
     tracking: string;
+    unilateral: boolean;
     createdAt: string;
     updatedAt: string;
   }[];
@@ -265,6 +270,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
             distanceMeters: set.distance_meters,
             rir: set.rir,
             rpe: set.rpe,
+            side: set.side ?? null,
             completed: set.completed === 1,
             completedAt: set.completed_at,
           }),
@@ -331,6 +337,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       equipment: c.equipment,
       movement: c.movement,
       tracking: c.tracking,
+      unilateral: c.unilateral === 1,
       createdAt: c.created_at,
       updatedAt: c.updated_at,
     }));

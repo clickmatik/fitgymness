@@ -88,11 +88,16 @@ describe('row mapping', () => {
     expect(() => toIsoMs('nope')).toThrow();
     const row = toLocalRow('workout_sets', {
       id: 'x', workout_exercise_id: 'y', position: 0, set_type: 'working', weight_kg: '82.500', reps: 8,
-      duration_seconds: null, distance_meters: null, rir: '2.0', rpe: null, completed: true,
+      duration_seconds: null, distance_meters: null, rir: '2.0', rpe: null, side: 'right', completed: true,
       completed_at: '2026-12-01T10:00:05+00:00', created_at: '2026-12-01T10:00:00+00:00', updated_at: '2026-12-01T10:00:05+00:00',
       deleted_at: null, user_id: 'u1', server_updated_at: 'ignored',
     });
-    expect(row).toEqual(['x', 'y', 0, 'working', 82.5, 8, null, null, 2, null, 1, '2026-12-01T10:00:05.000Z', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:05.000Z', null]);
+    expect(row).toEqual(['x', 'y', 0, 'working', 82.5, 8, null, null, 2, null, 'right', 1, '2026-12-01T10:00:05.000Z', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:05.000Z', null]);
+    const custom = toLocalRow('custom_exercises', {
+      id: 'c', name: 'Remo', primary_muscle: 'back', equipment: 'cable', movement: 'horizontal_pull', tracking: 'weight_reps',
+      unilateral: true, created_at: '2026-12-01T10:00:00+00:00', updated_at: '2026-12-01T10:00:00+00:00', deleted_at: null,
+    });
+    expect(custom[6]).toBe(1);
   });
 });
 

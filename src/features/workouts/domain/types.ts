@@ -13,9 +13,13 @@ export interface WorkoutSet {
   distanceMeters: number | null;
   rir: number | null;
   rpe: number | null;
+  /** Side for unilateral work; null = both sides / not recorded. */
+  side: SetSide | null;
   completed: boolean;
   completedAt: string | null;
 }
+
+export type SetSide = 'left' | 'right';
 
 export interface WorkoutExercise {
   id: string;

@@ -13,6 +13,7 @@ import { touchTarget } from '@/theme/tokens';
 import type { SetPatch } from '../data/workoutRepository';
 import { canCompleteSet } from '../domain/calculations';
 import { currentEffort, effortOptions, effortPatch } from '../domain/effort';
+import { toggleSide } from '../domain/sides';
 import type { SetType, WorkoutSet } from '../domain/types';
 
 const SET_TYPE_CYCLE: SetType[] = ['working', 'warmup', 'drop', 'failure'];
@@ -22,6 +23,8 @@ export interface SetRowProps {
   index: number;
   workingIndex: number | null;
   tracking: TrackingType;
+  /** Shows the left/right selector (also shown when the set already records a side). */
+  unilateral?: boolean;
   previous: WorkoutSet | undefined;
   onChange: (patch: SetPatch) => void;
   onRemove: () => void;
@@ -32,7 +35,7 @@ export interface SetRowProps {
  * One editable set. Inputs keep local text while typing (so "82," isn't
  * clobbered) and persist each valid value immediately.
  */
-export function SetRow({ set, index, workingIndex, tracking, previous, onChange, onRemove, onCompleted }: SetRowProps) {
+export function SetRow({ set, index, workingIndex, tracking, unilateral = false, previous, onChange, onRemove, onCompleted }: SetRowProps) {
   const { t } = useTranslation();
   const { colors, spacing, radii } = useTheme();
   const unit = useSettingsStore((s) => s.weightUnit);
@@ -56,6 +59,7 @@ export function SetRow({ set, index, workingIndex, tracking, previous, onChange,
   })();
 
   const showEffort = set.completed && effortScale !== 'off' && set.setType !== 'warmup';
+  const showSide = unilateral || set.side != null;
 
   return (
     <View>
@@ -134,6 +138,47 @@ export function SetRow({ set, index, workingIndex, tracking, previous, onChange,
       </Pressable>
       <IconButton icon="close" size={18} color={colors.textSecondary} accessibilityLabel={t('workout.removeSet', { n })} onPress={onRemove} />
     </View>
+    {showSide ? (
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: 32 + 6 + spacing.xs, paddingBottom: spacing.xs }}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('sides.groupLabel', { n })}
+      >
+        <AppText variant="caption" tone="secondary" style={{ width: 34, fontWeight: '700' }}>
+          {t('sides.short')}
+        </AppText>
+        {(['left', 'right'] as const).map((side) => {
+          const selected = set.side === side;
+          return (
+            <Pressable
+              key={side}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              aria-checked={selected}
+              accessibilityLabel={t('sides.optionLabel', { side: t(`sides.${side}`), n })}
+              hitSlop={{ top: 6, bottom: 6 }}
+              onPress={() => {
+                haptics.light();
+                onChange({ side: toggleSide(set.side, side) });
+              }}
+              style={{
+                flex: 1,
+                maxWidth: 120,
+                height: 34,
+                borderRadius: radii.pill,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: selected ? colors.accent : colors.surfaceElevated,
+              }}
+            >
+              <AppText variant="caption" style={{ fontWeight: '800', color: selected ? colors.textOnAccent : colors.textPrimary }}>
+                {t(`sides.${side}`)}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+    ) : null}
     {showEffort ? (
       <View
         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: 32 + 6 + spacing.xs, paddingBottom: spacing.xs }}

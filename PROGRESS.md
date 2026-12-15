@@ -535,3 +535,22 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Applied to the hosted project (Session 22)
 - `20261215000007` applied via `Supabase apply` (run 49641867269) after founder approval: recorded in the remote history; schema check all ok, including `col:workout_exercises.superset_id` and `col:routine_exercises.superset_id`; advisors only the intended `delete_my_account()` warning. Sync from this app version is unblocked.
+
+## Session 23 — 2026-12-15 — Unilateral exercises (left/right)
+
+### Decision
+- A set records an optional side (`left` / `right`; null = both sides or not recorded) instead of separate left/right numbers in one set: each side keeps its own weight, reps, effort and completion, and volume, progress and records keep working unchanged (each side's set counts as a set).
+- The side selector sits on its own line under each set of a unilateral exercise: the set row has no room for it without dropping the "previous" column on a 390 pt screen.
+
+### Completed
+- Schema: `workout_sets.side` and `custom_exercises.unilateral` (SQLite migration 10; Supabase `20261215000008_unilateral.sql`, with a check on side values). Synced (`COLUMNS`, boolean mapping for `unilateral` both ways), JSON export (`side`, `unilateral`) and CSV export (new "Lado" column, localised).
+- Domain (`workouts/domain/sides.ts`): `nextSide` (left → right → left), `toggleSide`, `sideBalance` (completed non-warm-up sets per side). Repository: adding a set after a left/right set pre-selects the other side; routines pre-fill last time's side by position and keep alternating beyond it (`planSets`).
+- UI: "Lado: Izquierdo | Derecho" radio chips under each set of unilateral exercises (catalog flag, or custom exercises marked "Un lado cada vez"); per-side count shown when sides are uneven; finished workout view shows the side; custom exercise form has the "Un lado cada vez" switch (editable later); exercise detail shows the flag for custom exercises too.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 280 passed, 2 skipped (new: sides domain 3, planSets sides 1, repository sides 1; export, CSV, pull mapping and custom exercise tests extended).
+- `npm run test:db`: ALL RLS TESTS PASSED (new 9j: side recorded, unilateral flag, default false, owner-only, unknown side rejected).
+- `npm run test:api`: 2/2 (a set's side and a unilateral custom exercise round-trip).
+- Schema check SQL against a local database with all migrations: the 4 column rows `ok`.
+- Web E2E (scratchpad `e2e-unilateral.js`): only the one-arm row shows the side selector → left set done → "Añadir serie" pre-selects Derecho, then Izquierdo → "Series hechas: izquierdo 2 · derecho 1" → finished workout lists "30 kg × 10 · izquierdo/derecho" → custom exercise created with "Un lado cada vez" shows it in its detail. `e2e-custom.js`, `e2e-superset.js` re-run: pass. 0 console errors, 0 external requests.
+- **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval). Until it is applied, a push from this version stops at the first pending set or custom exercise row (rows stay pending on the device; nothing is lost).

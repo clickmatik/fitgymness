@@ -43,6 +43,7 @@ export function useDataExport() {
     setHeader: Object.fromEntries(SET_COLUMNS.map((c) => [c, t(`privacy.export.csv.setColumns.${c}`)])) as CsvTranslations['setHeader'],
     diaryHeader: Object.fromEntries(DIARY_COLUMNS.map((c) => [c, t(`privacy.export.csv.diaryColumns.${c}`)])) as CsvTranslations['diaryHeader'],
     setType: (type) => t(`workout.setTypeNames.${type}`, { defaultValue: type }),
+    side: (side) => t(`sides.${side}`, { defaultValue: side }),
     meal: (meal) => t(`nutrition.meals.${meal}`, { defaultValue: meal }),
     source: (source) => t(`privacy.export.csv.sources.${source}`, { defaultValue: source }),
     localDate: (iso) => localDateKey(new Date(iso)),

@@ -203,6 +203,14 @@ const es: TranslationShape = {
       noExercises: 'Añade al menos un ejercicio.',
     },
   },
+  sides: {
+    short: 'Lado',
+    left: 'Izquierdo',
+    right: 'Derecho',
+    groupLabel: 'Lado de la serie {{n}}',
+    optionLabel: '{{side}}, serie {{n}}',
+    balance: 'Series hechas: izquierdo {{left}} · derecho {{right}}',
+  },
   supersets: {
     badge: 'Superserie {{label}} · {{position}}/{{size}}',
     noRestHint: 'Sin descanso: sigue con el siguiente ejercicio.',
@@ -325,6 +333,8 @@ const es: TranslationShape = {
     noAlternatives: 'No hay alternativas con el mismo músculo principal y tipo de movimiento en el catálogo actual.',
   },
   customExercise: {
+    unilateral: 'Un lado cada vez',
+    unilateralHint: 'Podrás indicar en cada serie si fue con el lado izquierdo o el derecho.',
     titleNew: 'Nuevo ejercicio',
     titleEdit: 'Editar ejercicio',
     name: 'Nombre',
@@ -906,6 +916,7 @@ const es: TranslationShape = {
           distanceMeters: 'Distancia (m)',
           rir: 'RIR',
           rpe: 'RPE',
+          side: 'Lado',
           completed: 'Hecha',
         },
         diaryColumns: {

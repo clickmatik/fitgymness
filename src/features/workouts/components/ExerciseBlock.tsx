@@ -7,6 +7,7 @@ import { useExerciseLookup } from '@/features/exercises/state/customExercisesSto
 import { useTheme } from '@/theme/ThemeProvider';
 
 import type { SetPatch } from '../data/workoutRepository';
+import { sideBalance } from '../domain/sides';
 import type { WorkoutExercise } from '../domain/types';
 import { useWorkoutStore } from '../state/workoutStore';
 import { SetRow } from './SetRow';
@@ -60,6 +61,7 @@ export function ExerciseBlock({
   const previous = actions ? undefined : activePrevious;
   const target = actions ? undefined : activeTarget;
   const tracking = meta?.tracking ?? 'weight_reps';
+  const balance = sideBalance(workoutExercise.sets);
 
   let working = 0;
   const workingIndexes = workoutExercise.sets.map((s) => (s.setType === 'working' ? ++working : null));
@@ -127,12 +129,21 @@ export function ExerciseBlock({
           index={i}
           workingIndex={workingIndexes[i] ?? null}
           tracking={tracking}
+          unilateral={meta?.unilateral === true}
           previous={previous?.[i]}
           onChange={(patch) => void updateSet(s.id, patch)}
           onRemove={() => void removeSet(s.id)}
           onCompleted={() => onSetCompleted(workoutExercise.id)}
         />
       ))}
+      {balance && balance.left !== balance.right ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs }}>
+          <Icon name="swap-horizontal-outline" size={14} color={colors.textSecondary} />
+          <AppText variant="caption" tone="secondary">
+            {t('sides.balance', { left: balance.left, right: balance.right })}
+          </AppText>
+        </View>
+      ) : null}
       <Button label={t('workout.addSet')} icon="add" variant="ghost" onPress={() => void addSet(workoutExercise.id)} />
 
       {notesOpen ? (

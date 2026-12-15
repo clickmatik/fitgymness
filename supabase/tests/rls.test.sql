@@ -436,6 +436,30 @@ begin
   end;
 end $$;
 
+-- 9j. Unilateral: optional side on sets (left/right only), unilateral flag on custom exercises
+begin;
+select pg_temp.as_user(:alice);
+update public.workout_sets set side = 'left', updated_at = now() + interval '10 days' where id = 'aaaaaaaa-0000-0000-0000-000000000003';
+update public.custom_exercises set unilateral = true, updated_at = now() + interval '10 days' where id = 'aaaaaaaa-0000-0000-0000-000000000040';
+commit;
+select pg_temp.check((select side from public.workout_sets where id = 'aaaaaaaa-0000-0000-0000-000000000003') = 'left', 'alice records a side');
+select pg_temp.check((select unilateral from public.custom_exercises where id = 'aaaaaaaa-0000-0000-0000-000000000040'), 'alice marks a custom exercise unilateral');
+select pg_temp.check((select column_default from information_schema.columns where table_schema = 'public' and table_name = 'custom_exercises' and column_name = 'unilateral') = 'false', 'unilateral defaults to false');
+begin;
+select pg_temp.as_user(:bob);
+update public.workout_sets set side = 'right', updated_at = now() + interval '20 days';
+commit;
+select pg_temp.check((select side from public.workout_sets where id = 'aaaaaaaa-0000-0000-0000-000000000003') = 'left', 'bob cannot change alice sides');
+do $$
+begin
+  begin
+    update public.workout_sets set side = 'middle' where id = 'aaaaaaaa-0000-0000-0000-000000000003';
+    raise exception 'FAILED: unknown side accepted';
+  exception when check_violation then
+    raise notice 'ok - unknown side rejected';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

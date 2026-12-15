@@ -242,6 +242,7 @@ function ReadOnlyExercise({
     else if (tracking === 'bodyweight_reps') parts.push(t('records.reps', { count: s.reps ?? 0 }));
     if (tracking === 'distance_duration' && s.distanceMeters != null) parts.push(`${s.distanceMeters} m`);
     if ((tracking === 'duration' || tracking === 'distance_duration') && s.durationSeconds != null) parts.push(formatDuration(s.durationSeconds));
+    if (s.side) parts.push(t(`sides.${s.side}`).toLowerCase());
     if (s.setType !== 'working') parts.push(t(`workout.setTypeNames.${s.setType}`).toLowerCase());
     return parts.join(' · ');
   };

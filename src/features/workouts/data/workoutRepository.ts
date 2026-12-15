@@ -3,8 +3,10 @@ import { newId as defaultNewId } from '@/lib/id';
 import { nowIso as defaultNowIso } from '@/lib/time';
 
 import type { ProgressSetInput } from '../domain/progress';
+import { nextSide } from '../domain/sides';
 import type {
   HistoricalSet,
+  SetSide,
   SetType,
   WorkoutExercise,
   WorkoutSession,
@@ -39,12 +41,13 @@ interface SetRow {
   distance_meters: number | null;
   rir: number | null;
   rpe: number | null;
+  side: SetSide | null;
   completed: number;
   completed_at: string | null;
 }
 
 export type SetPatch = Partial<
-  Pick<WorkoutSet, 'setType' | 'weightKg' | 'reps' | 'durationSeconds' | 'distanceMeters' | 'rir' | 'rpe' | 'completed'>
+  Pick<WorkoutSet, 'setType' | 'weightKg' | 'reps' | 'durationSeconds' | 'distanceMeters' | 'rir' | 'rpe' | 'side' | 'completed'>
 >;
 
 export interface SessionSummaryRow {
@@ -125,7 +128,7 @@ export class WorkoutRepository {
     );
     const setRows = await this.db.getAllAsync<SetRow>(
       `SELECT ws.id, ws.workout_exercise_id, ws.position, ws.set_type, ws.weight_kg, ws.reps,
-              ws.duration_seconds, ws.distance_meters, ws.rir, ws.rpe, ws.completed, ws.completed_at
+              ws.duration_seconds, ws.distance_meters, ws.rir, ws.rpe, ws.side, ws.completed, ws.completed_at
        FROM workout_sets ws
        JOIN workout_exercises we ON we.id = ws.workout_exercise_id
        WHERE we.session_id = ? AND ws.deleted_at IS NULL AND we.deleted_at IS NULL
@@ -351,8 +354,8 @@ export class WorkoutRepository {
     const setType = prefill.setType ?? (last?.set_type === 'warmup' ? 'working' : (last?.set_type ?? 'working'));
     await this.db.runAsync(
       `INSERT INTO workout_sets (id, workout_exercise_id, position, set_type, weight_kg, reps,
-         duration_seconds, distance_meters, rir, rpe, completed, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+         duration_seconds, distance_meters, rir, rpe, side, completed, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
       [
         id,
         workoutExerciseId,
@@ -364,6 +367,8 @@ export class WorkoutRepository {
         prefill.distanceMeters ?? last?.distance_meters ?? null,
         prefill.rir ?? null,
         prefill.rpe ?? null,
+        // Unilateral logging alternates sides: after a left set comes a right one.
+        prefill.side !== undefined ? prefill.side : nextSide(last?.side),
         now,
         now,
       ],
@@ -382,6 +387,7 @@ export class WorkoutRepository {
       distanceMeters: 'distance_meters',
       rir: 'rir',
       rpe: 'rpe',
+      side: 'side',
       completed: 'completed',
     };
     for (const key of Object.keys(patch) as (keyof SetPatch)[]) {
@@ -559,6 +565,7 @@ function mapSet(r: SetRow): WorkoutSet {
     distanceMeters: r.distance_meters,
     rir: r.rir,
     rpe: r.rpe,
+    side: r.side ?? null,
     completed: r.completed === 1,
     completedAt: r.completed_at,
   };

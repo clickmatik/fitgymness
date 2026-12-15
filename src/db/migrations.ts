@@ -220,6 +220,11 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE workout_exercises ADD COLUMN superset_id TEXT;
   ALTER TABLE routine_exercises ADD COLUMN superset_id TEXT;
   `,
+  // 10 — unilateral work: a set may record the side it was done with; custom exercises can be unilateral
+  `
+  ALTER TABLE workout_sets ADD COLUMN side TEXT CHECK (side IS NULL OR side IN ('left','right'));
+  ALTER TABLE custom_exercises ADD COLUMN unilateral INTEGER NOT NULL DEFAULT 0 CHECK (unilateral IN (0,1));
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

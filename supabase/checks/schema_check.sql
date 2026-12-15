@@ -37,5 +37,6 @@ union all
 select 'col:' || t || '.' || c, exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = c),
        null, null, null, null,
        case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = c) then 'ok' else 'MISSING' end
-from (values ('workout_exercises', 'superset_id'), ('routine_exercises', 'superset_id')) as cols(t, c)
+from (values ('workout_exercises', 'superset_id'), ('routine_exercises', 'superset_id'),
+             ('workout_sets', 'side'), ('custom_exercises', 'unilateral')) as cols(t, c)
 order by 1;

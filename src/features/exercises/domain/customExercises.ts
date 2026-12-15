@@ -12,6 +12,8 @@ export interface CustomExerciseRecord {
   equipment: Equipment;
   movement: MovementPattern;
   tracking: TrackingType;
+  /** One side at a time: sets can record left/right. */
+  unilateral: boolean;
   deletedAt: string | null;
 }
 
@@ -42,7 +44,7 @@ export function toExercise(record: CustomExerciseRecord): Exercise {
     movement: record.movement,
     tracking: record.tracking,
     difficulty: null,
-    unilateral: false,
+    unilateral: record.unilateral,
     custom: true,
     archived: record.deletedAt != null,
   };
@@ -54,6 +56,7 @@ export interface CustomExerciseForm {
   equipment: Equipment | null;
   movement: MovementPattern | null;
   tracking: TrackingType | null;
+  unilateral: boolean;
 }
 
 export type ValidCustomExercise = Omit<CustomExerciseRecord, 'id' | 'deletedAt'>;
@@ -95,12 +98,13 @@ export function validateCustomExercise(form: CustomExerciseForm, existing: reado
       equipment: form.equipment as Equipment,
       movement: form.movement as MovementPattern,
       tracking: form.tracking as TrackingType,
+      unilateral: form.unilateral === true,
     },
   };
 }
 
 export function formFromRecord(record: CustomExerciseRecord): CustomExerciseForm {
-  return { name: record.name, primaryMuscle: record.primaryMuscle, equipment: record.equipment, movement: record.movement, tracking: record.tracking };
+  return { name: record.name, primaryMuscle: record.primaryMuscle, equipment: record.equipment, movement: record.movement, tracking: record.tracking, unilateral: record.unilateral };
 }
 
-export const EMPTY_CUSTOM_FORM: CustomExerciseForm = { name: '', primaryMuscle: null, equipment: null, movement: null, tracking: 'weight_reps' };
+export const EMPTY_CUSTOM_FORM: CustomExerciseForm = { name: '', primaryMuscle: null, equipment: null, movement: null, tracking: 'weight_reps', unilateral: false };

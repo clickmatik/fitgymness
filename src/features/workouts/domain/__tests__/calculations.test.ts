@@ -20,6 +20,7 @@ function set(partial: Partial<WorkoutSet> = {}): WorkoutSet {
     distanceMeters: null,
     rir: null,
     rpe: null,
+    side: null,
     completed: true,
     completedAt: null,
     ...partial,

@@ -1,6 +1,7 @@
 import { supersetBlocks } from '@/features/workouts/domain/supersets';
 import type { TrackingType } from '@/features/exercises/domain/types';
-import type { WorkoutSession, WorkoutSet } from '@/features/workouts/domain/types';
+import { nextSide } from '@/features/workouts/domain/sides';
+import type { SetSide, WorkoutSession, WorkoutSet } from '@/features/workouts/domain/types';
 
 import type { RoutineDraft, RoutineExercise } from './types';
 
@@ -75,6 +76,7 @@ export interface PlannedSet {
   reps: number | null;
   durationSeconds: number | null;
   distanceMeters: number | null;
+  side: SetSide | null;
 }
 
 /**
@@ -85,15 +87,19 @@ export interface PlannedSet {
 export function planSets(target: RoutineExercise, previous: WorkoutSet[], tracking: TrackingType): PlannedSet[] {
   const working = previous.filter((s) => s.setType !== 'warmup');
   const usesReps = tracking === 'weight_reps' || tracking === 'bodyweight_reps';
-  return Array.from({ length: target.targetSets }, (_, i) => {
+  const out: PlannedSet[] = [];
+  for (let i = 0; i < target.targetSets; i++) {
     const ref = working[i] ?? working[working.length - 1];
-    return {
+    out.push({
       weightKg: tracking === 'weight_reps' ? (ref?.weightKg ?? null) : null,
       reps: usesReps ? (ref?.reps ?? target.repMin ?? null) : null,
       durationSeconds: ref?.durationSeconds ?? null,
       distanceMeters: ref?.distanceMeters ?? null,
-    };
-  });
+      // Same side as last time at this position; beyond that, keep alternating.
+      side: working[i] ? (working[i]?.side ?? null) : nextSide(out[i - 1]?.side),
+    });
+  }
+  return out;
 }
 
 /** Renumbers positions after a reorder/removal. */

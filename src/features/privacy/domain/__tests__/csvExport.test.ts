@@ -8,9 +8,10 @@ const labels = { yes: 'Sí', no: 'No' };
 
 const tr: CsvTranslations = {
   ...labels,
-  setHeader: { date: 'Fecha', startedAt: 'Inicio', workout: 'Entrenamiento', exercise: 'Ejercicio', exerciseId: 'ID ejercicio', setNumber: 'Serie', setType: 'Tipo', weightKg: 'Peso (kg)', reps: 'Reps', durationSeconds: 'Duración (s)', distanceMeters: 'Distancia (m)', rir: 'RIR', rpe: 'RPE', completed: 'Hecha' },
+  setHeader: { date: 'Fecha', startedAt: 'Inicio', workout: 'Entrenamiento', exercise: 'Ejercicio', exerciseId: 'ID ejercicio', setNumber: 'Serie', setType: 'Tipo', weightKg: 'Peso (kg)', reps: 'Reps', durationSeconds: 'Duración (s)', distanceMeters: 'Distancia (m)', rir: 'RIR', rpe: 'RPE', side: 'Lado', completed: 'Hecha' },
   diaryHeader: { date: 'Fecha', meal: 'Comida', food: 'Alimento', amountG: 'Cantidad (g)', kcal: 'kcal', proteinG: 'Proteína (g)', carbsG: 'Hidratos (g)', fatG: 'Grasa (g)', source: 'Origen', openFoodFactsCode: 'Código Open Food Facts', ciqualCode: 'Código Ciqual' },
   setType: (s) => ({ warmup: 'Calentamiento', working: 'Efectiva' })[s] ?? s,
+  side: (s) => ({ left: 'Izquierdo', right: 'Derecho' })[s] ?? s,
   meal: (m) => ({ breakfast: 'Desayuno', dinner: 'Cena' })[m] ?? m,
   source: (s) => (s === 'open_food_facts' ? 'Open Food Facts' : 'Manual'),
   localDate: (iso) => iso.slice(0, 10),
@@ -28,7 +29,7 @@ function data() {
     ],
     sets: [
       { id: 'x1', workout_exercise_id: 'we1', position: 0, set_type: 'warmup', weight_kg: 40, reps: 10, duration_seconds: null, distance_meters: null, rir: null, rpe: null, completed: 1, completed_at: T },
-      { id: 'x2', workout_exercise_id: 'we1', position: 1, set_type: 'working', weight_kg: 82.5, reps: 5, duration_seconds: null, distance_meters: null, rir: 1.5, rpe: null, completed: 0, completed_at: null },
+      { id: 'x2', workout_exercise_id: 'we1', position: 1, set_type: 'working', weight_kg: 82.5, reps: 5, duration_seconds: null, distance_meters: null, rir: 1.5, rpe: null, side: 'left', completed: 0, completed_at: null },
       { id: 'x0', workout_exercise_id: 'we0', position: 0, set_type: 'working', weight_kg: null, reps: 3, duration_seconds: null, distance_meters: null, rir: null, rpe: null, completed: 1, completed_at: T },
     ],
     routines: [],
@@ -79,9 +80,9 @@ describe('workoutSetsCsv', () => {
     const res = workoutSetsCsv(data(), ES, tr);
     expect(res.rows).toBe(2);
     const lines = res.text.replace('﻿', '').split('\r\n');
-    expect(lines[0]).toBe('Fecha;Inicio;Entrenamiento;Ejercicio;ID ejercicio;Serie;Tipo;Peso (kg);Reps;Duración (s);Distancia (m);RIR;RPE;Hecha');
-    expect(lines[1]).toBe(`2026-12-14;${T};"Pecho; empuje";Press de banca con barra;barbell_bench_press;1;Calentamiento;40;10;;;;;Sí`);
-    expect(lines[2]).toBe(`2026-12-14;${T};"Pecho; empuje";Press de banca con barra;barbell_bench_press;2;Efectiva;82,5;5;;;1,5;;No`);
+    expect(lines[0]).toBe('Fecha;Inicio;Entrenamiento;Ejercicio;ID ejercicio;Serie;Tipo;Peso (kg);Reps;Duración (s);Distancia (m);RIR;RPE;Lado;Hecha');
+    expect(lines[1]).toBe(`2026-12-14;${T};"Pecho; empuje";Press de banca con barra;barbell_bench_press;1;Calentamiento;40;10;;;;;;Sí`);
+    expect(lines[2]).toBe(`2026-12-14;${T};"Pecho; empuje";Press de banca con barra;barbell_bench_press;2;Efectiva;82,5;5;;;1,5;;Izquierdo;No`);
   });
 });
 

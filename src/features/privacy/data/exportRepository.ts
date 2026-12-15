@@ -20,7 +20,7 @@ export class ExportRepository {
       ),
       db.getAllAsync<SetRow>(
         `SELECT id, workout_exercise_id, position, set_type, weight_kg, reps, duration_seconds, distance_meters,
-                rir, rpe, completed, completed_at
+                rir, rpe, side, completed, completed_at
            FROM workout_sets WHERE deleted_at IS NULL`,
         [],
       ),
@@ -37,7 +37,7 @@ export class ExportRepository {
       ),
       db.getAllAsync<FavoriteRow>(`SELECT id, exercise_id, created_at FROM exercise_favorites WHERE deleted_at IS NULL`, []),
       db.getAllAsync<CustomExerciseRow>(
-        `SELECT id, name, primary_muscle, equipment, movement, tracking, created_at, updated_at FROM custom_exercises WHERE deleted_at IS NULL`,
+        `SELECT id, name, primary_muscle, equipment, movement, tracking, unilateral, created_at, updated_at FROM custom_exercises WHERE deleted_at IS NULL`,
         [],
       ),
     ]);

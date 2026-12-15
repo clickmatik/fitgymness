@@ -236,6 +236,31 @@ describe('WorkoutRepository', () => {
     db.close();
   });
 
+  it('alternates sides when adding sets after a left/right set, and stores no side otherwise', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('Uni');
+    const we = await repo.addExercise(s.id, 'dumbbell_row');
+    await repo.addSet(we, { weightKg: 30, reps: 10, side: 'left' });
+    await repo.addSet(we);
+    await repo.addSet(we);
+    const other = await repo.addExercise(s.id, 'barbell_row');
+    await repo.addSet(other, { weightKg: 60, reps: 8 });
+    await repo.addSet(other);
+    const loaded = await repo.getSession(s.id);
+    expect(loaded?.exercises[0]?.sets.map((x) => [x.side, x.weightKg])).toEqual([
+      ['left', 30],
+      ['right', 30],
+      ['left', 30],
+    ]);
+    expect(loaded?.exercises[1]?.sets.map((x) => x.side)).toEqual([null, null]);
+    const first = loaded?.exercises[0]?.sets[0]?.id as string;
+    await repo.updateSet(first, { side: null });
+    expect((await repo.getSession(s.id))?.exercises[0]?.sets[0]?.side).toBeNull();
+    await expect(repo.updateSet(first, { side: 'middle' as never })).rejects.toThrow();
+    db.close();
+  });
+
   it('rejects invalid values at the database level', async () => {
     const { db, repo } = setup();
     await migrate(db);

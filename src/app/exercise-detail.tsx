@@ -131,10 +131,8 @@ export default function ExerciseDetailScreen() {
         <InfoRow label={t('exerciseDetail.equipment')} value={t(`equipment.${exercise.equipment}`)} />
         <InfoRow label={t('exerciseDetail.movement')} value={t(`movement.${exercise.movement}`)} />
         {exercise.difficulty ? <InfoRow label={t('exerciseDetail.difficulty')} value={t(`difficulty.${exercise.difficulty}`)} /> : null}
-        <InfoRow label={t('exerciseDetail.tracking')} value={t(`tracking.${exercise.tracking}`)} last={!!exercise.custom} />
-        {exercise.custom ? null : (
-          <InfoRow label={t('exerciseDetail.unilateral')} value={exercise.unilateral ? t('exerciseDetail.yes') : t('exerciseDetail.no')} last />
-        )}
+        <InfoRow label={t('exerciseDetail.tracking')} value={t(`tracking.${exercise.tracking}`)} />
+        <InfoRow label={t('exerciseDetail.unilateral')} value={exercise.unilateral ? t('exerciseDetail.yes') : t('exerciseDetail.no')} last />
       </Card>
 
       <SectionHeader title={t('exerciseDetail.techniqueTitle')} />

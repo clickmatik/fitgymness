@@ -21,6 +21,7 @@ export const MIN_UUID = '00000000-0000-0000-0000-000000000000';
 export const pullCursorKey = (table: SyncTable) => `pull_cursor:${table}`;
 
 const TIMESTAMP_COLUMNS = new Set(['created_at', 'updated_at', 'deleted_at', 'started_at', 'ended_at', 'completed_at']);
+const BOOLEAN_COLUMNS = new Set(['completed', 'unilateral']);
 const NUMERIC_COLUMNS = new Set(['weight_kg', 'distance_meters', 'rir', 'rpe', 'reps', 'duration_seconds', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g']);
 
 /** Server timestamps (e.g. "2026-12-01T10:00:00.123456+00:00") → the app's "2026-12-01T10:00:00.123Z". */
@@ -36,7 +37,7 @@ export function toLocalRow(table: SyncTable, row: Record<string, unknown>): SqlV
   return COLUMNS[table].map((col) => {
     const v = row[col];
     if (v == null) return null;
-    if (col === 'completed') return v === true || v === 1 || v === 'true' ? 1 : 0;
+    if (BOOLEAN_COLUMNS.has(col)) return v === true || v === 1 || v === 'true' ? 1 : 0;
     if (TIMESTAMP_COLUMNS.has(col)) return toIsoMs(v);
     if (NUMERIC_COLUMNS.has(col)) {
       const n = Number(v);

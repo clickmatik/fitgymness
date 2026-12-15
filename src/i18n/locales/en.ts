@@ -201,6 +201,14 @@ const en = {
       noExercises: 'Add at least one exercise.',
     },
   },
+  sides: {
+    short: 'Side',
+    left: 'Left',
+    right: 'Right',
+    groupLabel: 'Side of set {{n}}',
+    optionLabel: '{{side}}, set {{n}}',
+    balance: 'Sets done: left {{left}} · right {{right}}',
+  },
   supersets: {
     badge: 'Superset {{label}} · {{position}}/{{size}}',
     noRestHint: 'No rest: go straight to the next exercise.',
@@ -323,6 +331,8 @@ const en = {
     noAlternatives: 'No alternatives with the same main muscle and movement type in the current catalog.',
   },
   customExercise: {
+    unilateral: 'One side at a time',
+    unilateralHint: 'You can mark each set as left or right side.',
     titleNew: 'New exercise',
     titleEdit: 'Edit exercise',
     name: 'Name',
@@ -904,6 +914,7 @@ const en = {
           distanceMeters: 'Distance (m)',
           rir: 'RIR',
           rpe: 'RPE',
+          side: 'Side',
           completed: 'Done',
         },
         diaryColumns: {

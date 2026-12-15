@@ -24,14 +24,14 @@ export const COLUMNS: Record<SyncTable, readonly string[]> = {
   workout_exercises: ['id', 'session_id', 'exercise_id', 'position', 'notes', 'superset_id', 'created_at', 'updated_at', 'deleted_at'],
   workout_sets: [
     'id', 'workout_exercise_id', 'position', 'set_type', 'weight_kg', 'reps', 'duration_seconds', 'distance_meters',
-    'rir', 'rpe', 'completed', 'completed_at', 'created_at', 'updated_at', 'deleted_at',
+    'rir', 'rpe', 'side', 'completed', 'completed_at', 'created_at', 'updated_at', 'deleted_at',
   ],
   diary_entries: [
     'id', 'entry_date', 'meal', 'name', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'source', 'external_id',
     'created_at', 'updated_at', 'deleted_at',
   ],
   exercise_favorites: ['id', 'exercise_id', 'created_at', 'updated_at', 'deleted_at'],
-  custom_exercises: ['id', 'name', 'primary_muscle', 'equipment', 'movement', 'tracking', 'created_at', 'updated_at', 'deleted_at'],
+  custom_exercises: ['id', 'name', 'primary_muscle', 'equipment', 'movement', 'tracking', 'unilateral', 'created_at', 'updated_at', 'deleted_at'],
 };
 
 /** SQLite row → server row. `user_id` is never sent: the server sets it from the JWT. */
@@ -39,6 +39,7 @@ export function toRemoteRow(table: SyncTable, row: Record<string, SqlValue>): Re
   const out: Record<string, unknown> = {};
   for (const col of COLUMNS[table]) out[col] = row[col] ?? null;
   if (table === 'workout_sets') out.completed = row.completed === 1;
+  if (table === 'custom_exercises') out.unilateral = row.unilateral === 1;
   return out;
 }
 

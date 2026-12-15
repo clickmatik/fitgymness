@@ -30,7 +30,7 @@ function rows(): ExportRows {
       { id: 'f3', exercise_id: 'push_up', created_at: '2026-12-13T09:00:00.000Z' }, // same exercise saved on another device
     ],
     customExercises: [
-      { id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', name: 'Press Hammer', primary_muscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', created_at: T, updated_at: T },
+      { id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', name: 'Press Hammer', primary_muscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', unilateral: 1, created_at: T, updated_at: T },
     ],
   };
 }
@@ -75,8 +75,8 @@ describe('buildExport', () => {
       ['push_up', 'Flexiones'],
     ]);
     expect(chest?.exercises[0]?.sets).toEqual([
-      { position: 0, type: 'warmup', weightKg: 40, reps: 10, durationSeconds: null, distanceMeters: null, rir: null, rpe: null, completed: false, completedAt: null },
-      { position: 1, type: 'working', weightKg: 82.5, reps: 5, durationSeconds: null, distanceMeters: null, rir: 1, rpe: null, completed: true, completedAt: T },
+      { position: 0, type: 'warmup', weightKg: 40, reps: 10, durationSeconds: null, distanceMeters: null, rir: null, rpe: null, side: null, completed: false, completedAt: null },
+      { position: 1, type: 'working', weightKg: 82.5, reps: 5, durationSeconds: null, distanceMeters: null, rir: 1, rpe: null, side: null, completed: true, completedAt: T },
     ]);
     expect(workouts[1]?.exercises).toEqual([]);
     expect(JSON.stringify(workouts)).not.toContain('orphan');
@@ -105,7 +105,7 @@ describe('buildExport', () => {
 
   it('exports the user’s own exercises with the id workouts use for them', () => {
     expect(buildExport(input()).customExercises).toEqual([
-      { exerciseId: 'custom_3f2504e04f8941d39a0c0305e82c3301', name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', createdAt: T, updatedAt: T },
+      { exerciseId: 'custom_3f2504e04f8941d39a0c0305e82c3301', name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', unilateral: true, createdAt: T, updatedAt: T },
     ]);
   });
 

@@ -12,6 +12,7 @@ interface Row {
   equipment: Equipment;
   movement: MovementPattern;
   tracking: TrackingType;
+  unilateral: number | null;
   deleted_at: string | null;
 }
 
@@ -22,6 +23,7 @@ const map = (r: Row): CustomExerciseRecord => ({
   equipment: r.equipment,
   movement: r.movement,
   tracking: r.tracking,
+  unilateral: r.unilateral === 1,
   deletedAt: r.deleted_at,
 });
 
@@ -41,7 +43,7 @@ export class CustomExercisesRepository {
   /** Every row, deleted ones included: workout history still needs their names. */
   async listAll(): Promise<CustomExerciseRecord[]> {
     const rows = await this.db.getAllAsync<Row>(
-      'SELECT id, name, primary_muscle, equipment, movement, tracking, deleted_at FROM custom_exercises ORDER BY created_at ASC, id ASC',
+      'SELECT id, name, primary_muscle, equipment, movement, tracking, unilateral, deleted_at FROM custom_exercises ORDER BY created_at ASC, id ASC',
       [],
     );
     return rows.map(map);
@@ -51,9 +53,9 @@ export class CustomExercisesRepository {
     const id = this.newId();
     const now = this.nowIso();
     await this.db.runAsync(
-      `INSERT INTO custom_exercises (id, name, primary_muscle, equipment, movement, tracking, created_at, updated_at, deleted_at, sync_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'pending')`,
-      [id, value.name, value.primaryMuscle, value.equipment, value.movement, value.tracking, now, now],
+      `INSERT INTO custom_exercises (id, name, primary_muscle, equipment, movement, tracking, unilateral, created_at, updated_at, deleted_at, sync_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'pending')`,
+      [id, value.name, value.primaryMuscle, value.equipment, value.movement, value.tracking, value.unilateral ? 1 : 0, now, now],
     );
     return id;
   }
@@ -61,9 +63,9 @@ export class CustomExercisesRepository {
   /** The tracking type is fixed at creation: logged sets depend on it. */
   async update(id: string, value: Omit<ValidCustomExercise, 'tracking'>): Promise<void> {
     await this.db.runAsync(
-      `UPDATE custom_exercises SET name = ?, primary_muscle = ?, equipment = ?, movement = ?, updated_at = ?, sync_status = 'pending'
+      `UPDATE custom_exercises SET name = ?, primary_muscle = ?, equipment = ?, movement = ?, unilateral = ?, updated_at = ?, sync_status = 'pending'
        WHERE id = ? AND deleted_at IS NULL`,
-      [value.name, value.primaryMuscle, value.equipment, value.movement, this.nowIso(), id],
+      [value.name, value.primaryMuscle, value.equipment, value.movement, value.unilateral ? 1 : 0, this.nowIso(), id],
     );
   }
 

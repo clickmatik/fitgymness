@@ -18,6 +18,7 @@ const rec = (over: Partial<CustomExerciseRecord> = {}): CustomExerciseRecord => 
   primaryMuscle: 'chest',
   equipment: 'machine',
   movement: 'horizontal_push',
+  unilateral: false,
   tracking: 'weight_reps',
   deletedAt: null,
   ...over,
@@ -59,12 +60,12 @@ describe('validateCustomExercise', () => {
   it('accepts a complete form and cleans the name', () => {
     expect(validateCustomExercise(full, [])).toEqual({
       ok: true,
-      value: { name: 'Remo Gironda', primaryMuscle: 'back', equipment: 'cable', movement: 'horizontal_pull', tracking: 'weight_reps' },
+      value: { name: 'Remo Gironda', primaryMuscle: 'back', equipment: 'cable', movement: 'horizontal_pull', tracking: 'weight_reps', unilateral: false },
     });
   });
 
   it('requires every field', () => {
-    const res = validateCustomExercise({ name: '   ', primaryMuscle: null, equipment: null, movement: null, tracking: null }, []);
+    const res = validateCustomExercise({ name: '   ', primaryMuscle: null, equipment: null, movement: null, tracking: null, unilateral: false }, []);
     expect(res).toEqual({ ok: false, errors: { name: 'required', primaryMuscle: 'required', equipment: 'required', movement: 'required', tracking: 'required' } });
   });
 
@@ -82,7 +83,8 @@ describe('validateCustomExercise', () => {
   });
 
   it('round-trips a record into the edit form', () => {
-    expect(formFromRecord(rec())).toEqual({ name: 'Press Hammer inclinado', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps' });
+    expect(formFromRecord(rec())).toEqual({ name: 'Press Hammer inclinado', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', unilateral: false });
+    expect(toExercise(rec({ unilateral: true })).unilateral).toBe(true);
   });
 });
 

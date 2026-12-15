@@ -195,7 +195,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
         // Start with one set pre-filled from last time to make logging one tap away.
         const prev = await repo.getPreviousSets(exerciseId, active.id);
         const first = prev.find((s) => s.setType !== 'warmup') ?? prev[0];
-        await repo.addSet(wexId, first ? { weightKg: first.weightKg, reps: first.reps, durationSeconds: first.durationSeconds, distanceMeters: first.distanceMeters } : {});
+        await repo.addSet(wexId, first ? { weightKg: first.weightKg, reps: first.reps, durationSeconds: first.durationSeconds, distanceMeters: first.distanceMeters, side: first.side } : {});
       });
       const active = get().active;
       if (active) await loadPrevious([exerciseId], active.id);

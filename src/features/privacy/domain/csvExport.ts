@@ -69,6 +69,7 @@ export const SET_COLUMNS = [
   'distanceMeters',
   'rir',
   'rpe',
+  'side',
   'completed',
 ] as const;
 
@@ -79,6 +80,8 @@ export interface CsvTranslations extends CsvLabels {
   setHeader: Record<(typeof SET_COLUMNS)[number], string>;
   diaryHeader: Record<(typeof DIARY_COLUMNS)[number], string>;
   setType: (type: string) => string;
+  /** Left/right in the user's language. */
+  side: (side: string) => string;
   meal: (meal: string) => string;
   source: (source: string) => string;
   /** Local calendar date (YYYY-MM-DD) of an ISO timestamp. */
@@ -111,6 +114,7 @@ export function workoutSetsCsv(data: FitgymnessExport, fmt: CsvFormat, tr: CsvTr
           s.distanceMeters,
           s.rir,
           s.rpe,
+          s.side == null ? null : tr.side(s.side),
           s.completed,
         ]);
       }
