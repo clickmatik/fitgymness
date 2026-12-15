@@ -1,6 +1,6 @@
 import { addDays, dateFromKey, isDateKey, localDateKey } from '../dates';
 import { validateEntryForm, type EntryFormInput } from '../entryForm';
-import { groupByMeal, kcalFromMacros, kcalLooksInconsistent, macroEnergySplit, scalePer100g, sumNutrients } from '../nutrients';
+import { coverage, groupByMeal, kcalFromMacros, kcalLooksInconsistent, macroEnergySplit, macrosIncomplete, scalePer100g, sumNutrients } from '../nutrients';
 import type { DiaryEntry } from '../types';
 
 const n = (kcal: number | null, proteinG: number | null, carbsG: number | null, fatG: number | null) => ({ kcal, proteinG, carbsG, fatG });
@@ -94,5 +94,18 @@ describe('validateEntryForm', () => {
   it('rejects impossible per-100 g values and oversized scaled totals', () => {
     expect(validateEntryForm({ ...base, basis: 'per100g', grams: '100', protein: '120' })).toEqual({ ok: false, errors: { protein: 'tooLarge' } });
     expect(validateEntryForm({ ...base, basis: 'per100g', grams: '5000', kcal: '900' })).toEqual({ ok: false, errors: { grams: 'tooLarge' } });
+  });
+});
+
+describe('coverage', () => {
+  const e = (kcal: number | null, proteinG: number | null, carbsG: number | null = null, fatG: number | null = null) => ({ kcal, proteinG, carbsG, fatG });
+  it('tells full, partial and missing totals apart so unknown is never shown as 0', () => {
+    const t = sumNutrients([e(233, 8), e(100, null)]);
+    expect(coverage(t, 'kcal')).toBe('full');
+    expect(coverage(t, 'proteinG')).toBe('partial');
+    expect(coverage(t, 'carbsG')).toBe('none');
+    expect(macrosIncomplete(t)).toBe(true);
+    expect(macrosIncomplete(sumNutrients([e(100, 1, 2, 3)]))).toBe(false);
+    expect(coverage(sumNutrients([]), 'kcal')).toBe('full');
   });
 });

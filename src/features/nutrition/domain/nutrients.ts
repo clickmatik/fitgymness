@@ -79,3 +79,17 @@ export function macroEnergySplit(t: Pick<NutrientTotals, 'proteinG' | 'carbsG' |
   if (total <= 0) return null;
   return { protein: Math.round((p / total) * 100), carbs: Math.round((c / total) * 100), fat: Math.round((f / total) * 100) };
 }
+
+/** Whether a total is backed by every entry, some of them, or none (then it must not be shown as 0). */
+export type Coverage = 'full' | 'partial' | 'none';
+
+export function coverage(totals: NutrientTotals, key: NutrientKey): Coverage {
+  const missing = totals.missing[key];
+  if (missing === 0) return 'full';
+  return missing >= totals.entries ? 'none' : 'partial';
+}
+
+/** True when some logged food lacks a protein, carb or fat value (macro totals are then a minimum). */
+export function macrosIncomplete(totals: NutrientTotals): boolean {
+  return totals.missing.proteinG > 0 || totals.missing.carbsG > 0 || totals.missing.fatG > 0;
+}

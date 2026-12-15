@@ -78,6 +78,7 @@ function RootNavigator() {
         <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="exercise-progress" options={{ title: t('progress.exerciseTitle') }} />
         <Stack.Screen name="exercise-detail" options={{ title: t('exerciseDetail.title') }} />
+        <Stack.Screen name="home-cards" options={{ title: t('homeCards.title') }} />
         <Stack.Screen name="exercise-custom" options={{ title: t('customExercise.titleNew'), presentation: 'modal' }} />
         <Stack.Screen name="nutrition-calculator" options={{ title: t('nutrition.calc.title') }} />
         <Stack.Screen name="data-export" options={{ title: t('privacy.export.title') }} />

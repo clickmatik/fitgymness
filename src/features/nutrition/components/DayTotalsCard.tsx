@@ -5,7 +5,7 @@ import { AppText, Card, FeatureRow, Stat } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { progressTowards, type TargetProgress } from '../domain/calculator';
-import type { NutrientTotals } from '../domain/nutrients';
+import { coverage, macrosIncomplete, type NutrientKey, type NutrientTotals } from '../domain/nutrients';
 import type { NutritionTargets } from '../state/nutritionGoalsStore';
 import { formatAmount } from './format';
 
@@ -31,22 +31,34 @@ export function DayTotalsCard({ totals, targets, onSetGoals }: { totals: Nutrien
   const { t, i18n } = useTranslation();
   const { spacing } = useTheme();
   const f = (v: number) => formatAmount(v, i18n.language, 0);
+  // A total no logged food has a value for is unknown, not zero.
+  const shown = (key: NutrientKey) => (coverage(totals, key) === 'none' ? '—' : f(totals[key]));
   const kcalUnit = t('nutrition.kcal');
+  const notes = (
+    <>
+      {totals.missing.kcal > 0 ? (
+        <AppText variant="caption" tone="secondary">
+          {t('nutrition.missingKcal', { count: totals.missing.kcal })}
+        </AppText>
+      ) : null}
+      {macrosIncomplete(totals) ? (
+        <AppText variant="caption" tone="secondary">
+          {t('nutrition.missingMacros')}
+        </AppText>
+      ) : null}
+    </>
+  );
 
   if (!targets) {
     return (
       <Card style={{ gap: spacing.md }}>
-        <Stat label={t('nutrition.energy')} value={f(totals.kcal)} unit={kcalUnit} />
+        <Stat label={t('nutrition.energy')} value={shown('kcal')} unit={kcalUnit} />
         <View style={{ flexDirection: 'row', gap: spacing.lg }}>
-          <Stat label={t('nutrition.protein')} value={f(totals.proteinG)} unit="g" />
-          <Stat label={t('nutrition.carbs')} value={f(totals.carbsG)} unit="g" />
-          <Stat label={t('nutrition.fat')} value={f(totals.fatG)} unit="g" />
+          <Stat label={t('nutrition.protein')} value={shown('proteinG')} unit="g" />
+          <Stat label={t('nutrition.carbs')} value={shown('carbsG')} unit="g" />
+          <Stat label={t('nutrition.fat')} value={shown('fatG')} unit="g" />
         </View>
-        {totals.missing.kcal > 0 ? (
-          <AppText variant="caption" tone="secondary">
-            {t('nutrition.missingKcal', { count: totals.missing.kcal })}
-          </AppText>
-        ) : null}
+        {notes}
         <FeatureRow icon="calculator-outline" title={t('nutrition.calc.setGoalsCta')} onPress={onSetGoals} />
       </Card>
     );
@@ -55,14 +67,14 @@ export function DayTotalsCard({ totals, targets, onSetGoals }: { totals: Nutrien
   const kcal = progressTowards(totals.kcal, targets.kcal);
   const left = kcal.remaining >= 0 ? t('nutrition.calc.remaining', { value: `${f(kcal.remaining)} ${kcalUnit}` }) : t('nutrition.calc.over', { value: `${f(-kcal.remaining)} ${kcalUnit}` });
   const macros = [
-    { label: t('nutrition.protein'), p: progressTowards(totals.proteinG, targets.proteinG) },
-    { label: t('nutrition.carbs'), p: progressTowards(totals.carbsG, targets.carbsG) },
-    { label: t('nutrition.fat'), p: progressTowards(totals.fatG, targets.fatG) },
+    { key: 'proteinG' as const, label: t('nutrition.protein'), p: progressTowards(totals.proteinG, targets.proteinG) },
+    { key: 'carbsG' as const, label: t('nutrition.carbs'), p: progressTowards(totals.carbsG, targets.carbsG) },
+    { key: 'fatG' as const, label: t('nutrition.fat'), p: progressTowards(totals.fatG, targets.fatG) },
   ];
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <Stat label={t('nutrition.energy')} value={f(totals.kcal)} unit={`/ ${f(targets.kcal)} ${kcalUnit}`} />
+        <Stat label={t('nutrition.energy')} value={shown('kcal')} unit={`/ ${f(targets.kcal)} ${kcalUnit}`} />
         <AppText variant="caption" tone="secondary" tabular>
           {left}
         </AppText>
@@ -71,16 +83,12 @@ export function DayTotalsCard({ totals, targets, onSetGoals }: { totals: Nutrien
       <View style={{ flexDirection: 'row', gap: spacing.lg }}>
         {macros.map((m) => (
           <View key={m.label} style={{ flex: 1, gap: spacing.xs }}>
-            <Stat label={m.label} value={f(m.p.consumed)} unit={`/ ${f(m.p.target)} g`} />
+            <Stat label={m.label} value={shown(m.key)} unit={`/ ${f(m.p.target)} g`} />
             <Bar progress={m.p} label={`${m.label}: ${t('nutrition.calc.ofTarget', { value: `${f(m.p.consumed)} g`, target: `${f(m.p.target)} g` })}`} />
           </View>
         ))}
       </View>
-      {totals.missing.kcal > 0 ? (
-        <AppText variant="caption" tone="secondary">
-          {t('nutrition.missingKcal', { count: totals.missing.kcal })}
-        </AppText>
-      ) : null}
+      {notes}
     </Card>
   );
 }

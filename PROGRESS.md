@@ -459,3 +459,18 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Pending
 - Technique guides and media: blocked until written and professionally reviewed content exists.
+
+## Session 19 — 2026-12-15 — Home dashboard v1 (real cards, reorder/hide)
+
+### Completed
+- Domain (`features/home/domain/homeCards.ts`): five real cards (`workout`, `nutrition`, `quickLog`, `week`, `lastWorkout`), layout normalisation for stored layouts (unknown ids dropped, duplicates removed, new cards inserted at their default position), move up/down, hide/show with at least one card always visible.
+- `useHomeLayoutStore` (persisted on the device; repaired on rehydrate). `useTodayDiary` hook: today's entries whatever day the Nutrition tab shows; reloads on focus and when the diary changes.
+- Home screen rebuilt from the layout: today's workout (resume banner, free start, up to 3 latest routines), today's nutrition (real totals vs targets; wellbeing mode shows only how many foods were logged; empty state with an add button), quick log (manual entry, basic foods, barcode — all real flows for today), week consistency, last workout (duration, exercises, sets; volume hidden in wellbeing mode). Removed the "planned" teasers (photo/AI log, Power Level, hydration) from Home: they showed no data; they stay in the ROADMAP.
+- `/home-cards` screen: arrows to reorder (screen-reader friendly), switch to show/hide, restore default.
+- Fix (also on the Nutrition tab): a nutrient total that no logged food has a value for now shows "—" instead of "0 g", with a note that totals are a minimum when some values are missing (`coverage`, `macrosIncomplete`).
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 251 passed, 2 skipped (new: home layout 4, layout store 2, nutrient coverage 1).
+- Web E2E (scratchpad `e2e-home.js`): empty Home shows honest empty states → quick manual entry → Home shows 233 kcal, protein 8 g, carbs/fat "—" with the note → free workout with one set → last-workout card and "1 sesión" → hide quick log and move last workout up → order persists after reload → hiding all but one locks the last switch → restore default → wellbeing mode shows "Hoy has registrado 1 alimento." and no numbers; 0 console errors; 0 external requests. `e2e-basicfoods.js` re-run: passes.
+- No server or schema change in this session.
+- **Not tested:** on a phone.
