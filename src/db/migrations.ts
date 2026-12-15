@@ -102,6 +102,27 @@ export const MIGRATIONS: readonly string[] = [
 
   ALTER TABLE workout_sessions ADD COLUMN routine_id TEXT;
   `,
+  // 4 — nutrition diary (manual entries; nutrients NULL = not entered, never 0)
+  `
+  CREATE TABLE IF NOT EXISTS diary_entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    entry_date TEXT NOT NULL CHECK (entry_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    meal TEXT NOT NULL CHECK (meal IN ('breakfast','lunch','dinner','snack')),
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+    amount_g REAL CHECK (amount_g IS NULL OR (amount_g > 0 AND amount_g <= 5000)),
+    kcal REAL CHECK (kcal IS NULL OR (kcal >= 0 AND kcal <= 10000)),
+    protein_g REAL CHECK (protein_g IS NULL OR (protein_g >= 0 AND protein_g <= 1000)),
+    carbs_g REAL CHECK (carbs_g IS NULL OR (carbs_g >= 0 AND carbs_g <= 1000)),
+    fat_g REAL CHECK (fat_g IS NULL OR (fat_g >= 0 AND fat_g <= 1000)),
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_diary_date ON diary_entries (entry_date, created_at);
+  CREATE INDEX IF NOT EXISTS idx_diary_sync ON diary_entries (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

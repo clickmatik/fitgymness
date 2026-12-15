@@ -214,3 +214,31 @@ Founder: try it on the phone. Next slice candidates: rest-timer background notif
 ### Recommended next action
 Founder: on the phone, complete a set, lock the screen, and check the alert arrives when rest ends. Next slice candidates: data export (GDPR), nutrition diary groundwork.
 
+---
+
+## Session 8 — 2026-12-15 — Nutrition diary v1 (manual) + rest default 2:00
+
+### Completed
+- **Default rest 2:00** (was 1:30) for new installs. Existing installs keep whatever is stored; it can be changed in Settings.
+- **Nutrition diary (manual entry)** on the Nutrition tab: day switcher (Hoy/Ayer/…, tap to go to today), day totals (energy, protein, carbs, fat), four meals (Desayuno, Comida, Cena, Snacks) with subtotals, add/edit/delete, recent foods to refill the form.
+  - Values per serving, or **per 100 g from the label** + grams eaten (scaled deterministically, live preview).
+  - Blank values stay unknown (never counted as 0); totals note "N alimentos sin calorías: el total es como mínimo".
+  - Gentle typo check when kcal is far from 4/4/9 × macros. Limits per 100 g (≤ 900 kcal, ≤ 100 g per macro) and per entry.
+  - **Wellbeing mode**: no numbers shown or asked; editing keeps stored numbers.
+  - Source column (`manual`) ready for future database/AI sources.
+- Storage: SQLite migration 4 (`diary_entries`, local day key `YYYY-MM-DD`), Supabase migration `20261215000001_diary.sql` (owner-only RLS, no anon, value checks, LWW + server_updated_at triggers, cascades on account deletion). Added to push/pull sync; diary refreshes after a pull.
+- `AppText` gained a `warning` tone (token already existed).
+
+### Test results (executed this session)
+- typecheck, lint: pass. `npm test`: **121 passing, 2 skipped** (new: nutrition maths/dates/form validation, diary repository, diary sync round-trip with unknown values).
+- `npm run test:db`: all RLS checks pass (7 new diary checks: owner-only read/update/delete, spoofed owner rejected, negative kcal, unknown meal, anon blocked, cascade on deletion).
+- `npm run test:api` (real PostgREST + PostgreSQL): 2/2 — diary rows (incl. nulls and decimals) push from device A and restore on device B.
+- Web E2E: per-serving and per-100 g entries (200 g × 130 kcal/100 g = 260 kcal), validation messages, typo warning (≈251 kcal implied), recent foods, unknown-calorie note, edit, delete, reload persistence, day navigation, wellbeing mode hides all numbers; rest now starts at 2:00; rest/routines regressions pass; 0 console errors.
+- **Not tested:** native device; hosted Supabase (the new server migration must be applied there — founder action below).
+
+### Founder action
+- Run `supabase/migrations/20261215000001_diary.sql` in the Supabase SQL editor (same way as the first two), otherwise diary sync will fail for signed-in users (local diary still works).
+
+### Recommended next action
+Next slice candidates: nutrition calculator (BMR/TDEE/macros with safety floors, needs profile data) to give the diary goals; data export (GDPR); food search (needs a data-source/licensing decision: Open Food Facts is ODbL, USDA FDC is public domain).
+

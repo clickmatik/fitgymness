@@ -188,6 +188,55 @@ begin
   end;
 end $$;
 
+-- 9c. Nutrition diary: owner-only access, value checks, anon has no access
+begin;
+select pg_temp.as_user(:alice);
+insert into public.diary_entries (id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000020', '2026-12-15', 'breakfast', 'Avena', 60, 233.4, 8.1, 35.8, 4.2, now(), now());
+commit;
+select pg_temp.check((select user_id from public.diary_entries where id = 'aaaaaaaa-0000-0000-0000-000000000020') = :alice::uuid, 'diary row owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.diary_entries) = 0, 'bob cannot see alice diary');
+update public.diary_entries set kcal = 1, updated_at = now() + interval '1 day';
+delete from public.diary_entries;
+commit;
+select pg_temp.check((select kcal from public.diary_entries where id = 'aaaaaaaa-0000-0000-0000-000000000020') = 233.4, 'bob cannot update or delete alice diary');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.diary_entries (id, user_id, entry_date, meal, name, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', '2026-12-15', 'lunch', 'Spoof', now(), now());
+    raise exception 'FAILED: bob wrote a diary row for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - diary row for another user rejected';
+  end;
+  begin
+    insert into public.diary_entries (id, entry_date, meal, name, kcal, created_at, updated_at)
+      values (gen_random_uuid(), '2026-12-15', 'lunch', 'Bad', -1, now(), now());
+    raise exception 'FAILED: negative kcal accepted';
+  exception when check_violation then
+    raise notice 'ok - negative kcal rejected';
+  end;
+  begin
+    insert into public.diary_entries (id, entry_date, meal, name, created_at, updated_at)
+      values (gen_random_uuid(), '2026-12-15', 'brunch', 'Bad', now(), now());
+    raise exception 'FAILED: unknown meal accepted';
+  exception when check_violation then
+    raise notice 'ok - unknown meal rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.diary_entries;
+    raise exception 'FAILED: anon read the diary';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read the diary';
+  end;
+  perform set_config('role', 'postgres', true);
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -206,6 +255,7 @@ select public.delete_my_account();
 commit;
 select pg_temp.check((select count(*) from auth.users) = 1, 'only alice account deleted');
 select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (select count(*) from public.workout_sets) = 0
-  and (select count(*) from public.consents) = 0 and (select count(*) from public.routines) = 0 and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
+  and (select count(*) from public.consents) = 0 and (select count(*) from public.routines) = 0 and (select count(*) from public.diary_entries) = 0
+  and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

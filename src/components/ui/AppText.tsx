@@ -3,7 +3,7 @@ import { Text, type TextProps, type TextStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { TypographyVariant } from '@/theme/tokens';
 
-export type TextTone = 'primary' | 'secondary' | 'accent' | 'onAccent' | 'danger';
+export type TextTone = 'primary' | 'secondary' | 'accent' | 'onAccent' | 'danger' | 'warning';
 
 export interface AppTextProps extends TextProps {
   variant?: TypographyVariant;
@@ -30,6 +30,7 @@ export function AppText({
     accent: colors.accentText,
     onAccent: colors.textOnAccent,
     danger: colors.danger,
+    warning: colors.warning,
   }[tone];
   return (
     <Text

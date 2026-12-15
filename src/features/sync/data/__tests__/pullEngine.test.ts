@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { migrate } from '@/db/migrations';
+import { DiaryRepository } from '@/features/nutrition/data/diaryRepository';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
 import { createTestDb } from '@/test/nodeSqlite';
@@ -30,6 +31,7 @@ function fakeServer() {
         const pg: Record<string, unknown> = { ...r, user_id: 'u1', server_updated_at: serverNow() };
         for (const k of ['created_at', 'updated_at', 'deleted_at', 'started_at', 'ended_at', 'completed_at']) if (k in pg) pg[k] = toPg(pg[k]);
         if (t === 'workout_sets' && pg.weight_kg != null) pg.weight_kg = Number(pg.weight_kg).toFixed(3); // numeric → string
+        if (t === 'diary_entries') for (const k of ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'amount_g']) if (pg[k] != null) pg[k] = String(pg[k]);
         table(t).set(String(r.id), pg);
       }
     },
@@ -67,7 +69,7 @@ async function device(prefix: string) {
   let n = 0;
   let clock = Date.parse('2026-12-01T10:00:00.000Z');
   const deps = { newId: () => `${prefix}-${String(++n).padStart(4, '0')}`, nowIso: () => new Date((clock += 1000)).toISOString() };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps) };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps) };
 }
 
 async function logWorkout(repo: WorkoutRepository) {
@@ -95,6 +97,30 @@ describe('row mapping', () => {
 });
 
 describe('pullChanges', () => {
+  it('restores the nutrition diary, keeping unknown values unknown', async () => {
+    const server = fakeServer();
+    const a = await device('a');
+    const full = await a.diary.add('2026-12-15', { name: 'Avena', meal: 'breakfast', amountG: 60, kcal: 233.4, proteinG: 8.1, carbsG: 35.8, fatG: 4.2 });
+    const bare = await a.diary.add('2026-12-15', { name: 'Manzana', meal: 'snack', amountG: null, kcal: null, proteinG: null, carbsG: null, fatG: null });
+    await pushPending(a.db, server.sink);
+    expect(server.table('diary_entries').size).toBe(2);
+
+    const b = await device('b');
+    await pullChanges(b.db, server.source);
+    const day = await b.diary.listDay('2026-12-15');
+    expect(day.map((e) => e.id)).toEqual([full, bare]);
+    expect(day[0]).toMatchObject({ kcal: 233.4, proteinG: 8.1, amountG: 60, meal: 'breakfast' });
+    expect(day[1]).toMatchObject({ kcal: null, proteinG: null, carbsG: null, fatG: null, amountG: null });
+
+    await a.diary.remove(bare);
+    await pushPending(a.db, server.sink);
+    await pullChanges(b.db, server.source);
+    expect((await b.diary.listDay('2026-12-15')).map((e) => e.id)).toEqual([full]);
+    a.db.close();
+    b.db.close();
+  });
+
+
   it('restores workouts and routines on a fresh device', async () => {
     const server = fakeServer();
     const a = await device('a');

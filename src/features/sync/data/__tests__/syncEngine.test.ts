@@ -16,6 +16,7 @@ function fakeServer() {
     workout_sessions: new Map(),
     workout_exercises: new Map(),
     workout_sets: new Map(),
+    diary_entries: new Map(),
   };
   const calls: { table: SyncTable; ids: string[] }[] = [];
   let failNext = false;

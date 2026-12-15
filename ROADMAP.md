@@ -48,7 +48,8 @@ _Last updated: 2026-12-15 (session 5)._
 | Personal records (stored table + PR history screen) | Planned | P1 | — | Recomputed on edit/delete. |
 | Routines — create/edit/delete, target sets/reps/rest, start from routine (pre-filled from last time), save workout as routine, sync push | Tested (domain + repository + sync tests, RLS tests, web E2E) | P0 | library | Start workout from routine. |
 | Routines — weekly calendar, folders, sharing, program templates | Planned | P1 | routines | — |
-| Basic nutrition diary (manual, search) | Planned | P0 | food data source | Raw/cooked explicit; offline recent foods. |
+| Basic nutrition diary — manual entries (per serving or per 100 g from the label, 4 meals, day navigation, totals, recent foods, edit/delete, wellbeing mode hides numbers, offline + sync) | Tested (domain + repository + sync tests, RLS suite, PostgREST API test, web E2E) | P0 | — | Unknown values stay unknown; no fabricated data. |
+| Nutrition diary — food search with verified data (raw/cooked) | Planned | P0 | food data source + licensing review | Raw/cooked explicit. |
 | Nutritional calculator (BMR/TDEE/macros, safety floors) | Planned | P0 | profile | Reference-value tests. |
 | Basic statistics | In progress (totals + history list) | P1 | — | — |
 | Per-exercise progress (e1RM / top weight / volume / reps / duration per session, bar chart, change since first session) | Tested (domain + repository tests, web E2E) | P1 | workouts | Local data only; no fabricated values. |

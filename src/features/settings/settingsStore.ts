@@ -43,7 +43,7 @@ export const useSettingsStore = create<SettingsState>()(
       weightUnit: 'kg',
       hapticsEnabled: true,
       wellbeingMode: false,
-      defaultRestSeconds: 90,
+      defaultRestSeconds: 120,
       effortScale: 'rir',
       restAlertsEnabled: true,
       setDisplayName: (displayName) => set({ displayName: displayName.slice(0, 40) }),

@@ -8,6 +8,7 @@ import { PostgrestClient } from '@supabase/postgrest-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { migrate } from '@/db/migrations';
+import { DiaryRepository } from '@/features/nutrition/data/diaryRepository';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
 import { createTestDb } from '@/test/nodeSqlite';
@@ -82,7 +83,7 @@ async function device() {
     newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
     nowIso: () => new Date((clock += 1000)).toISOString(),
   };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), deps };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), deps };
 }
 
 const d = API_URL ? describe : describe.skip;
@@ -101,9 +102,11 @@ d('sync against PostgREST + RLS', () => {
       await a.workouts.updateSet(id, { completed: true, rir: 2 });
     }
     await a.workouts.finishSession(s.id);
+    const oatsId = await a.diary.add('2026-12-15', { name: 'Avena', meal: 'breakfast', amountG: 60, kcal: 233.4, proteinG: 8.1, carbsG: 35.8, fatG: 4.2 });
+    const appleId = await a.diary.add('2026-12-15', { name: 'Manzana', meal: 'snack', amountG: null, kcal: null, proteinG: null, carbsG: null, fatG: null });
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 7, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 9, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -112,7 +115,11 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(7);
+    expect(res.applied).toBe(9);
+    expect((await b.diary.listDay('2026-12-15')).map((e) => [e.id, e.name, e.kcal, e.proteinG, e.amountG])).toEqual([
+      [oatsId, 'Avena', 233.4, 8.1, 60],
+      [appleId, 'Manzana', null, null, null],
+    ]);
     const restored = await b.workouts.getSession(s.id);
     expect(restored?.routineId).toBe(routineId);
     expect(restored?.exercises[0]?.sets.map((x) => [x.weightKg, x.reps, x.rir, x.completed])).toEqual([
