@@ -150,3 +150,27 @@ Founder: connect the Supabase project (apply BOTH migrations) and test on a phon
 
 ### Recommended next action
 Founder: run the app on the phone (`cd C:\Users\2025\fitgymness`, `.env.local` there, `npx expo start`; hotspot if no Wi‑Fi) and test sign-up → workout → sync. Next slice: profile pull + password reset.
+
+---
+
+## Session 5 — 2026-12-15 — Password reset, email codes, profile restore
+
+### Completed
+- **Sign-up confirmation by code**: after "Crear cuenta" the app asks for the code from the email (`verifyOtp` type `email`), with resend and a fallback note if the email still contains a link.
+- **Password reset by code** (`/reset-password`): email → code + new password (+ cloud consent) → signed in. Retry-safe (a code already verified is not re-sent). The request step never reveals whether an email has an account.
+- **"Ya tengo cuenta"** on onboarding step 1 → sign in → sync restores workouts, routines **and profile/preferences** → onboarding is skipped automatically ("Recuperando tu perfil…" while it runs).
+- Profile pull with LWW (`shouldApplyRemoteProfile`), sanitised preferences mapping; values applied from the server don't count as local edits (no echo upload).
+- Consent checkbox extracted to a shared component; `useFinishSignIn` hook.
+
+### Decisions
+- Codes instead of magic links: links need deep-link redirect URLs that differ between Expo Go (`exp://…`) and store builds; codes work everywhere. **Founder action:** add `{{ .Token }}` to the "Confirm signup" and "Reset password" email templates (supabase/README.md step 3b).
+- Supabase's built-in email sender is rate-limited (a few emails/hour). OK for testing; production needs a custom SMTP provider — founder decision.
+
+### Test results (executed this session)
+- typecheck, lint: pass. `npm test`: **83 passing, 2 skipped** (new: OTP validation/error mapping, profile merge + preferences mapping).
+- `npm run test:db` 27/27, `npm run test:api` 2/2.
+- Web E2E with **simulated Supabase responses** (Playwright route interception, test-only): new-device restore skips onboarding and shows the restored workout; sign-up code (local validation, wrong code error, `type: email`, spaces stripped, email normalised); password reset (`recover`, `verify type: recovery`, password update, flow closes signed in). Workout + routines regressions pass.
+- **Not tested:** real Supabase Auth emails (sandbox can't reach Supabase; attaching the Supabase Auth server repo for a local run was not permitted here).
+
+### Recommended next action
+Founder: edit the two email templates, then test on the phone: sign up with code → workout → sync; second device/web: "Ya tengo cuenta" → data restored. Next slice candidates: rest-timer notifications, per-exercise progress charts, or data export (GDPR).

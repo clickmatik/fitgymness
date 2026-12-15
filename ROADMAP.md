@@ -4,7 +4,7 @@ Statuses: **Planned** · **In progress** · **Implemented** (code exists, not fu
 Priority: P0 (must, current phase) · P1 (next) · P2 (later).
 Full feature definitions: `FITGYMNESS_MASTER.md`. Session log: `PROGRESS.md`.
 
-_Last updated: 2026-12-15 (session 4)._
+_Last updated: 2026-12-15 (session 5)._
 
 ---
 
@@ -53,7 +53,9 @@ _Last updated: 2026-12-15 (session 4)._
 | Basic statistics | In progress (totals + history list) | P1 | — | — |
 | Secure sync — push (outbox, idempotent upserts, account ownership guard) | Tested (engine tests, RLS suite, API integration test on PostgREST) | P0 | hosted project | No duplicates after retries; conflict tests. |
 | Secure sync — pull / restore on a new device (workouts, routines; LWW, keyset paging, overlap window) | Tested (engine tests + API integration test on PostgREST/PostgreSQL with RLS; not yet on hosted Supabase) | P0 | push | Data appears on second device. |
-| Profile / preferences pull on a new device (skip onboarding) | Planned | P0 | pull sync | Returning user not asked to onboard again. |
+| Profile / preferences pull on a new device (skip onboarding via "Ya tengo cuenta") | Tested (domain tests + web E2E with simulated Supabase) | P0 | pull sync | Returning user not asked to onboard again. |
+| Email code confirmation on sign-up + password reset by email code | Tested (web E2E with simulated Supabase; needs email templates with `{{ .Token }}`) | P0 | Supabase templates | Works in Expo Go and store builds. |
+| Custom SMTP for auth emails | Blocked (founder decision: provider) | P1 | — | No rate limits in production. |
 | Account deletion (server data) | Implemented (RPC tested in RLS suite; UI not run against real project) | P0 | auth | GDPR erasure end-to-end. |
 | Data export | Planned | P0 | auth | Download of all personal data. |
 | Consent management (cloud storage consent recorded) | Implemented (final legal texts pending) | P0 | legal review | Versioned, auditable. |
