@@ -347,7 +347,9 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - Live OFF reliability: during the session OFF also returned 503 intermittently to identified requests from this sandbox. The app handles it, but search availability depends on OFF.
 - Not tested: a real device (iOS/Android network stack), hosted Supabase with the new migration.
 
+### Applied to the hosted project
+- `20261215000003` applied via `Supabase apply` after founder approval: recorded in the remote history, "Remote database is up to date", schema check all ok, advisors only the intended `delete_my_account()` warning.
+
 ### Pending
-- Apply `20261215000003` to the hosted project (`Supabase apply`, founder approval) **before** a build with this code syncs an OFF entry — otherwise the push of that entry is rejected by the old CHECK and retried.
 - Founder: optionally tell OFF about the app (reuse@openfoodfacts.org asks apps to get in touch); legal review of the privacy note.
 - Barcode scanning (P1) can reuse the parser with the product endpoint (15 req/min).
