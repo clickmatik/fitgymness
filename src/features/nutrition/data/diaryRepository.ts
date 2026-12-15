@@ -3,7 +3,7 @@ import { newId as defaultNewId } from '@/lib/id';
 import { nowIso as defaultNowIso } from '@/lib/time';
 
 import type { ValidEntry } from '../domain/entryForm';
-import type { DiaryEntry, MealType } from '../domain/types';
+import { MANUAL_ORIGIN, type DiaryEntry, type EntryOrigin, type EntrySource, type MealType } from '../domain/types';
 
 interface Row {
   id: string;
@@ -15,7 +15,8 @@ interface Row {
   protein_g: number | null;
   carbs_g: number | null;
   fat_g: number | null;
-  source: 'manual';
+  source: EntrySource;
+  external_id: string | null;
   created_at: string;
 }
 
@@ -31,11 +32,14 @@ function map(r: Row): DiaryEntry {
     carbsG: r.carbs_g,
     fatG: r.fat_g,
     source: r.source,
+    externalId: r.external_id,
     createdAt: r.created_at,
   };
 }
 
-const SELECT = 'SELECT id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, created_at FROM diary_entries';
+const externalIdOf = (o: EntryOrigin): string | null => (o.source === 'open_food_facts' ? o.externalId : null);
+
+const SELECT = 'SELECT id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, external_id, created_at FROM diary_entries';
 
 /** Local (SQLite) diary. Every write marks the row pending for sync; deletes are soft. */
 export class DiaryRepository {
@@ -60,23 +64,23 @@ export class DiaryRepository {
     return row ? map(row) : null;
   }
 
-  async add(date: string, entry: ValidEntry): Promise<string> {
+  async add(date: string, entry: ValidEntry, origin: EntryOrigin = MANUAL_ORIGIN): Promise<string> {
     const id = this.newId();
     const now = this.nowIso();
     await this.db.runAsync(
-      `INSERT INTO diary_entries (id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?)`,
-      [id, date, entry.meal, entry.name, entry.amountG, entry.kcal, entry.proteinG, entry.carbsG, entry.fatG, now, now],
+      `INSERT INTO diary_entries (id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, external_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, date, entry.meal, entry.name, entry.amountG, entry.kcal, entry.proteinG, entry.carbsG, entry.fatG, origin.source, externalIdOf(origin), now, now],
     );
     return id;
   }
 
-  async update(id: string, entry: ValidEntry): Promise<void> {
+  async update(id: string, entry: ValidEntry, origin: EntryOrigin = MANUAL_ORIGIN): Promise<void> {
     await this.db.runAsync(
       `UPDATE diary_entries SET meal = ?, name = ?, amount_g = ?, kcal = ?, protein_g = ?, carbs_g = ?, fat_g = ?,
-         updated_at = ?, sync_status = 'pending'
+         source = ?, external_id = ?, updated_at = ?, sync_status = 'pending'
        WHERE id = ? AND deleted_at IS NULL`,
-      [entry.meal, entry.name, entry.amountG, entry.kcal, entry.proteinG, entry.carbsG, entry.fatG, this.nowIso(), id],
+      [entry.meal, entry.name, entry.amountG, entry.kcal, entry.proteinG, entry.carbsG, entry.fatG, origin.source, externalIdOf(origin), this.nowIso(), id],
     );
   }
 

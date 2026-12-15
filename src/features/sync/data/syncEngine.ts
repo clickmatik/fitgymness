@@ -23,7 +23,7 @@ export const COLUMNS: Record<SyncTable, readonly string[]> = {
     'rir', 'rpe', 'completed', 'completed_at', 'created_at', 'updated_at', 'deleted_at',
   ],
   diary_entries: [
-    'id', 'entry_date', 'meal', 'name', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'source',
+    'id', 'entry_date', 'meal', 'name', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'source', 'external_id',
     'created_at', 'updated_at', 'deleted_at',
   ],
 };

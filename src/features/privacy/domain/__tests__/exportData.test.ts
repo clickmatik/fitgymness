@@ -21,8 +21,8 @@ function rows(): ExportRows {
     routines: [{ id: 'r1', name: 'Pierna A', notes: '', created_at: T, updated_at: T }],
     routineExercises: [{ id: 're1', routine_id: 'r1', exercise_id: 'unknown_id', position: 0, target_sets: 3, rep_min: 8, rep_max: 12, rest_seconds: 120, notes: '' }],
     diary: [
-      { id: 'd2', entry_date: '2026-12-15', meal: 'lunch', name: 'Arroz', amount_g: 150, kcal: 195, protein_g: 4, carbs_g: 42, fat_g: 0.4, source: 'manual', created_at: '2026-12-15T13:00:00.000Z', updated_at: T },
-      { id: 'd1', entry_date: '2026-12-14', meal: 'snack', name: 'Manzana', amount_g: null, kcal: null, protein_g: null, carbs_g: null, fat_g: null, source: 'manual', created_at: '2026-12-15T20:00:00.000Z', updated_at: T },
+      { id: 'd2', entry_date: '2026-12-15', meal: 'lunch', name: 'Arroz', amount_g: 150, kcal: 195, protein_g: 4, carbs_g: 42, fat_g: 0.4, source: 'manual', external_id: null, created_at: '2026-12-15T13:00:00.000Z', updated_at: T },
+      { id: 'd1', entry_date: '2026-12-14', meal: 'snack', name: 'Manzana', amount_g: null, kcal: null, protein_g: null, carbs_g: null, fat_g: null, source: 'open_food_facts', external_id: '8480000057105', created_at: '2026-12-15T20:00:00.000Z', updated_at: T },
     ],
   };
 }
@@ -83,7 +83,8 @@ describe('buildExport', () => {
     const data = buildExport(input());
     expect(data.routines[0]).toMatchObject({ id: 'r1', exercises: [{ exerciseId: 'unknown_id', exerciseName: null, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 120 }] });
     expect(data.nutritionDiary.map((d) => d.id)).toEqual(['d1', 'd2']);
-    expect(data.nutritionDiary[0]).toMatchObject({ date: '2026-12-14', kcal: null, proteinG: null, amountG: null });
+    expect(data.nutritionDiary[0]).toMatchObject({ date: '2026-12-14', kcal: null, proteinG: null, amountG: null, source: 'open_food_facts', openFoodFactsCode: '8480000057105' });
+    expect(data.nutritionDiary[1]?.openFoodFactsCode).toBeNull();
     expect(data.nutritionDiary[1]).toMatchObject({ amountG: 150, kcal: 195, carbsG: 42, fatG: 0.4 });
   });
 

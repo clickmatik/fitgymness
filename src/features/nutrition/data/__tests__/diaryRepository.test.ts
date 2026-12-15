@@ -63,4 +63,16 @@ describe('DiaryRepository', () => {
     await expect(repo.add('2026-12-15', { ...oats, name: '' })).rejects.toThrow();
     db.close();
   });
+
+  it('stores the Open Food Facts origin and drops it when saved as manual', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const id = await repo.add('2026-12-15', oats, { source: 'open_food_facts', externalId: '8480000057105' });
+    expect(await repo.get(id)).toMatchObject({ source: 'open_food_facts', externalId: '8480000057105' });
+    expect((await repo.recent())[0]).toMatchObject({ source: 'open_food_facts', externalId: '8480000057105' });
+    await repo.update(id, { ...oats, kcal: 250 });
+    expect(await repo.get(id)).toMatchObject({ source: 'manual', externalId: null, kcal: 250 });
+    const plain = await repo.add('2026-12-15', oats);
+    expect(await repo.get(plain)).toMatchObject({ source: 'manual', externalId: null });
+  });
 });

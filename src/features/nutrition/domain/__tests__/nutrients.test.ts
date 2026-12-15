@@ -42,7 +42,7 @@ describe('macros', () => {
 
 describe('groupByMeal', () => {
   it('returns every meal, in insertion order', () => {
-    const e = (id: string, meal: DiaryEntry['meal']): DiaryEntry => ({ id, meal, date: '2026-12-15', name: id, amountG: null, source: 'manual', createdAt: '', ...n(null, null, null, null) });
+    const e = (id: string, meal: DiaryEntry['meal']): DiaryEntry => ({ id, meal, date: '2026-12-15', name: id, amountG: null, source: 'manual', externalId: null, createdAt: '', ...n(null, null, null, null) });
     const g = groupByMeal([e('a', 'dinner'), e('b', 'breakfast'), e('c', 'dinner')]);
     expect(g.dinner.map((x) => x.id)).toEqual(['a', 'c']);
     expect(g.breakfast).toHaveLength(1);

@@ -237,6 +237,34 @@ begin
   perform set_config('role', 'postgres', true);
 end $$;
 
+-- 9e. Diary sources: Open Food Facts rows carry a numeric barcode, manual rows never do
+begin;
+select pg_temp.as_user(:alice);
+insert into public.diary_entries (id, entry_date, meal, name, amount_g, kcal, source, external_id, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000021', '2026-12-16', 'lunch', 'Pechuga de pavo', 100, 89, 'open_food_facts', '8480000057105', now(), now());
+commit;
+select pg_temp.check((select source || ':' || external_id from public.diary_entries where id = 'aaaaaaaa-0000-0000-0000-000000000021') = 'open_food_facts:8480000057105', 'open food facts entry stored with barcode');
+select pg_temp.check((select external_id from public.diary_entries where id = 'aaaaaaaa-0000-0000-0000-000000000020') is null, 'existing manual entry has no external id');
+do $$
+declare bad record;
+begin
+  for bad in select * from (values
+      ('open_food_facts', null::text, 'off without barcode'),
+      ('open_food_facts', '84800abc', 'non-numeric barcode'),
+      ('open_food_facts', '123', 'too short barcode'),
+      ('manual', '8480000057105', 'manual with barcode'),
+      ('ai', null::text, 'unknown source')) as v(src, ext, label)
+  loop
+    begin
+      insert into public.diary_entries (id, user_id, entry_date, meal, name, source, external_id, created_at, updated_at)
+        values (gen_random_uuid(), (select id from auth.users limit 1), '2026-12-16', 'lunch', 'Bad', bad.src, bad.ext, now(), now());
+      raise exception 'FAILED: % accepted', bad.label;
+    exception when check_violation then
+      raise notice 'ok - % rejected', bad.label;
+    end;
+  end loop;
+end $$;
+
 -- 9d. The sign-up trigger function is not callable through the API
 do $$
 declare r text;

@@ -31,7 +31,7 @@ export class ExportRepository {
         [],
       ),
       db.getAllAsync<DiaryRow>(
-        `SELECT id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, created_at, updated_at
+        `SELECT id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, external_id, created_at, updated_at
            FROM diary_entries WHERE deleted_at IS NULL`,
         [],
       ),

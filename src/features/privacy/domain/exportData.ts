@@ -72,6 +72,7 @@ export interface DiaryRow {
   carbs_g: number | null;
   fat_g: number | null;
   source: string;
+  external_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -164,6 +165,8 @@ export interface FitgymnessExport {
     carbsG: number | null;
     fatG: number | null;
     source: string;
+    /** Barcode of the Open Food Facts product the values came from (data © Open Food Facts contributors, ODbL). */
+    openFoodFactsCode: string | null;
     createdAt: string;
     updatedAt: string;
   }[];
@@ -263,6 +266,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       carbsG: d.carbs_g,
       fatG: d.fat_g,
       source: d.source,
+      openFoodFactsCode: d.source === 'open_food_facts' ? d.external_id : null,
       createdAt: d.created_at,
       updatedAt: d.updated_at,
     }));

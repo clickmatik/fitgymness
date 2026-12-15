@@ -5,7 +5,7 @@ import { getDb } from '@/db/client';
 import { DiaryRepository } from '../data/diaryRepository';
 import { addDays, isDateKey, localDateKey } from '../domain/dates';
 import type { ValidEntry } from '../domain/entryForm';
-import type { DiaryEntry } from '../domain/types';
+import { MANUAL_ORIGIN, type DiaryEntry, type EntryOrigin } from '../domain/types';
 
 let repoPromise: Promise<DiaryRepository> | null = null;
 export function getDiaryRepository(): Promise<DiaryRepository> {
@@ -30,7 +30,7 @@ interface DiaryState {
   refresh: () => Promise<void>;
   get: (id: string) => Promise<DiaryEntry | null>;
   /** Adds (id null) or updates an entry on `date`. Returns false on a database error. */
-  save: (id: string | null, date: string, entry: ValidEntry) => Promise<boolean>;
+  save: (id: string | null, date: string, entry: ValidEntry, origin?: EntryOrigin) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
 }
 
@@ -63,11 +63,11 @@ export const useDiaryStore = create<DiaryState>()((set, get) => ({
 
   get: async (id) => (await getDiaryRepository()).get(id),
 
-  save: async (id, date, entry) => {
+  save: async (id, date, entry, origin = MANUAL_ORIGIN) => {
     try {
       const repo = await getDiaryRepository();
-      if (id) await repo.update(id, entry);
-      else await repo.add(date, entry);
+      if (id) await repo.update(id, entry, origin);
+      else await repo.add(date, entry, origin);
       await get().refresh();
       return true;
     } catch {
