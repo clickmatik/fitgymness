@@ -27,10 +27,11 @@ Sync rules: client UUIDs, upsert by `id`, updates with an older `updated_at` are
    - **Dashboard:** SQL Editor → New query → paste the content of each file in `migrations/`, **in filename order** (`20261213000001_core_schema.sql`, then `20261214000001_routines.sql`) → Run each once; or
    - **CLI:** `npx supabase login`, `npx supabase link --project-ref <your-ref>`, then `npx supabase db push`.
 3. Authentication → Sign In / Providers → Email: keep it enabled and keep **Confirm email** on.
-3b. **Email codes (required for sign-up confirmation and password reset in the app).** Authentication → Emails (Email Templates):
-   - **Confirm signup**: add a line with the code, e.g. `<p>Tu código de Fitgymness: <strong>{{ .Token }}</strong></p>`.
-   - **Reset password**: add the same line.
-   The app asks for this code instead of relying on links (links would need deep-link redirect URLs that differ between Expo Go and store builds). The default Supabase email sender is rate-limited to a few emails per hour — fine for testing; production needs a custom SMTP provider (to be chosen with the founder).
+3b. **Email codes (needed for sign-up confirmation by code and for password reset in the app).** Authentication → Emails → Templates:
+   - **Confirm signup** and **Reset password**: add a line with the code, e.g. `<p>Tu código de Fitgymness: <strong>{{ .Token }}</strong></p>`.
+   - ⚠️ Supabase Free projects created on or after 2026-06-03 **cannot edit templates while using the built-in email service**: templates become editable once custom SMTP (or the Send Email hook) is configured, or on a paid plan. The built-in service also only delivers to members of the project's team and a few emails per hour.
+   - Until custom SMTP exists: sign-up still works through the link in the default email (it confirms the account; the page it opens may show an error — then sign in in the app). Password reset needs the code template, so it waits for SMTP.
+   - Do **not** turn on "Enable custom SMTP" without a real provider's host/user/password: auth emails would stop being sent. Choosing a provider (free tiers exist) is a founder decision.
 4. **Connect** button (top of the project page) or Project Settings → API Keys: copy the **Project URL** and the **publishable key** (`sb_publishable_…`; legacy `anon` also works) — never a secret / `service_role` key. It goes in `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
 5. In the app folder create `.env.local`:
    ```
