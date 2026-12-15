@@ -32,7 +32,7 @@ _Last updated: 2026-12-15 (session 5)._
 | Feature | Status | Pri | Depends on | Acceptance criteria |
 |---|---|---|---|---|
 | Supabase schema + RLS (profiles, preferences, consents, workouts, account deletion) | Tested (21 RLS/integrity checks on PostgreSQL 16) | P0 | — | RLS tests prove isolation. |
-| Supabase hosted project | Blocked (founder must create it and add URL/key to `.env.local`) | P0 | — | Migration applied; sign-up works on device. |
+| Supabase hosted project | Implemented (project created, schema verified by `Supabase check`, migration history recorded; sign-up not yet run on device) | P0 | — | Migration applied; sign-up works on device. |
 | Authentication — email + password | Implemented (UI + validation tested; not yet run against a real Supabase project) | P0 | hosted project | Real sign-in on device; no fake auth. |
 | Authentication — Google / Apple | Blocked (Apple Developer + Google Cloud OAuth accounts) | P1 | dev accounts | Native sign-in on device. |
 | Onboarding v1 — name, birth date (18+ gate), goals, experience, days, minutes, location, limitations | Tested (domain tests + web E2E) | P0 | — | ≤3 min, editable, 18+ gate. |

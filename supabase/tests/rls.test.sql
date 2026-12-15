@@ -237,6 +237,18 @@ begin
   perform set_config('role', 'postgres', true);
 end $$;
 
+-- 9d. The sign-up trigger function is not callable through the API
+do $$
+declare r text;
+begin
+  foreach r in array array['anon', 'authenticated'] loop
+    if has_function_privilege(r, 'public.handle_new_user()', 'execute') then
+      raise exception 'FAILED: % can execute handle_new_user', r;
+    end if;
+  end loop;
+  raise notice 'ok - anon and authenticated cannot execute handle_new_user';
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

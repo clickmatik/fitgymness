@@ -282,3 +282,20 @@ Data export (GDPR), or food search (needs a data-source decision: Open Food Fact
 ### Founder action
 See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (token, DB password, project ref variable, `supabase-production` environment, first run).
 
+
+## Session 11 — 2026-12-15 — Hosted project verified, migration history, advisor fix
+
+### Completed
+- `Supabase check` ran on GitHub against the hosted project (after the founder set the `sbp_` access token): schema check all `ok` (9 tables with RLS and expected policies/triggers, anon cannot read, 3 functions). Confirms the diary SQL applied by hand is correct.
+- `Supabase apply` with `mode=mark-existing` (founder-approved): the 3 hand-applied migrations are now recorded in the remote history; dry run reports "Remote database is up to date".
+- Security advisors flagged `handle_new_user()` (SECURITY DEFINER sign-up trigger) as callable via `/rest/v1/rpc` by anon and authenticated. New migration `20261215000002_lock_handle_new_user.sql` revokes EXECUTE from public/anon/authenticated (trigger execution does not check EXECUTE). `delete_my_account()` callable by authenticated is intended (GDPR self-erasure, caller-only).
+- RLS test 9d: anon and authenticated must not have EXECUTE on `handle_new_user()`.
+
+### Test results (executed this session)
+- `npm run test:db`: ALL RLS TESTS PASSED, including 9d and "profiles auto-created on sign-up" (trigger still works). 9d fails without the new migration (checked).
+- `npm run test:api`: 2/2 passed.
+- `npm run check`: typecheck + lint + jest pass (133 passed, 2 skipped).
+
+### Pending
+- Apply `20261215000002` to the hosted project via `Supabase apply` (`mode=apply`) — needs founder go-ahead; then re-run the check and confirm only the intended `delete_my_account` advisor warning remains.
+- The `supabase-production` environment has no required reviewer: the apply run started without an approval step. Founder should add himself as required reviewer (Settings → Environments → supabase-production).

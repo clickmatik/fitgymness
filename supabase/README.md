@@ -17,6 +17,7 @@ supabase/
 | `workout_sessions`, `workout_exercises`, `workout_sets` | Mirror of on-device SQLite | full CRUD on own rows; children can only reference the same user's parents (composite FKs) |
 | `routines`, `routine_exercises` | Workout templates (target sets, rep range, rest) | full CRUD on own rows; a session's `routine_id` can only point to the same user's routine |
 | `delete_my_account()` | GDPR erasure: deletes the caller's auth user, everything cascades | authenticated only |
+| `handle_new_user()` | Sign-up trigger that creates the profile row | none (trigger only; EXECUTE revoked in `20261215000002`) |
 
 Sync rules: client UUIDs, upsert by `id`, updates with an older `updated_at` are ignored (last-writer-wins), `server_updated_at` set by the server. Anonymous clients have no access to any table.
 
