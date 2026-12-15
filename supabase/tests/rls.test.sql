@@ -339,6 +339,59 @@ begin
   perform set_config('role', 'postgres', true);
 end $$;
 
+-- 9h. Custom exercises: owner-only, value checks, stale updates ignored, usable in workouts
+begin;
+select pg_temp.as_user(:alice);
+insert into public.custom_exercises (id, name, primary_muscle, equipment, movement, tracking, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000040', 'Press Hammer inclinado', 'chest', 'machine', 'horizontal_push', 'weight_reps', now(), now());
+commit;
+select pg_temp.check((select user_id from public.custom_exercises where id = 'aaaaaaaa-0000-0000-0000-000000000040') = :alice::uuid, 'custom exercise owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.custom_exercises) = 0, 'bob cannot see alice custom exercises');
+update public.custom_exercises set name = 'hacked', updated_at = now() + interval '1 day';
+delete from public.custom_exercises;
+commit;
+select pg_temp.check((select name from public.custom_exercises where id = 'aaaaaaaa-0000-0000-0000-000000000040') = 'Press Hammer inclinado', 'bob cannot update or delete alice custom exercises');
+begin;
+select pg_temp.as_user(:alice);
+update public.custom_exercises set name = 'Old name', updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-000000000040';
+commit;
+select pg_temp.check((select name from public.custom_exercises where id = 'aaaaaaaa-0000-0000-0000-000000000040') = 'Press Hammer inclinado', 'stale custom exercise update ignored');
+-- The derived exercise id passes the workout/routine exercise id rule.
+select pg_temp.check(('custom_' || replace('aaaaaaaa-0000-0000-0000-000000000040', '-', '')) ~ '^[a-z0-9_]{1,64}$', 'derived custom exercise id is a valid exercise id');
+do $$
+declare bad record;
+begin
+  for bad in select * from (values
+      ('', 'chest', 'machine', 'squat', 'weight_reps', 'empty name'),
+      (repeat('a', 81), 'chest', 'machine', 'squat', 'weight_reps', 'too long name'),
+      ('X', 'neck', 'machine', 'squat', 'weight_reps', 'unknown muscle'),
+      ('X', 'chest', 'rope', 'squat', 'weight_reps', 'unknown equipment'),
+      ('X', 'chest', 'machine', 'twist', 'weight_reps', 'unknown movement'),
+      ('X', 'chest', 'machine', 'squat', 'calories', 'unknown tracking')) as v(n, m, e, mv, tr, label)
+  loop
+    begin
+      insert into public.custom_exercises (id, user_id, name, primary_muscle, equipment, movement, tracking, created_at, updated_at)
+        values (gen_random_uuid(), (select id from auth.users limit 1), bad.n, bad.m, bad.e, bad.mv, bad.tr, now(), now());
+      raise exception 'FAILED: % accepted', bad.label;
+    exception when check_violation then
+      raise notice 'ok - % rejected', bad.label;
+    end;
+  end loop;
+end $$;
+do $$
+begin
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.custom_exercises;
+    raise exception 'FAILED: anon read custom exercises';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read custom exercises';
+  end;
+  perform set_config('role', 'postgres', true);
+end $$;
+
 -- 9d. The sign-up trigger function is not callable through the API
 do $$
 declare r text;
@@ -370,7 +423,7 @@ commit;
 select pg_temp.check((select count(*) from auth.users) = 1, 'only alice account deleted');
 select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (select count(*) from public.workout_sets) = 0
   and (select count(*) from public.consents) = 0 and (select count(*) from public.routines) = 0 and (select count(*) from public.diary_entries) = 0
-  and (select count(*) from public.exercise_favorites) = 0
+  and (select count(*) from public.exercise_favorites) = 0 and (select count(*) from public.custom_exercises) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

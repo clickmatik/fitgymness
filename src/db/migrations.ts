@@ -198,6 +198,23 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_exercise_favorites_exercise ON exercise_favorites (exercise_id);
   CREATE INDEX IF NOT EXISTS idx_exercise_favorites_sync ON exercise_favorites (sync_status, updated_at);
   `,
+  // 8: exercises the user creates. Their exercise id in workouts/routines is 'custom_' + this
+  // row's UUID without dashes. Deleting one is a soft delete so history keeps its name.
+  `
+  CREATE TABLE IF NOT EXISTS custom_exercises (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    primary_muscle TEXT NOT NULL CHECK (primary_muscle IN ('chest','back','lats','traps','shoulders','biceps','triceps','forearms','core','glutes','quads','hamstrings','calves','adductors','full_body','cardio')),
+    equipment TEXT NOT NULL CHECK (equipment IN ('barbell','dumbbell','machine','cable','bodyweight','kettlebell','band','smith_machine','cardio_machine','none')),
+    movement TEXT NOT NULL CHECK (movement IN ('horizontal_push','vertical_push','horizontal_pull','vertical_pull','squat','hinge','lunge','isolation','carry','core','cardio')),
+    tracking TEXT NOT NULL CHECK (tracking IN ('weight_reps','bodyweight_reps','duration','distance_duration')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_custom_exercises_sync ON custom_exercises (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

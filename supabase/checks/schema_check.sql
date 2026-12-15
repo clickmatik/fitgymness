@@ -5,7 +5,7 @@ with expected(table_name) as (
   values ('profiles'), ('training_preferences'), ('consents'),
          ('workout_sessions'), ('workout_exercises'), ('workout_sets'),
          ('routines'), ('routine_exercises'), ('diary_entries'),
-         ('exercise_favorites')
+         ('exercise_favorites'), ('custom_exercises')
 ), info as (
   select e.table_name,
          c.oid,

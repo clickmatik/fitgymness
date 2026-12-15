@@ -8,7 +8,9 @@ import { PostgrestClient } from '@supabase/postgrest-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { migrate } from '@/db/migrations';
+import { CustomExercisesRepository } from '@/features/exercises/data/customExercisesRepository';
 import { FavoritesRepository } from '@/features/exercises/data/favoritesRepository';
+import { customExerciseId } from '@/features/exercises/domain/customExercises';
 import { DiaryRepository } from '@/features/nutrition/data/diaryRepository';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
@@ -84,7 +86,7 @@ async function device() {
     newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
     nowIso: () => new Date((clock += 1000)).toISOString(),
   };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), deps };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), deps };
 }
 
 const d = API_URL ? describe : describe.skip;
@@ -98,6 +100,9 @@ d('sync against PostgREST + RLS', () => {
     });
     const s = await a.workouts.startSession('Push A', routineId);
     const we = await a.workouts.addExercise(s.id, 'barbell_bench_press');
+    const customRow = await a.custom.add({ name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps' });
+    const customId = customExerciseId(customRow);
+    await a.workouts.addExercise(s.id, customId);
     for (const reps of [8, 7, 6]) {
       const id = await a.workouts.addSet(we, { weightKg: 82.5, reps });
       await a.workouts.updateSet(id, { completed: true, rir: 2 });
@@ -120,7 +125,7 @@ d('sync against PostgREST + RLS', () => {
     await a.favorites.set('plank', false);
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 13, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 15, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -129,7 +134,8 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(13);
+    expect(res.applied).toBe(15);
+    expect(await b.custom.listAll()).toEqual([{ id: customRow, name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', deletedAt: null }]);
     expect(await b.favorites.listIds()).toEqual(['barbell_bench_press']); // the removed favorite stays removed
     expect((await b.diary.listDay('2026-12-15')).map((e) => [e.id, e.name, e.kcal, e.proteinG, e.amountG])).toEqual([
       [oatsId, 'Avena', 233.4, 8.1, 60],
@@ -142,6 +148,7 @@ d('sync against PostgREST + RLS', () => {
     expect((await b.diary.get(appleId))).toMatchObject({ source: 'manual', externalId: null });
     const restored = await b.workouts.getSession(s.id);
     expect(restored?.routineId).toBe(routineId);
+    expect(restored?.exercises.map((e) => e.exerciseId)).toEqual(['barbell_bench_press', customId]);
     expect(restored?.exercises[0]?.sets.map((x) => [x.weightKg, x.reps, x.rir, x.completed])).toEqual([
       [82.5, 8, 2, true],
       [82.5, 7, 2, true],

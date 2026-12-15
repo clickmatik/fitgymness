@@ -233,7 +233,7 @@ describe('pullChanges', () => {
   it('fails instead of looping when the source repeats a page', async () => {
     const b = await device('b');
     const row = { id: 'x', name: 'R', notes: '', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z', deleted_at: null, server_updated_at: '2026-12-01T10:00:00Z' };
-    const stuck: RemoteSource = { fetchPage: async () => [row] };
+    const stuck: RemoteSource = { fetchPage: async (table) => (table === 'routines' ? [row] : []) };
     await expect(pullChanges(b.db, stuck, { pageSize: 1 })).rejects.toThrow('did not advance');
     b.db.close();
   });
