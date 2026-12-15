@@ -1,0 +1,149 @@
+/**
+ * @jest-environment node
+ *
+ * Integration test against a real PostgREST + PostgreSQL with our migrations
+ * and RLS. Skipped unless run through `npm run test:api` (supabase/tests/run-api.sh).
+ */
+import { PostgrestClient } from '@supabase/postgrest-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { migrate } from '@/db/migrations';
+import { RoutineRepository } from '@/features/routines/data/routineRepository';
+import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
+import { createTestDb } from '@/test/nodeSqlite';
+
+import { pullChanges } from '../pullEngine';
+import { createSupabaseSink, createSupabaseSource } from '../supabaseRemote';
+import { pushPending } from '../syncEngine';
+
+const API_URL = process.env.API_URL;
+const SECRET = process.env.API_JWT_SECRET ?? '';
+const ALICE = '11111111-1111-1111-1111-111111111111';
+const BOB = '22222222-2222-2222-2222-222222222222';
+
+// Minimal Node typings: the app's tsconfig deliberately has no @types/node.
+interface NodeBuf { toString(encoding: string): string }
+interface IncomingMessage { statusCode?: number; statusMessage?: string; headers: Record<string, string | string[] | undefined>; on(ev: 'data' | 'end', cb: (chunk: NodeBuf) => void): void }
+interface ClientRequest { on(ev: 'error', cb: (e: Error) => void): void; write(body: string): void; end(): void }
+const builtin = (process as unknown as { getBuiltinModule: (id: string) => unknown }).getBuiltinModule;
+const Buf = (globalThis as unknown as { Buffer: { from(s: string): NodeBuf; concat(list: NodeBuf[]): NodeBuf } }).Buffer;
+const { createHmac } = builtin('node:crypto') as { createHmac(alg: string, key: string): { update(s: string): { digest(enc: string): string } } };
+const http = builtin('node:http') as {
+  request(url: string, opts: { method: string; headers: Record<string, string> }, cb: (res: IncomingMessage) => void): ClientRequest;
+};
+
+const b64 = (o: object) => Buf.from(JSON.stringify(o)).toString('base64url');
+function jwt(sub: string): string {
+  const head = b64({ alg: 'HS256', typ: 'JWT' });
+  const body = b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600 });
+  const sig = createHmac('sha256', SECRET).update(`${head}.${body}`).digest('base64url');
+  return `${head}.${body}.${sig}`;
+}
+/**
+ * jest-expo replaces global fetch with a mock, so the test talks HTTP through
+ * node:http directly (only what postgrest-js uses of a Response).
+ */
+const nodeFetch = (input: RequestInfo | URL, init: RequestInit = {}) =>
+  new Promise<Response>((resolve, reject) => {
+    const headers: Record<string, string> = {};
+    new Headers(init.headers).forEach((v, k) => (headers[k] = v));
+    const req = http.request(String(input), { method: init.method ?? 'GET', headers }, (res) => {
+      const chunks: NodeBuf[] = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const body = Buf.concat(chunks).toString('utf8');
+        const status = res.statusCode ?? 0;
+        resolve({
+          ok: status >= 200 && status < 300,
+          status,
+          statusText: res.statusMessage ?? '',
+          headers: { get: (k: string) => (res.headers[k.toLowerCase()] as string | undefined) ?? null },
+          text: async () => body,
+          json: async () => JSON.parse(body),
+        } as unknown as Response);
+      });
+    });
+    req.on('error', reject);
+    if (init.body != null) req.write(String(init.body));
+    req.end();
+  });
+
+const clientFor = (sub: string) =>
+  new PostgrestClient(API_URL as string, { headers: { Authorization: `Bearer ${jwt(sub)}` }, fetch: nodeFetch as typeof fetch }) as unknown as Pick<SupabaseClient, 'from'>;
+
+let seq = 0;
+async function device() {
+  const db = createTestDb();
+  await migrate(db);
+  const tag = (++seq).toString(16).padStart(4, '0');
+  let n = 0;
+  let clock = Date.parse('2026-12-01T10:00:00.000Z') + seq * 3_600_000;
+  const deps = {
+    newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
+    nowIso: () => new Date((clock += 1000)).toISOString(),
+  };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), deps };
+}
+
+const d = API_URL ? describe : describe.skip;
+
+d('sync against PostgREST + RLS', () => {
+  it('pushes from one device and restores on another; other users see nothing', async () => {
+    const a = await device();
+    const routineId = await a.routines.save({
+      id: null, name: 'Push A', notes: '',
+      exercises: [{ id: a.deps.newId(), exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '' }],
+    });
+    const s = await a.workouts.startSession('Push A', routineId);
+    const we = await a.workouts.addExercise(s.id, 'barbell_bench_press');
+    for (const reps of [8, 7, 6]) {
+      const id = await a.workouts.addSet(we, { weightKg: 82.5, reps });
+      await a.workouts.updateSet(id, { completed: true, rir: 2 });
+    }
+    await a.workouts.finishSession(s.id);
+
+    const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
+    expect(pushed).toEqual({ pushed: 7, requeued: 0 });
+    // Idempotent: pushing the same rows again is harmless.
+    await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
+    await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
+
+    // New device, same account. pageSize 1 forces keyset paging over rows that
+    // share one server_updated_at (they were written in a single upsert).
+    const b = await device();
+    const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
+    expect(res.applied).toBe(7);
+    const restored = await b.workouts.getSession(s.id);
+    expect(restored?.routineId).toBe(routineId);
+    expect(restored?.exercises[0]?.sets.map((x) => [x.weightKg, x.reps, x.rir, x.completed])).toEqual([
+      [82.5, 8, 2, true],
+      [82.5, 7, 2, true],
+      [82.5, 6, 2, true],
+    ]);
+    expect((await b.routines.get(routineId))?.exercises[0]).toMatchObject({ targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120 });
+
+    // Bob's device gets nothing.
+    const bobDevice = await device();
+    expect(await pullChanges(bobDevice.db, createSupabaseSource(clientFor(BOB)))).toEqual({ received: 0, applied: 0 });
+
+    // An edit made on device B reaches device A on its next pull.
+    await b.workouts.renameSession(s.id, 'Push A (heavy)');
+    await pushPending(b.db, createSupabaseSink(clientFor(ALICE)));
+    const back = await pullChanges(a.db, createSupabaseSource(clientFor(ALICE)));
+    expect(back.applied).toBeGreaterThanOrEqual(1);
+    expect((await a.workouts.getSession(s.id))?.name).toBe('Push A (heavy)');
+    for (const x of [a, b, bobDevice]) x.db.close();
+  });
+
+  it('rejects writes into another user’s data', async () => {
+    const a = await device();
+    const s = await a.workouts.startSession('Mine');
+    await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
+    // Bob tries to upsert a row with Alice's session id.
+    const bobSink = createSupabaseSink(clientFor(BOB));
+    await expect(
+      bobSink.upsert('workout_sessions', [{ id: s.id, name: 'stolen', status: 'active', started_at: new Date().toISOString(), ended_at: null, notes: '', routine_id: null, created_at: new Date().toISOString(), updated_at: '2030-01-01T00:00:00.000Z', deleted_at: null }]),
+    ).rejects.toThrow();
+    a.db.close();
+  });
+});

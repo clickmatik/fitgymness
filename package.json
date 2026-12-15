@@ -47,7 +47,8 @@
     "test": "jest",
     "check": "npm run typecheck && npm run lint && npm run test",
     "web:preview": "expo export --platform web && node scripts/serve-web.js",
-    "test:db": "bash supabase/tests/run.sh"
+    "test:db": "bash supabase/tests/run.sh",
+    "test:api": "bash supabase/tests/run-api.sh"
   },
   "private": true,
   "jest": {
