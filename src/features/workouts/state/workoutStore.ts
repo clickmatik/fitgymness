@@ -25,7 +25,7 @@ export function getWorkoutRepository(): Promise<WorkoutRepository> {
  * Serializes writes so rapid edits (typing weight/reps) reach SQLite in order.
  */
 let writeQueue: Promise<unknown> = Promise.resolve();
-function enqueue<T>(task: () => Promise<T>): Promise<T> {
+export function enqueueWorkoutWrite<T>(task: () => Promise<T>): Promise<T> {
   const run = writeQueue.then(task, task);
   writeQueue = run.catch(() => undefined);
   return run;
@@ -98,7 +98,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
   }
 
   function mutate(task: (repo: WorkoutRepository) => Promise<void>): Promise<void> {
-    return enqueue(async () => {
+    return enqueueWorkoutWrite(async () => {
       try {
         const repo = await getWorkoutRepository();
         await task(repo);
@@ -155,7 +155,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
       }),
 
     startFromRoutine: (routineId) =>
-      enqueue(async () => {
+      enqueueWorkoutWrite(async () => {
         try {
           if (get().active) return false;
           const routine = await (await getRoutineRepository()).get(routineId);
@@ -207,7 +207,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
       }),
 
     finish: () =>
-      enqueue(async () => {
+      enqueueWorkoutWrite(async () => {
         const active = get().active;
         if (!active) return null;
         try {
@@ -232,7 +232,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
       }),
 
     discard: () =>
-      enqueue(async () => {
+      enqueueWorkoutWrite(async () => {
         const active = get().active;
         if (!active) return;
         try {

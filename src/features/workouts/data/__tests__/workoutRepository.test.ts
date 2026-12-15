@@ -181,6 +181,43 @@ describe('WorkoutRepository', () => {
     db.close();
   });
 
+  it('edits a completed session and deletes it with its exercises and sets', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('Legs');
+    const we = await repo.addExercise(s.id, 'back_squat');
+    const set1 = await repo.addSet(we, { weightKg: 100, reps: 5 });
+    await repo.updateSet(set1, { completed: true });
+    // Active sessions cannot be deleted this way.
+    expect(await repo.deleteCompletedSession(s.id)).toBe(false);
+    await repo.finishSession(s.id);
+
+    // Editing after finishing is reflected in history and progress data.
+    await repo.updateSet(set1, { weightKg: 110 });
+    await repo.renameSession(s.id, 'Legs (fixed)');
+    const [row] = await repo.listCompletedSessions();
+    expect(row).toMatchObject({ name: 'Legs (fixed)', volumeKg: 550 });
+    expect((await repo.getAllProgressSets())[0]).toMatchObject({ weightKg: 110 });
+
+    expect(await repo.deleteCompletedSession(s.id)).toBe(true);
+    expect(await repo.listCompletedSessions()).toEqual([]);
+    expect(await repo.getAllProgressSets()).toEqual([]);
+    expect(await repo.getSession(s.id)).toBeNull();
+    const live = await db.getFirstAsync<{ ex: number; sets: number }>(
+      `SELECT (SELECT COUNT(*) FROM workout_exercises WHERE deleted_at IS NULL) AS ex,
+              (SELECT COUNT(*) FROM workout_sets WHERE deleted_at IS NULL) AS sets`,
+      [],
+    );
+    expect(live).toEqual({ ex: 0, sets: 0 });
+    const pending = await db.getFirstAsync<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM workout_sessions WHERE id = ? AND sync_status = 'pending'`,
+      [s.id],
+    );
+    expect(pending?.n).toBe(1);
+    expect(await repo.deleteCompletedSession(s.id)).toBe(false);
+    db.close();
+  });
+
   it('rejects invalid values at the database level', async () => {
     const { db, repo } = setup();
     await migrate(db);

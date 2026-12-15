@@ -10,6 +10,7 @@ import type { Difficulty, Equipment, MovementPattern, MuscleGroup } from '@/feat
 import { useCustomExercisesStore } from '@/features/exercises/state/customExercisesStore';
 import { useFavoritesStore } from '@/features/exercises/state/favoritesStore';
 import { useRoutineDraftStore } from '@/features/routines/state/routineStore';
+import { useSessionEditStore } from '@/features/workouts/state/sessionEditStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -34,7 +35,7 @@ function ChipRow<T extends string>({ title, values, selected, label, onChange }:
   );
 }
 
-/** Exercise library. mode=add → active workout; mode=routine → routine editor draft; mode=browse opens the detail. */
+/** Exercise library. mode=add → active workout; mode=session → finished workout being edited; mode=routine → routine editor draft; mode=browse opens the detail. */
 export default function ExercisePickerScreen() {
   const { t, i18n } = useTranslation();
   const { colors, spacing, radii, typography } = useTheme();
@@ -43,6 +44,8 @@ export default function ExercisePickerScreen() {
   const addExercise = useWorkoutStore((s) => s.addExercise);
   const active = useWorkoutStore((s) => s.active);
   const addToRoutine = useRoutineDraftStore((s) => s.addExercise);
+  const editedSession = useSessionEditStore((s) => s.session);
+  const addToSession = useSessionEditStore((s) => s.addExercise);
   const favorites = useFavoritesStore((s) => s.ids);
   const favoritesLoaded = useFavoritesStore((s) => s.loaded);
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
@@ -55,7 +58,7 @@ export default function ExercisePickerScreen() {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [favoriteError, setFavoriteError] = useState(false);
-  const canAdd = (mode === 'add' && !!active) || mode === 'routine';
+  const canAdd = (mode === 'add' && !!active) || (mode === 'session' && !!editedSession) || mode === 'routine';
 
   useEffect(() => {
     if (!favoritesLoaded) void useFavoritesStore.getState().refresh();
@@ -196,6 +199,7 @@ export default function ExercisePickerScreen() {
                     return;
                   }
                   if (mode === 'routine') addToRoutine(item.id);
+                  else if (mode === 'session') await addToSession(item.id);
                   else await addExercise(item.id);
                   router.back();
                 }}

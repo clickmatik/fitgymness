@@ -87,6 +87,7 @@ function RootNavigator() {
         <Stack.Screen name="food-search" options={{ title: t('nutrition.foodSearch.title'), presentation: 'modal' }} />
         <Stack.Screen name="barcode-scan" options={{ title: t('nutrition.barcodeScan.title'), presentation: 'modal' }} />
         <Stack.Screen name="workout/active" options={{ title: t('workout.title'), presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="workout/session" options={{ title: t('pastWorkout.title') }} />
         <Stack.Screen name="workout/exercises" options={{ title: t('library.title'), presentation: 'modal' }} />
         <Stack.Screen name="routine/edit" options={{ title: t('routines.newTitle') }} />
         <Stack.Screen name="workout/summary" options={{ title: t('summary.title'), presentation: 'fullScreenModal', gestureEnabled: false, headerBackVisible: false }} />

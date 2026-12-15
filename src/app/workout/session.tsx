@@ -1,0 +1,247 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { AppText, Button, Card, Icon, SectionHeader, Stat, StackScreen, TextField } from '@/components/ui';
+import type { TrackingType } from '@/features/exercises/domain/types';
+import { exerciseName } from '@/features/exercises/domain/catalog';
+import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
+import { useSettingsStore } from '@/features/settings/settingsStore';
+import { ExerciseBlock } from '@/features/workouts/components/ExerciseBlock';
+import { completedSetCount, sessionVolumeKg } from '@/features/workouts/domain/calculations';
+import type { WorkoutSet } from '@/features/workouts/domain/types';
+import { useSessionEditStore } from '@/features/workouts/state/sessionEditStore';
+import { confirmAsync, notify } from '@/lib/dialogs';
+import { formatDuration, secondsBetween } from '@/lib/time';
+import { formatWeight, type WeightUnit } from '@/lib/units';
+import { useTheme } from '@/theme/ThemeProvider';
+
+/** A finished workout: read it, fix it (sets, names, notes, exercises) or delete it. */
+export default function PastWorkoutScreen() {
+  const { t, i18n } = useTranslation();
+  const { colors, spacing } = useTheme();
+  const getExercise = useExerciseLookup();
+  const unit = useSettingsStore((s) => s.weightUnit);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const session = useSessionEditStore((s) => (s.session?.id === id ? s.session : null));
+  const loading = useSessionEditStore((s) => s.loading);
+  const error = useSessionEditStore((s) => s.error);
+  const load = useSessionEditStore((s) => s.load);
+  const rename = useSessionEditStore((s) => s.rename);
+  const setNotes = useSessionEditStore((s) => s.setNotes);
+  const remove = useSessionEditStore((s) => s.remove);
+  const addSet = useSessionEditStore((s) => s.addSet);
+  const updateSet = useSessionEditStore((s) => s.updateSet);
+  const removeSet = useSessionEditStore((s) => s.removeSet);
+  const removeExercise = useSessionEditStore((s) => s.removeExercise);
+  const moveExercise = useSessionEditStore((s) => s.moveExercise);
+
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [notes, setNotesText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (id) void load(id);
+  }, [id, load]);
+
+  const startEditing = () => {
+    if (!session) return;
+    setName(session.name);
+    setNotesText(session.notes);
+    setEditing(true);
+  };
+
+  const finishEditing = async () => {
+    if (session && name.trim() && name.trim() !== session.name) await rename(name);
+    if (session && notes !== session.notes) await setNotes(notes);
+    setEditing(false);
+  };
+
+  const onDelete = async () => {
+    const ok = await confirmAsync({
+      title: t('pastWorkout.deleteConfirmTitle'),
+      message: t('pastWorkout.deleteConfirmBody'),
+      confirmLabel: t('common.delete'),
+      cancelLabel: t('common.cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
+    setDeleting(true);
+    const done = await remove();
+    setDeleting(false);
+    if (!done) return notify(t('pastWorkout.deleteFailed'), t('errors.database'));
+    router.back();
+  };
+
+  if (!session) {
+    return (
+      <StackScreen>
+        <Stack.Screen options={{ title: t('pastWorkout.title') }} />
+        <AppText variant="body" tone="secondary" align="center">
+          {loading ? '…' : t('pastWorkout.notFound')}
+        </AppText>
+        {!loading && error ? (
+          <AppText variant="caption" tone="danger" align="center">
+            {t('errors.database')}
+          </AppText>
+        ) : null}
+      </StackScreen>
+    );
+  }
+
+  const dateFmt = new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const actions = { addSet, updateSet, removeSet, removeExercise, moveExercise };
+
+  return (
+    <StackScreen>
+      <Stack.Screen
+        options={{
+          title: t('pastWorkout.title'),
+          headerRight: () =>
+            editing ? (
+              <Button label={t('pastWorkout.doneEditing')} onPress={() => void finishEditing()} />
+            ) : (
+              <Button label={t('common.edit')} accessibilityLabel={t('pastWorkout.edit')} variant="ghost" icon="create-outline" onPress={startEditing} />
+            ),
+        }}
+      />
+
+      {editing ? (
+        <TextField label={t('pastWorkout.name')} value={name} onChangeText={setName} maxLength={80} onBlur={() => void (name.trim() ? rename(name) : undefined)} />
+      ) : (
+        <AppText variant="title" accessibilityRole="header">
+          {session.name}
+        </AppText>
+      )}
+      <AppText variant="caption" tone="secondary" style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}>
+        {dateFmt.format(new Date(session.startedAt))}
+      </AppText>
+
+      <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
+        <Stat label={t('gym.duration')} value={session.endedAt ? formatDuration(secondsBetween(session.startedAt, session.endedAt)) : '—'} />
+        <Stat label={t('gym.volume')} value={formatWeight(sessionVolumeKg(session), unit)} unit={unit} />
+        <Stat label={t('workout.setsDone')} value={String(completedSetCount(session))} />
+      </Card>
+
+      {editing ? (
+        <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.md }}>
+          <Icon name="information-circle-outline" size={16} color={colors.textSecondary} />
+          <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>
+            {t('pastWorkout.editNote')}
+          </AppText>
+        </View>
+      ) : null}
+
+      <SectionHeader title={t('pastWorkout.exercises')} />
+      {session.exercises.length === 0 ? (
+        <AppText variant="body" tone="secondary">
+          {t('pastWorkout.noExercises')}
+        </AppText>
+      ) : editing ? (
+        <View style={{ gap: spacing.lg }}>
+          {session.exercises.map((we, i) => (
+            <ExerciseBlock
+              key={we.id}
+              workoutExercise={we}
+              title={exerciseName(getExercise(we.exerciseId), i18n.language)}
+              isFirst={i === 0}
+              isLast={i === session.exercises.length - 1}
+              onSetCompleted={() => undefined}
+              actions={actions}
+            />
+          ))}
+        </View>
+      ) : (
+        <View style={{ gap: spacing.md }}>
+          {session.exercises.map((we) => (
+            <ReadOnlyExercise
+              key={we.id}
+              title={exerciseName(getExercise(we.exerciseId), i18n.language)}
+              tracking={getExercise(we.exerciseId)?.tracking ?? 'weight_reps'}
+              sets={we.sets}
+              unit={unit}
+            />
+          ))}
+        </View>
+      )}
+
+      {editing ? (
+        <View style={{ marginTop: spacing.lg }}>
+          <Button
+            label={t('workout.addExercise')}
+            icon="add"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/workout/exercises', params: { mode: 'session' } })}
+          />
+        </View>
+      ) : null}
+
+      <SectionHeader title={t('pastWorkout.notes')} />
+      {editing ? (
+        <TextField
+          label={t('pastWorkout.notes')}
+          value={notes}
+          onChangeText={setNotesText}
+          onBlur={() => void setNotes(notes)}
+          placeholder={t('workout.notesPlaceholder')}
+          multiline
+          maxLength={2000}
+          style={{ minHeight: 88, paddingTop: spacing.md, textAlignVertical: 'top' }}
+        />
+      ) : (
+        <AppText variant="body" tone={session.notes ? 'primary' : 'secondary'}>
+          {session.notes || t('pastWorkout.noNotes')}
+        </AppText>
+      )}
+
+      {editing ? (
+        <View style={{ marginTop: spacing.xxl }}>
+          <Button label={t('pastWorkout.delete')} variant="danger" icon="trash-outline" loading={deleting} onPress={() => void onDelete()} />
+        </View>
+      ) : null}
+    </StackScreen>
+  );
+}
+
+function ReadOnlyExercise({ title, tracking, sets, unit }: { title: string; tracking: TrackingType; sets: WorkoutSet[]; unit: WeightUnit }) {
+  const { t } = useTranslation();
+  const { spacing } = useTheme();
+  const done = sets.filter((s) => s.completed);
+  const notDone = sets.length - done.length;
+
+  const describe = (s: WorkoutSet): string => {
+    const parts: string[] = [];
+    if (tracking === 'weight_reps') parts.push(`${s.weightKg != null ? formatWeight(s.weightKg, unit) : '—'} ${unit} × ${s.reps ?? '—'}`);
+    else if (tracking === 'bodyweight_reps') parts.push(t('records.reps', { count: s.reps ?? 0 }));
+    if (tracking === 'distance_duration' && s.distanceMeters != null) parts.push(`${s.distanceMeters} m`);
+    if ((tracking === 'duration' || tracking === 'distance_duration') && s.durationSeconds != null) parts.push(formatDuration(s.durationSeconds));
+    if (s.setType !== 'working') parts.push(t(`workout.setTypeNames.${s.setType}`).toLowerCase());
+    return parts.join(' · ');
+  };
+
+  return (
+    <Card style={{ gap: spacing.xs }}>
+      <AppText variant="bodyStrong" accessibilityRole="header">
+        {title}
+      </AppText>
+      {done.length === 0 ? (
+        <AppText variant="caption" tone="secondary">
+          {t('pastWorkout.noSetsDone')}
+        </AppText>
+      ) : (
+        done.map((s, i) => (
+          <AppText key={s.id} variant="body" tabular>
+            {i + 1}. {describe(s)}
+          </AppText>
+        ))
+      )}
+      {notDone > 0 ? (
+        <AppText variant="caption" tone="secondary">
+          {t('pastWorkout.notDone', { count: notDone })}
+        </AppText>
+      ) : null}
+    </Card>
+  );
+}

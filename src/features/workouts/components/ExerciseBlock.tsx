@@ -5,6 +5,7 @@ import { AppText, Button, Card, Icon, IconButton } from '@/components/ui';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import type { SetPatch } from '../data/workoutRepository';
 import type { WorkoutExercise } from '../domain/types';
 import { useWorkoutStore } from '../state/workoutStore';
 import { SetRow } from './SetRow';
@@ -15,24 +16,36 @@ export function ExerciseBlock({
   isFirst,
   isLast,
   onSetCompleted,
+  actions,
 }: {
   workoutExercise: WorkoutExercise;
   title: string;
   isFirst: boolean;
   isLast: boolean;
   onSetCompleted: (exerciseId: string) => void;
+  /** Writes for a finished workout. Omitted → the active workout (with previous sets and routine targets). */
+  actions?: ExerciseBlockActions;
 }) {
   const { t } = useTranslation();
   const getExercise = useExerciseLookup();
   const { colors, spacing } = useTheme();
   const meta = getExercise(workoutExercise.exerciseId);
-  const previous = useWorkoutStore((s) => s.previous[workoutExercise.exerciseId]);
-  const addSet = useWorkoutStore((s) => s.addSet);
-  const updateSet = useWorkoutStore((s) => s.updateSet);
-  const removeSet = useWorkoutStore((s) => s.removeSet);
-  const removeExercise = useWorkoutStore((s) => s.removeExercise);
-  const moveExercise = useWorkoutStore((s) => s.moveExercise);
-  const target = useWorkoutStore((s) => s.targets[workoutExercise.exerciseId]);
+  const activePrevious = useWorkoutStore((s) => s.previous[workoutExercise.exerciseId]);
+  const activeTarget = useWorkoutStore((s) => s.targets[workoutExercise.exerciseId]);
+  const activeAddSet = useWorkoutStore((s) => s.addSet);
+  const activeUpdateSet = useWorkoutStore((s) => s.updateSet);
+  const activeRemoveSet = useWorkoutStore((s) => s.removeSet);
+  const activeRemoveExercise = useWorkoutStore((s) => s.removeExercise);
+  const activeMoveExercise = useWorkoutStore((s) => s.moveExercise);
+  const { addSet, updateSet, removeSet, removeExercise, moveExercise } = actions ?? {
+    addSet: activeAddSet,
+    updateSet: activeUpdateSet,
+    removeSet: activeRemoveSet,
+    removeExercise: activeRemoveExercise,
+    moveExercise: activeMoveExercise,
+  };
+  const previous = actions ? undefined : activePrevious;
+  const target = actions ? undefined : activeTarget;
   const tracking = meta?.tracking ?? 'weight_reps';
 
   let working = 0;
@@ -92,6 +105,14 @@ export function ExerciseBlock({
       <Button label={t('workout.addSet')} icon="add" variant="ghost" onPress={() => void addSet(workoutExercise.id)} />
     </Card>
   );
+}
+
+export interface ExerciseBlockActions {
+  addSet: (workoutExerciseId: string) => Promise<void>;
+  updateSet: (setId: string, patch: SetPatch) => Promise<void>;
+  removeSet: (setId: string) => Promise<void>;
+  removeExercise: (workoutExerciseId: string) => Promise<void>;
+  moveExercise: (workoutExerciseId: string, direction: -1 | 1) => Promise<void>;
 }
 
 function ColHeader({ label }: { label: string }) {

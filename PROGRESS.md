@@ -494,3 +494,21 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 ### Known gaps
 - No UI yet to edit or delete a completed workout (records would follow automatically).
 - `formatWeight` shows a decimal point in Spanish ("93.3 kg").
+
+## Session 21 — 2026-12-15 — Edit and delete finished workouts
+
+### Completed
+- Repository: `deleteCompletedSession(id)` soft-deletes a finished session with its exercises and sets in one transaction (tombstones sync to every device); refuses active or missing sessions. Existing set/exercise/name/notes writes are reused for edits.
+- `useSessionEditStore`: loads only finished sessions, shares the active workout's write queue (`enqueueWorkoutWrite`), re-reads the session and refreshes history after every write, so volume, stats and the derived personal records follow.
+- `ExerciseBlock` accepts optional `actions` so the same set editor works for a finished workout (no "previous" column or routine targets there).
+- New route `/workout/session?id=`: read-only view (date, stats, completed sets per exercise, unmarked sets noted as not counted, notes) → "Editar" mode (name, sets, add/remove/reorder exercises via the library with `mode=session`, notes) → delete with confirmation. Workout history rows (Gym and Progress tabs) now open it.
+- i18n ES/EN (`pastWorkout.*`, `common.edit`).
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 260 passed, 2 skipped (new: repository edit/delete 1, edit store 1).
+- Web E2E (scratchpad `e2e-past.js`): two workouts (80×5, 82.5×5) → 2 recent records → open the second from history → read-only "1. 82.5 kg × 5" → edit: rename, 82.5 → 75 kg, add an exercise from the library → back on the workout with the new exercise (unmarked, not counted) → recent records disappear (75 kg is no longer a record) and the history row shows the new name and 375 kg → delete → history has 1 workout, records empty → unknown id shows "no longer exists"; 0 console errors; 0 external requests. `e2e-records.js` re-run (active workout path after the `ExerciseBlock` change): passes.
+- No server or schema change.
+- **Not tested:** on a phone.
+
+### Pending
+- Editing a workout's date/time; the summary shown right after finishing still lists the records detected at that moment.

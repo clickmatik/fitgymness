@@ -184,6 +184,36 @@ export class WorkoutRepository {
     );
   }
 
+  /**
+   * Soft-deletes a completed session with its exercises and sets (all synced
+   * as tombstones). Records and stats are derived, so they follow automatically.
+   */
+  async deleteCompletedSession(id: string): Promise<boolean> {
+    const s = await this.db.getFirstAsync<{ status: string }>(
+      `SELECT status FROM workout_sessions WHERE id = ? AND deleted_at IS NULL`,
+      [id],
+    );
+    if (!s || s.status !== 'completed') return false;
+    const now = this.nowIso();
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync(
+        `UPDATE workout_sets SET deleted_at = ?, updated_at = ?, sync_status = 'pending'
+         WHERE deleted_at IS NULL AND workout_exercise_id IN (SELECT id FROM workout_exercises WHERE session_id = ?)`,
+        [now, now, id],
+      );
+      await this.db.runAsync(
+        `UPDATE workout_exercises SET deleted_at = ?, updated_at = ?, sync_status = 'pending'
+         WHERE session_id = ? AND deleted_at IS NULL`,
+        [now, now, id],
+      );
+      await this.db.runAsync(
+        `UPDATE workout_sessions SET deleted_at = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+        [now, now, id],
+      );
+    });
+    return true;
+  }
+
   async listCompletedSessions(limit = 20): Promise<SessionSummaryRow[]> {
     const rows = await this.db.getAllAsync<{
       id: string;

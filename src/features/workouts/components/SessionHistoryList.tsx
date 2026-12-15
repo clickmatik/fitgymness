@@ -1,7 +1,8 @@
-import { View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText } from '@/components/ui';
+import { AppText, Icon } from '@/components/ui';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatDuration, secondsBetween } from '@/lib/time';
 import { formatWeight } from '@/lib/units';
@@ -24,17 +25,20 @@ export function SessionHistoryList({ sessions, emptyText }: { sessions: SessionS
   return (
     <View>
       {sessions.map((s, idx) => (
-        <View
+        <Pressable
           key={s.id}
-          accessible
-          style={{
+          accessibilityRole="button"
+          accessibilityLabel={t('pastWorkout.open', { name: s.name })}
+          onPress={() => router.push({ pathname: '/workout/session', params: { id: s.id } })}
+          style={({ pressed }) => ({
+            opacity: pressed ? 0.6 : 1,
             paddingVertical: spacing.md,
             borderTopWidth: idx === 0 ? 0 : 1,
             borderTopColor: colors.border,
             flexDirection: 'row',
             alignItems: 'center',
             gap: spacing.md,
-          }}
+          })}
         >
           <View style={{ flex: 1 }}>
             <AppText variant="bodyStrong" numberOfLines={1}>
@@ -52,7 +56,8 @@ export function SessionHistoryList({ sessions, emptyText }: { sessions: SessionS
               {s.endedAt ? formatDuration(secondsBetween(s.startedAt, s.endedAt)) : ''}
             </AppText>
           </View>
-        </View>
+          <Icon name="chevron-forward" size={18} color={colors.textSecondary} />
+        </Pressable>
       ))}
     </View>
   );
