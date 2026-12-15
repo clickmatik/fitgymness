@@ -242,3 +242,25 @@ Founder: on the phone, complete a set, lock the screen, and check the alert arri
 ### Recommended next action
 Next slice candidates: nutrition calculator (BMR/TDEE/macros with safety floors, needs profile data) to give the diary goals; data export (GDPR); food search (needs a data-source/licensing decision: Open Food Facts is ODbL, USDA FDC is public domain).
 
+---
+
+## Session 9 — 2026-12-15 — Nutrition calculator + daily targets
+
+### Completed
+- **Safety screening first** (pregnancy/breastfeeding, eating-disorder history, medical condition affecting diet). Any "yes" → no automated targets, referral to a doctor/dietitian, option to turn on Wellbeing mode. Answers are never stored — only the outcome (`clear` / `referred`).
+- **Calculator** (`nutrition/domain/calculator.ts`, pure): Mifflin-St Jeor BMR (age from the profile birth date, adults only), TDEE = BMR × activity factor (1.2 / 1.375 / 1.55 / 1.725 / 1.9), goal lose/maintain/gain with capped paces (−10/−20 %, +5/+10 %). Safety floors: never below max(BMR, 1500 kcal men / 1200 kcal women), never above maintenance because of the floor, no deficit when BMI < 18.5. Macros: protein 2.0/1.6/1.8 g/kg (reference weight at BMI 25 for higher BMIs), fat ~25 % (min 0.6 g/kg), carbs the rest (min 50 g). Method and notes shown on screen; disclaimer "estimación orientativa, no es consejo médico".
+- **Targets**: "Usar como objetivos diarios", manual adjustment (marked "Ajustados a mano"), "Borrar mis datos de la calculadora".
+- **Diary**: energy and macro progress bars against targets, "Quedan N kcal" / "N por encima"; CTA to the calculator when no targets.
+- Privacy decision: calculator inputs (sex, height, weight) and targets are **stored only on the device** (not synced) until a server table with explicit health-data consent exists.
+
+### Test results (executed this session)
+- typecheck, lint: pass. `npm test`: **133 passing, 2 skipped** (new: 11 calculator tests against hand-computed references — e.g. man 80 kg/180 cm/30 y → BMR 1780, TDEE 2759, target 2760, P128/C389/F77; floor 1320 for 60 kg/165 cm/30 y sedentary woman losing; low-BMI block; high-BMI protein; store test).
+- Web E2E: screening (continue disabled until answered, referral path with no numbers, review answers), age from profile, same numbers as the unit tests, lose-moderate 2210 kcal/160 g protein, floor note, low-BMI note, out-of-range height hides the result, save targets, diary shows 760 / 2760 kcal with "Quedan 2000 kcal", manual edit persists after reload, clear data returns to screening; diary regression passes; 0 console errors.
+- **Not tested:** native device.
+
+### Pending (founder / professional)
+- Professional review (dietitian/doctor) of formulas, floors, protein ranges and copy before commercial release.
+
+### Recommended next action
+Data export (GDPR), or food search (needs a data-source decision: Open Food Facts — ODbL, attribution/share-alike; USDA FDC — public domain, US foods).
+

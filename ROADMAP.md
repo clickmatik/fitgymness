@@ -50,7 +50,9 @@ _Last updated: 2026-12-15 (session 5)._
 | Routines — weekly calendar, folders, sharing, program templates | Planned | P1 | routines | — |
 | Basic nutrition diary — manual entries (per serving or per 100 g from the label, 4 meals, day navigation, totals, recent foods, edit/delete, wellbeing mode hides numbers, offline + sync) | Tested (domain + repository + sync tests, RLS suite, PostgREST API test, web E2E) | P0 | — | Unknown values stay unknown; no fabricated data. |
 | Nutrition diary — food search with verified data (raw/cooked) | Planned | P0 | food data source + licensing review | Raw/cooked explicit. |
-| Nutritional calculator (BMR/TDEE/macros, safety floors) | Planned | P0 | profile | Reference-value tests. |
+| Nutritional calculator (BMR/TDEE/macros, safety floors) | Tested (reference-value domain tests + web E2E; inputs/targets local-only; **professional nutrition review pending before release**) | P0 | profile | Reference-value tests. |
+| Daily targets in the diary (progress bars, remaining, manual adjustment) | Tested (web E2E) | P0 | calculator | — |
+| Calculator inputs/targets sync (server table + explicit health-data consent) | Planned | P1 | legal review | Same values on every device. |
 | Basic statistics | In progress (totals + history list) | P1 | — | — |
 | Per-exercise progress (e1RM / top weight / volume / reps / duration per session, bar chart, change since first session) | Tested (domain + repository tests, web E2E) | P1 | workouts | Local data only; no fabricated values. |
 | Secure sync — push (outbox, idempotent upserts, account ownership guard) | Tested (engine tests, RLS suite, API integration test on PostgREST) | P0 | hosted project | No duplicates after retries; conflict tests. |

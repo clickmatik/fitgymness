@@ -10,12 +10,13 @@ import { MealSection } from '@/features/nutrition/components/MealSection';
 import { groupByMeal, sumNutrients } from '@/features/nutrition/domain/nutrients';
 import { MEAL_TYPES, type MealType } from '@/features/nutrition/domain/types';
 import { useDiaryStore } from '@/features/nutrition/state/diaryStore';
+import { useNutritionGoalsStore } from '@/features/nutrition/state/nutritionGoalsStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Nutrition hub: manual food diary (local-first, synced when signed in).
- * Food search/barcode/AI logging and the calculator are later slices.
+ * Daily targets come from the calculator (local only). Food search/barcode/AI logging are later slices.
  */
 export default function NutritionScreen() {
   const { t } = useTranslation();
@@ -27,6 +28,8 @@ export default function NutritionScreen() {
   const refresh = useDiaryStore((s) => s.refresh);
   const shiftDate = useDiaryStore((s) => s.shiftDate);
   const goToToday = useDiaryStore((s) => s.goToToday);
+  const targets = useNutritionGoalsStore((s) => s.targets);
+  const openCalculator = () => router.push('/nutrition-calculator');
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -45,7 +48,7 @@ export default function NutritionScreen() {
             {t('nutrition.wellbeingOn')}
           </AppText>
         ) : (
-          <DayTotalsCard totals={sumNutrients(entries)} />
+          <DayTotalsCard totals={sumNutrients(entries)} targets={targets} onSetGoals={openCalculator} />
         )}
         {error ? (
           <AppText variant="caption" tone="danger">
@@ -66,7 +69,7 @@ export default function NutritionScreen() {
         <FeatureRow icon="barcode-outline" title={t('nutrition.barcode')} description={t('nutrition.barcodeDesc')} badge={p(2)} />
         <FeatureRow icon="camera-outline" title={t('nutrition.photo')} description={t('nutrition.photoDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
         <FeatureRow icon="chatbox-ellipses-outline" title={t('nutrition.text')} description={t('nutrition.textDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
-        {!wellbeingMode ? <FeatureRow icon="calculator-outline" title={t('nutrition.calculator')} description={t('nutrition.calculatorDesc')} badge={p(1)} /> : null}
+        {!wellbeingMode ? <FeatureRow icon="calculator-outline" title={t('nutrition.calculator')} description={t('nutrition.calculatorDesc')} onPress={openCalculator} /> : null}
       </View>
 
       <SectionHeader title={t('nutrition.kitchen')} />
