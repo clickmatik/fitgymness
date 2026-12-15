@@ -28,7 +28,7 @@ describe('Open Food Facts client', () => {
     expect(res.ok && res.products.length).toBe(8);
     expect(res.ok && res.total).toBe(OFF_SEARCH_PAVO.count);
     expect((calls[0]?.init?.headers as Record<string, string>)['User-Agent']).toBe(OFF_USER_AGENT);
-    expect(OFF_USER_AGENT).toBe('Fitgymness/1.2.3 (https://github.com/clickmatik/fitgymness)');
+    expect(OFF_USER_AGENT).toBe('Fitgymness/1.2.3 (clickmatik@gmail.com)');
   });
 
   it('does not try to set User-Agent in browsers', async () => {

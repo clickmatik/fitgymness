@@ -327,7 +327,7 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Completed
 - `domain/foodSearch.ts`: `parseOffProduct`/`parseOffSearch` (name in user language, first brand, per-100 g kcal (kJ→kcal only when kcal missing), out-of-range → null, float noise rounded, serving grams only when in g, `needsCheck` when kcal≠kJ, energy≠macros or macros >100 g), `normalizeQuery`, `checkThrottle` (8 per rolling minute), `offProductUrl`, `entryNameFor`. `domain/entryForm.ts`: `formFromProduct`, `originFor` (stays OFF only while nutrient values are the published ones), `numberText`. `domain/dates.ts`: `mealForTime`.
-- `data/openFoodFacts.ts`: search on submit, `cc=es`, 10 s timeout, `User-Agent` on native (browsers can't set it), 429 → rateLimited, other non-2xx / HTML gate page → unavailable, network → offline. UA contact is the repository URL — **TODO founder: project contact email**.
+- `data/openFoodFacts.ts`: search on submit, `cc=es`, 10 s timeout, `User-Agent` on native (browsers can't set it), 429 → rateLimited, other non-2xx / HTML gate page → unavailable, network → offline. UA contact: project email chosen by the founder (`OFF_CONTACT`).
 - `state/foodSearchStore.ts`: session-only cache (30 queries), throttle, stale-response guard, pick hand-off (nonce).
 - Routes: `/food-search` (modal; from "Añadir" → "Buscar alimento", or from the nutrition tab row, which opens a new entry after the pick). Entry form shows OFF attribution + product link, "Revisa la etiqueta" warning, and "se guardará como entrada manual" after editing values. Wellbeing mode hides numbers in results and keeps the published values silently.
 - Schema: local migration 5 rebuilds `diary_entries` (CHECK can't be altered in SQLite) adding `source in ('manual','open_food_facts')` + `external_id` (barcode, digits 4–24, required iff OFF). Server migration `20261215000003_diary_food_source.sql` mirrors it. Sync columns + export (`openFoodFactsCode`, ODbL note in the file) updated.
@@ -349,5 +349,5 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Pending
 - Apply `20261215000003` to the hosted project (`Supabase apply`, founder approval) **before** a build with this code syncs an OFF entry — otherwise the push of that entry is rejected by the old CHECK and retried.
-- Founder: contact email for the OFF User-Agent; optionally tell OFF about the app (reuse@openfoodfacts.org asks apps to get in touch); legal review of the privacy note.
+- Founder: optionally tell OFF about the app (reuse@openfoodfacts.org asks apps to get in touch); legal review of the privacy note.
 - Barcode scanning (P1) can reuse the parser with the product endpoint (15 req/min).
