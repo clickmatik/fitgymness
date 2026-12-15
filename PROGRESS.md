@@ -296,6 +296,5 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - `npm run test:api`: 2/2 passed.
 - `npm run check`: typecheck + lint + jest pass (133 passed, 2 skipped).
 
-### Pending
-- Apply `20261215000002` to the hosted project via `Supabase apply` (`mode=apply`) — needs founder go-ahead; then re-run the check and confirm only the intended `delete_my_account` advisor warning remains.
-- The `supabase-production` environment has no required reviewer: the apply run started without an approval step. Founder should add himself as required reviewer (Settings → Environments → supabase-production).
+### Applied to the hosted project
+- `Supabase apply` (`mode=apply`) ran after the founder's approval in the `supabase-production` environment (required reviewer now set). `20261215000002` is recorded in the remote history; dry run: "Remote database is up to date"; schema check all `ok`; security advisors now report only the intended `delete_my_account()` warning.
