@@ -24,7 +24,7 @@ export class ExportRepository {
            FROM workout_sets WHERE deleted_at IS NULL`,
         [],
       ),
-      db.getAllAsync<RoutineRow>(`SELECT id, name, notes, created_at, updated_at FROM routines WHERE deleted_at IS NULL`, []),
+      db.getAllAsync<RoutineRow>(`SELECT id, name, notes, weekdays, created_at, updated_at FROM routines WHERE deleted_at IS NULL`, []),
       db.getAllAsync<RoutineExerciseRow>(
         `SELECT id, routine_id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, notes, superset_id
            FROM routine_exercises WHERE deleted_at IS NULL`,

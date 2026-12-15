@@ -8,6 +8,7 @@
  */
 
 import { customExerciseId } from '@/features/exercises/domain/customExercises';
+import { normalizeWeekdays, weekdaysOf } from '@/features/routines/domain/weekdays';
 
 export const EXPORT_FORMAT = 'fitgymness-export';
 export const EXPORT_VERSION = 1;
@@ -47,10 +48,15 @@ export interface SetRow {
   completed: number;
   completed_at: string | null;
 }
+const EXPORT_WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+export type ExportWeekday = (typeof EXPORT_WEEKDAYS)[number];
+
 export interface RoutineRow {
   id: string;
   name: string;
   notes: string;
+  /** Planned weekdays bitmask (bit 0 = Monday); older rows may lack it. */
+  weekdays?: number;
   created_at: string;
   updated_at: string;
 }
@@ -167,6 +173,8 @@ export interface FitgymnessExport {
     id: string;
     name: string;
     notes: string;
+    /** Weekdays the routine is planned for, Monday first (empty = not planned). */
+    plannedWeekdays: ExportWeekday[];
     createdAt: string;
     updatedAt: string;
     exercises: {
@@ -284,6 +292,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       id: r.id,
       name: r.name,
       notes: r.notes,
+      plannedWeekdays: weekdaysOf(normalizeWeekdays(r.weekdays)).map((i) => EXPORT_WEEKDAYS[i] as ExportWeekday),
       createdAt: r.created_at,
       updatedAt: r.updated_at,
       exercises: [...(exercisesByRoutine.get(r.id) ?? [])].sort(byPosition).map((e) => ({

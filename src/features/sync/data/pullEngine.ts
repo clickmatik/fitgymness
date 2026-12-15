@@ -22,7 +22,13 @@ export const pullCursorKey = (table: SyncTable) => `pull_cursor:${table}`;
 
 const TIMESTAMP_COLUMNS = new Set(['created_at', 'updated_at', 'deleted_at', 'started_at', 'ended_at', 'completed_at']);
 const BOOLEAN_COLUMNS = new Set(['completed', 'unilateral']);
-const NUMERIC_COLUMNS = new Set(['weight_kg', 'distance_meters', 'rir', 'rpe', 'reps', 'duration_seconds', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g']);
+const NUMERIC_COLUMNS = new Set(['weight_kg', 'distance_meters', 'rir', 'rpe', 'reps', 'duration_seconds', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'weekdays']);
+
+/**
+ * Local NOT NULL columns added after launch. A server that has not run the matching
+ * migration yet returns rows without them; use the same default the column has locally.
+ */
+const MISSING_DEFAULTS: Record<string, SqlValue> = { unilateral: 0, weekdays: 0 };
 
 /** Server timestamps (e.g. "2026-12-01T10:00:00.123456+00:00") → the app's "2026-12-01T10:00:00.123Z". */
 export function toIsoMs(value: unknown): string | null {
@@ -36,7 +42,7 @@ export function toIsoMs(value: unknown): string | null {
 export function toLocalRow(table: SyncTable, row: Record<string, unknown>): SqlValue[] {
   return COLUMNS[table].map((col) => {
     const v = row[col];
-    if (v == null) return null;
+    if (v == null) return MISSING_DEFAULTS[col] ?? null;
     if (BOOLEAN_COLUMNS.has(col)) return v === true || v === 1 || v === 'true' ? 1 : 0;
     if (TIMESTAMP_COLUMNS.has(col)) return toIsoMs(v);
     if (NUMERIC_COLUMNS.has(col)) {

@@ -29,6 +29,7 @@ describe('supersets and exercise notes in workouts', () => {
     const routineId = await routines.save({
       id: null,
       name: 'Brazos',
+      weekdays: 0,
       notes: '',
       exercises: [
         ex(crypto.randomUUID(), 'barbell_curl', 0, groupId),

@@ -225,6 +225,10 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE workout_sets ADD COLUMN side TEXT CHECK (side IS NULL OR side IN ('left','right'));
   ALTER TABLE custom_exercises ADD COLUMN unilateral INTEGER NOT NULL DEFAULT 0 CHECK (unilateral IN (0,1));
   `,
+  // 11 — weekly plan: bitmask of the weekdays a routine is planned for (bit 0 = Monday … bit 6 = Sunday)
+  `
+  ALTER TABLE routines ADD COLUMN weekdays INTEGER NOT NULL DEFAULT 0 CHECK (weekdays BETWEEN 0 AND 127);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

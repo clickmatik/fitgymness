@@ -5,6 +5,7 @@ import { newId } from '@/lib/id';
 
 import { RoutineRepository } from '../data/routineRepository';
 import { moveItem, reindex, routineExercisesFromSession } from '../domain/routine';
+import { toggleWeekday } from '../domain/weekdays';
 import type { Routine, RoutineDraft, RoutineExercise, RoutineSummary } from '../domain/types';
 import { linkWithNext, unlink, type SupersetChange } from '@/features/workouts/domain/supersets';
 import type { WorkoutSession } from '@/features/workouts/domain/types';
@@ -67,7 +68,7 @@ export const useRoutineStore = create<RoutineListState>()((set, get) => ({
   createFromSession: async (session) => {
     const exercises = routineExercisesFromSession(session, newId);
     if (exercises.length === 0) return null;
-    return get().save({ id: null, name: session.name, notes: '', exercises });
+    return get().save({ id: null, name: session.name, notes: '', weekdays: 0, exercises });
   },
 }));
 
@@ -77,6 +78,7 @@ interface RoutineDraftState {
   dirty: boolean;
   load: (routine: Routine | null) => void;
   setName: (name: string) => void;
+  toggleWeekday: (index: number) => void;
   addExercise: (exerciseId: string) => void;
   updateExercise: (id: string, patch: Partial<Omit<RoutineExercise, 'id' | 'position'>>) => void;
   removeExercise: (id: string) => void;
@@ -86,17 +88,18 @@ interface RoutineDraftState {
   markSaved: () => void;
 }
 
-const EMPTY: RoutineDraft = { id: null, name: '', notes: '', exercises: [] };
+const EMPTY: RoutineDraft = { id: null, name: '', notes: '', weekdays: 0, exercises: [] };
 
 export const useRoutineDraftStore = create<RoutineDraftState>()((set) => ({
   draft: EMPTY,
   dirty: false,
   load: (routine) =>
     set({
-      draft: routine ? { id: routine.id, name: routine.name, notes: routine.notes, exercises: routine.exercises } : EMPTY,
+      draft: routine ? { id: routine.id, name: routine.name, notes: routine.notes, weekdays: routine.weekdays, exercises: routine.exercises } : EMPTY,
       dirty: false,
     }),
   setName: (name) => set((s) => ({ draft: { ...s.draft, name }, dirty: true })),
+  toggleWeekday: (index) => set((s) => ({ draft: { ...s.draft, weekdays: toggleWeekday(s.draft.weekdays, index) }, dirty: true })),
   addExercise: (exerciseId) =>
     set((s) => ({
       dirty: true,

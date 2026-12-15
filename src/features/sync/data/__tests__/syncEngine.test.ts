@@ -182,6 +182,7 @@ describe('pushPending with routines', () => {
     const routineId = await routines.save({
       id: null,
       name: 'Push A',
+      weekdays: 0,
       notes: '',
       exercises: [{ id: 'draft-1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '', supersetId: null }],
     });

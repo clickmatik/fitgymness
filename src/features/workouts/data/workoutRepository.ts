@@ -256,13 +256,18 @@ export class WorkoutRepository {
 
   /** ISO start timestamps of completed sessions since `sinceIso` (for consistency stats). */
   async completedSessionDatesSince(sinceIso: string): Promise<string[]> {
-    const rows = await this.db.getAllAsync<{ started_at: string }>(
-      `SELECT started_at FROM workout_sessions
+    return (await this.completedSessionsSince(sinceIso)).map((r) => r.startedAt);
+  }
+
+  /** Completed workouts since a timestamp: start time and the routine they came from (weekly plan). */
+  async completedSessionsSince(sinceIso: string): Promise<{ startedAt: string; routineId: string | null }[]> {
+    const rows = await this.db.getAllAsync<{ started_at: string; routine_id: string | null }>(
+      `SELECT started_at, routine_id FROM workout_sessions
        WHERE status = 'completed' AND deleted_at IS NULL AND started_at >= ?
        ORDER BY started_at ASC`,
       [sinceIso],
     );
-    return rows.map((r) => r.started_at);
+    return rows.map((r) => ({ startedAt: r.started_at, routineId: r.routine_id ?? null }));
   }
 
   // ---------- Exercises within a session ----------

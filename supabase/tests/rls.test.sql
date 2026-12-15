@@ -460,6 +460,34 @@ begin
   end;
 end $$;
 
+-- 9k. Weekly plan: weekdays bitmask on routines (0..127), owner-only like the rows
+select pg_temp.check((select column_default from information_schema.columns where table_schema = 'public' and table_name = 'routines' and column_name = 'weekdays') = '0', 'weekdays defaults to 0');
+begin;
+select pg_temp.as_user(:alice);
+update public.routines set weekdays = 21, updated_at = now() + interval '10 days' where id = 'aaaaaaaa-0000-0000-0000-000000000010';
+commit;
+select pg_temp.check((select weekdays from public.routines where id = 'aaaaaaaa-0000-0000-0000-000000000010') = 21, 'alice plans a routine on Mon/Wed/Fri');
+begin;
+select pg_temp.as_user(:bob);
+update public.routines set weekdays = 127, updated_at = now() + interval '20 days';
+commit;
+select pg_temp.check((select weekdays from public.routines where id = 'aaaaaaaa-0000-0000-0000-000000000010') = 21, 'bob cannot change alice weekdays');
+do $$
+begin
+  begin
+    update public.routines set weekdays = 128 where id = 'aaaaaaaa-0000-0000-0000-000000000010';
+    raise exception 'FAILED: weekdays above 127 accepted';
+  exception when check_violation then
+    raise notice 'ok - weekdays above 127 rejected';
+  end;
+  begin
+    update public.routines set weekdays = -1 where id = 'aaaaaaaa-0000-0000-0000-000000000010';
+    raise exception 'FAILED: negative weekdays accepted';
+  exception when check_violation then
+    raise notice 'ok - negative weekdays rejected';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

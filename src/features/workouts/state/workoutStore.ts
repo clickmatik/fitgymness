@@ -7,6 +7,7 @@ import type { RoutineExercise } from '@/features/routines/domain/types';
 import { getRoutineRepository } from '@/features/routines/state/routineStore';
 
 import { newId } from '@/lib/id';
+import { startOfWeek } from '@/lib/time';
 
 import { WorkoutRepository, type SessionSummaryRow, type SetPatch } from '../data/workoutRepository';
 import { linkWithNext, unlink } from '../domain/supersets';
@@ -47,6 +48,8 @@ interface WorkoutState {
   previous: Record<string, WorkoutSet[]>;
   history: SessionSummaryRow[];
   weekDates: string[];
+  /** Completed workouts since this week's Monday (or 7 days ago, whichever is earlier), for the weekly plan. */
+  weekSessions: { startedAt: string; routineId: string | null }[];
   lastFinished: FinishedWorkout | null;
   /** Routine targets for the active workout, keyed by exercise id (empty for free workouts). */
   targets: Record<string, RoutineExercise>;
@@ -122,6 +125,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
     previous: {},
     history: [],
     weekDates: [],
+    weekSessions: [],
     lastFinished: null,
     targets: {},
 
@@ -143,12 +147,14 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
     refreshHistory: async () => {
       try {
         const repo = await getWorkoutRepository();
-        const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
-        const [history, weekDates] = await Promise.all([
+        const now = new Date();
+        const weekAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000).toISOString();
+        const monday = startOfWeek(now).toISOString();
+        const [history, weekSessions] = await Promise.all([
           repo.listCompletedSessions(30),
-          repo.completedSessionDatesSince(weekAgo),
+          repo.completedSessionsSince(monday < weekAgo ? monday : weekAgo),
         ]);
-        set({ history, weekDates });
+        set({ history, weekSessions, weekDates: weekSessions.filter((s) => s.startedAt >= weekAgo).map((s) => s.startedAt) });
       } catch (e) {
         set({ error: errorMessage(e) });
       }

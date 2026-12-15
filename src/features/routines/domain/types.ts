@@ -13,10 +13,14 @@ export interface RoutineExercise {
   supersetId: string | null;
 }
 
+/** Planned weekdays as a bitmask: bit 0 = Monday … bit 6 = Sunday. 0 = not planned. */
+export type WeekdayMask = number;
+
 export interface Routine {
   id: string;
   name: string;
   notes: string;
+  weekdays: WeekdayMask;
   updatedAt: string;
   exercises: RoutineExercise[];
 }
@@ -26,6 +30,7 @@ export interface RoutineSummary {
   name: string;
   exerciseCount: number;
   setCount: number;
+  weekdays: WeekdayMask;
   updatedAt: string;
 }
 
@@ -34,5 +39,6 @@ export interface RoutineDraft {
   id: string | null;
   name: string;
   notes: string;
+  weekdays: WeekdayMask;
   exercises: RoutineExercise[];
 }

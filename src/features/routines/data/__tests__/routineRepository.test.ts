@@ -23,6 +23,7 @@ const draft = (p: Partial<RoutineDraft> = {}): RoutineDraft => ({
   id: null,
   name: '  Push A ',
   notes: '',
+  weekdays: 0,
   exercises: [
     { id: 'e1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 10, repMax: 6, restSeconds: 120, notes: '', supersetId: null },
     { id: 'e2', exerciseId: 'overhead_press', position: 1, targetSets: 15, repMin: 8, repMax: 12, restSeconds: null, notes: '', supersetId: null },
@@ -31,6 +32,20 @@ const draft = (p: Partial<RoutineDraft> = {}): RoutineDraft => ({
 });
 
 describe('RoutineRepository', () => {
+  it('stores planned weekdays and rejects invalid masks', async () => {
+    const { db, repo } = await setup();
+    const id = await repo.save(draft({ weekdays: 0b0010101 }));
+    expect((await repo.get(id))?.weekdays).toBe(21);
+    expect(await repo.list()).toEqual([expect.objectContaining({ id, weekdays: 21 })]);
+    await db.runAsync("UPDATE routines SET sync_status = 'synced'", []);
+    const current = await repo.get(id);
+    await repo.save({ ...current!, weekdays: 999 });
+    const row = await db.getFirstAsync<{ weekdays: number; sync_status: string }>('SELECT weekdays, sync_status FROM routines WHERE id = ?', [id]);
+    expect(row).toEqual({ weekdays: 0, sync_status: 'pending' });
+    await expect(db.runAsync('UPDATE routines SET weekdays = 128 WHERE id = ?', [id])).rejects.toThrow();
+    db.close();
+  });
+
   it('creates a routine with sanitized exercises', async () => {
     const { db, repo } = await setup();
     const id = await repo.save(draft());
@@ -52,7 +67,7 @@ describe('RoutineRepository', () => {
 
     const current = await repo.get(id);
     const [first] = current!.exercises;
-    await repo.save({ id, name: 'Push A', notes: '', exercises: [{ ...first!, targetSets: 4 }] });
+    await repo.save({ id, name: 'Push A', notes: '', weekdays: 0, exercises: [{ ...first!, targetSets: 4 }] });
 
     const after = await repo.get(id);
     expect(after?.exercises).toHaveLength(1);
