@@ -118,6 +118,50 @@ describe('WorkoutRepository', () => {
     db.close();
   });
 
+  it('lists trained exercises and returns progress sets from completed sessions only', async () => {
+    const { db, repo, advance } = setup();
+    await migrate(db);
+
+    const s1 = await repo.startSession('A');
+    const bench1 = await repo.addExercise(s1.id, 'barbell_bench_press');
+    const warm = await repo.addSet(bench1, { weightKg: 40, reps: 10, setType: 'warmup' });
+    await repo.updateSet(warm, { completed: true });
+    const top = await repo.addSet(bench1, { weightKg: 100, reps: 5, setType: 'working' });
+    await repo.updateSet(top, { completed: true });
+    await repo.addSet(bench1, { weightKg: 120, reps: 5 }); // never completed
+    const squatOnlyWarmup = await repo.addExercise(s1.id, 'back_squat');
+    const sw = await repo.addSet(squatOnlyWarmup, { weightKg: 60, reps: 5, setType: 'warmup' });
+    await repo.updateSet(sw, { completed: true });
+    await repo.finishSession(s1.id);
+    advance(86_400_000);
+
+    const s2 = await repo.startSession('B');
+    const press = await repo.addExercise(s2.id, 'overhead_press');
+    const p = await repo.addSet(press, { weightKg: 50, reps: 5 });
+    await repo.updateSet(p, { completed: true });
+    await repo.finishSession(s2.id);
+    advance(86_400_000);
+
+    // Active (unfinished) session must not leak into progress.
+    const s3 = await repo.startSession('C');
+    const bench3 = await repo.addExercise(s3.id, 'barbell_bench_press');
+    const b3 = await repo.addSet(bench3, { weightKg: 140, reps: 1 });
+    await repo.updateSet(b3, { completed: true });
+
+    const trained = await repo.listTrainedExercises();
+    expect(trained.map((t) => t.exerciseId)).toEqual(['overhead_press', 'barbell_bench_press']);
+    expect(trained[1]).toMatchObject({ sessionCount: 1 });
+
+    const sets = await repo.getExerciseProgressSets('barbell_bench_press');
+    expect(sets.map((x) => [x.setType, x.weightKg])).toEqual([
+      ['warmup', 40],
+      ['working', 100],
+    ]);
+    expect(sets[0]?.sessionId).toBe(s1.id);
+    expect(sets[0]?.sessionStartedAt).toBe(s1.startedAt);
+    db.close();
+  });
+
   it('discarded sessions disappear from history and active state', async () => {
     const { db, repo } = setup();
     await migrate(db);

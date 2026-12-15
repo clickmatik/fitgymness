@@ -1,9 +1,12 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Card, FeatureRow, SectionHeader, Stat, TabScreen } from '@/components/ui';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { TrainedExerciseList } from '@/features/workouts/components/TrainedExerciseList';
 import { SessionHistoryList } from '@/features/workouts/components/SessionHistoryList';
+import { useTrainedExercises } from '@/features/workouts/state/useExerciseProgress';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 import { formatWeight } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -14,6 +17,7 @@ export default function ProgressScreen() {
   const history = useWorkoutStore((s) => s.history);
   const unit = useSettingsStore((s) => s.weightUnit);
   const totalVolume = history.reduce((sum, s) => sum + s.volumeKg, 0);
+  const trained = useTrainedExercises();
   const totalSets = history.reduce((sum, s) => sum + s.setCount, 0);
 
   return (
@@ -23,6 +27,15 @@ export default function ProgressScreen() {
         <Stat label={t('progress.workoutsLogged')} value={String(history.length)} />
         <Stat label={t('progress.setsLogged')} value={String(totalSets)} />
         <Stat label={t('progress.totalVolume')} value={formatWeight(totalVolume, unit)} unit={unit} />
+      </Card>
+
+      <SectionHeader title={t('progress.byExercise')} />
+      <Card>
+        <TrainedExerciseList
+          rows={trained.rows}
+          emptyText={t('progress.byExerciseEmpty')}
+          onOpen={(id) => router.push({ pathname: '/exercise-progress', params: { id } })}
+        />
       </Card>
 
       <SectionHeader title={t('progress.recentWorkouts')} />

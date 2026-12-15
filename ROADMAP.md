@@ -51,6 +51,7 @@ _Last updated: 2026-12-15 (session 5)._
 | Basic nutrition diary (manual, search) | Planned | P0 | food data source | Raw/cooked explicit; offline recent foods. |
 | Nutritional calculator (BMR/TDEE/macros, safety floors) | Planned | P0 | profile | Reference-value tests. |
 | Basic statistics | In progress (totals + history list) | P1 | — | — |
+| Per-exercise progress (e1RM / top weight / volume / reps / duration per session, bar chart, change since first session) | Tested (domain + repository tests, web E2E) | P1 | workouts | Local data only; no fabricated values. |
 | Secure sync — push (outbox, idempotent upserts, account ownership guard) | Tested (engine tests, RLS suite, API integration test on PostgREST) | P0 | hosted project | No duplicates after retries; conflict tests. |
 | Secure sync — pull / restore on a new device (workouts, routines; LWW, keyset paging, overlap window) | Tested (engine tests + API integration test on PostgREST/PostgreSQL with RLS; not yet on hosted Supabase) | P0 | push | Data appears on second device. |
 | Profile / preferences pull on a new device (skip onboarding via "Ya tengo cuenta") | Tested (domain tests + web E2E with simulated Supabase) | P0 | pull sync | Returning user not asked to onboard again. |

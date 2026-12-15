@@ -175,3 +175,22 @@ Founder: run the app on the phone (`cd C:\Users\2025\fitgymness`, `.env.local` t
 ### Recommended next action
 Founder: edit the two email templates, then test on the phone: sign up with code → workout → sync; second device/web: "Ya tengo cuenta" → data restored. Next slice candidates: rest-timer notifications, per-exercise progress charts, or data export (GDPR).
 - 2026-12-15 (later): Supabase docs confirm Free projects created after 2026-06-03 can't edit email templates on the built-in email service. Password reset by code and sign-up by code therefore need custom SMTP (founder decision); sign-up works meanwhile via the default confirmation link. `supabase/README.md` step 3b updated.
+
+---
+
+## Session 6 — 2026-12-15 — Per-exercise progress
+
+### Completed
+- Founder decision: keep Supabase's built-in email for now (no custom SMTP yet). Sign-up confirms via the default link; password reset by code stays blocked until custom SMTP.
+- **Progress by exercise**: Progress tab lists every exercise with completed sets (sessions, last date) → new `/exercise-progress?id=` screen with metric picker (weighted: e1RM / top weight / volume; bodyweight: reps; timed: duration), latest / best / change (+ % since first session), a dependency-free bar chart of the last 12 sessions (one summary label for screen readers), the last 10 sessions and an Epley note ("estimate, not a max test").
+- Domain `workouts/domain/progress.ts` (pure, unit-tested); repository `listTrainedExercises`, `getExerciseProgressSets` (completed sessions only, active workout excluded); hooks in `state/useExerciseProgress.ts` refresh when history changes (finish or sync).
+- The "planned" card on Progress now only covers the muscle heatmap/balance.
+
+### Test results (executed this session)
+- typecheck, lint: pass. `npm test`: **93 passing, 2 skipped** (new: progress domain suite, repository progress query test).
+- Web E2E (local data, no server): two bench-press workouts → list shows the exercise → e1RM 101.3 → 104.5 kg, top weight 80 → 82.5 kg, volume 640 → 660 kg (matches hand calculation); 0 console errors. Workout regression flow passes in the same run.
+- **Not tested:** native device.
+
+### Recommended next action
+Founder: try it on the phone. Next slice candidates: rest-timer background notifications, data export (GDPR), or nutrition diary groundwork.
+

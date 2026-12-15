@@ -71,6 +71,7 @@ function RootNavigator() {
         <Stack.Screen name="reset-password" options={{ title: t('auth.resetTitle') }} />
         <Stack.Screen name="profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
+        <Stack.Screen name="exercise-progress" options={{ title: t('progress.exerciseTitle') }} />
         <Stack.Screen name="workout/active" options={{ title: t('workout.title'), presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="workout/exercises" options={{ title: t('library.title'), presentation: 'modal' }} />
         <Stack.Screen name="routine/edit" options={{ title: t('routines.newTitle') }} />

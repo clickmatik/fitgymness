@@ -2,6 +2,7 @@ import type { Db, SqlValue } from '@/db/types';
 import { newId as defaultNewId } from '@/lib/id';
 import { nowIso as defaultNowIso } from '@/lib/time';
 
+import type { ProgressSetInput } from '../domain/progress';
 import type {
   HistoricalSet,
   SetType,
@@ -53,6 +54,12 @@ export interface SessionSummaryRow {
   exerciseCount: number;
   setCount: number;
   volumeKg: number;
+}
+
+export interface TrainedExerciseRow {
+  exerciseId: string;
+  sessionCount: number;
+  lastStartedAt: string;
 }
 
 export interface RepositoryDeps {
@@ -383,6 +390,53 @@ export class WorkoutRepository {
       reps: r.reps,
       durationSeconds: r.duration_seconds,
       completedAt: r.completed_at,
+    }));
+  }
+
+  /** Exercises with at least one completed counted set, most recently trained first. */
+  async listTrainedExercises(limit = 50): Promise<TrainedExerciseRow[]> {
+    const rows = await this.db.getAllAsync<{ exercise_id: string; session_count: number; last_started_at: string }>(
+      `SELECT we.exercise_id, COUNT(DISTINCT s.id) AS session_count, MAX(s.started_at) AS last_started_at
+       FROM workout_sets ws
+       JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+       JOIN workout_sessions s ON s.id = we.session_id
+       WHERE s.status = 'completed' AND s.deleted_at IS NULL AND we.deleted_at IS NULL
+         AND ws.deleted_at IS NULL AND ws.completed = 1 AND ws.set_type IN ${COUNTED}
+       GROUP BY we.exercise_id
+       ORDER BY last_started_at DESC, we.exercise_id ASC
+       LIMIT ?`,
+      [limit],
+    );
+    return rows.map((r) => ({ exerciseId: r.exercise_id, sessionCount: r.session_count, lastStartedAt: r.last_started_at }));
+  }
+
+  /** Completed sets of an exercise with their session's start time, for progress charts. */
+  async getExerciseProgressSets(exerciseId: string): Promise<ProgressSetInput[]> {
+    const rows = await this.db.getAllAsync<{
+      session_id: string;
+      started_at: string;
+      set_type: SetType;
+      weight_kg: number | null;
+      reps: number | null;
+      duration_seconds: number | null;
+    }>(
+      `SELECT s.id AS session_id, s.started_at, ws.set_type, ws.weight_kg, ws.reps, ws.duration_seconds
+       FROM workout_sets ws
+       JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+       JOIN workout_sessions s ON s.id = we.session_id
+       WHERE we.exercise_id = ? AND s.status = 'completed'
+         AND s.deleted_at IS NULL AND we.deleted_at IS NULL AND ws.deleted_at IS NULL
+         AND ws.completed = 1
+       ORDER BY s.started_at ASC, ws.position ASC`,
+      [exerciseId],
+    );
+    return rows.map((r) => ({
+      sessionId: r.session_id,
+      sessionStartedAt: r.started_at,
+      setType: r.set_type,
+      weightKg: r.weight_kg,
+      reps: r.reps,
+      durationSeconds: r.duration_seconds,
     }));
   }
 
