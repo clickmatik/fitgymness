@@ -261,6 +261,36 @@ describe('WorkoutRepository', () => {
     db.close();
   });
 
+  it('returns completed sessions and done sets for statistics, optionally since a date', async () => {
+    const { db, repo, advance } = setup();
+    await migrate(db);
+    const s1 = await repo.startSession('A');
+    const we1 = await repo.addExercise(s1.id, 'barbell_bench_press');
+    const done = await repo.addSet(we1, { weightKg: 80, reps: 5 });
+    await repo.updateSet(done, { completed: true });
+    await repo.addSet(we1); // not done
+    await repo.finishSession(s1.id);
+    advance(3 * 24 * 3600 * 1000);
+    const cutoff = new Date(Date.parse('2026-12-01T10:00:00.000Z') + 2 * 24 * 3600 * 1000).toISOString();
+    const s2 = await repo.startSession('B');
+    const we2 = await repo.addExercise(s2.id, 'barbell_row');
+    await repo.updateSet(await repo.addSet(we2, { weightKg: 60, reps: 8 }), { completed: true });
+    await repo.finishSession(s2.id);
+    const s3 = await repo.startSession('Discarded');
+    await repo.discardSession(s3.id);
+
+    const all = await repo.getStatsData(null);
+    expect(all.sessions.map((s) => s.id)).toEqual([s1.id, s2.id]);
+    expect(all.sets.map((s) => [s.exerciseId, s.weightKg, s.completed])).toEqual([
+      ['barbell_bench_press', 80, true],
+      ['barbell_row', 60, true],
+    ]);
+    const recent = await repo.getStatsData(cutoff);
+    expect(recent.sessions.map((s) => s.id)).toEqual([s2.id]);
+    expect(recent.sets).toHaveLength(1);
+    db.close();
+  });
+
   it('rejects invalid values at the database level', async () => {
     const { db, repo } = setup();
     await migrate(db);

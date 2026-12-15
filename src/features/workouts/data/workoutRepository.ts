@@ -4,6 +4,7 @@ import { nowIso as defaultNowIso } from '@/lib/time';
 
 import type { ProgressSetInput } from '../domain/progress';
 import { nextSide } from '../domain/sides';
+import type { StatsSession, StatsSet } from '../domain/stats';
 import type {
   HistoricalSet,
   SetSide,
@@ -522,6 +523,44 @@ export class WorkoutRepository {
       reps: r.reps,
       durationSeconds: r.duration_seconds,
     }));
+  }
+
+  /** Completed sessions and their sets since `sinceIso` (all time when null), for statistics. */
+  async getStatsData(sinceIso: string | null): Promise<{ sessions: StatsSession[]; sets: StatsSet[] }> {
+    const since = sinceIso ?? '';
+    const sessions = await this.db.getAllAsync<{ id: string; started_at: string; ended_at: string | null }>(
+      `SELECT id, started_at, ended_at FROM workout_sessions
+       WHERE status = 'completed' AND deleted_at IS NULL AND started_at >= ?
+       ORDER BY started_at ASC`,
+      [since],
+    );
+    const sets = await this.db.getAllAsync<{
+      session_id: string;
+      exercise_id: string;
+      set_type: SetType;
+      weight_kg: number | null;
+      reps: number | null;
+      completed: number;
+    }>(
+      `SELECT we.session_id, we.exercise_id, ws.set_type, ws.weight_kg, ws.reps, ws.completed
+       FROM workout_sets ws
+       JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+       JOIN workout_sessions s ON s.id = we.session_id
+       WHERE s.status = 'completed' AND s.deleted_at IS NULL AND we.deleted_at IS NULL AND ws.deleted_at IS NULL
+         AND ws.completed = 1 AND s.started_at >= ?`,
+      [since],
+    );
+    return {
+      sessions: sessions.map((s) => ({ id: s.id, startedAt: s.started_at, endedAt: s.ended_at })),
+      sets: sets.map((r) => ({
+        sessionId: r.session_id,
+        exerciseId: r.exercise_id,
+        setType: r.set_type,
+        weightKg: r.weight_kg,
+        reps: r.reps,
+        completed: r.completed === 1,
+      })),
+    };
   }
 
   /** Sets (by position) from the most recent completed session that included this exercise. */

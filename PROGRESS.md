@@ -557,3 +557,16 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Applied to the hosted project (Session 23)
 - `20261215000008` applied via `Supabase apply` (run 49650124208) after founder approval: schema check all ok, including `col:workout_sets.side` and `col:custom_exercises.unilateral`; advisors only the intended `delete_my_account()` warning. Sync from this app version is unblocked.
+
+## Session 24 — 2026-12-15 — Basic statistics
+
+### Completed
+- Fix: the Progress tab totals ("Entrenos", "Series", "Volumen total") only counted the last 30 workouts (the history list). They now come from every completed workout on the device for the chosen period.
+- Domain (`workouts/domain/stats.ts`, pure, `now` injected, Monday-based local weeks): totals, total and average duration (workouts without an end time are left out of the average, never invented), "weeks trained N of M" (consistency without streaks, per the no-guilt principle), weekly buckets including empty weeks (chart capped at 26 weeks, totals never capped), sets per primary muscle (a set counts once for each primary muscle; warm-ups and unfinished sets excluded; sets of exercises unknown on the device are reported, not dropped silently).
+- Repository `getStatsData(since)`; hook `useTrainingStats(period)` recomputed when history or custom exercises change.
+- Progress tab "Resumen": period selector (4 semanas / 12 semanas / Todo), totals card, "Por semana" bar chart with a Entrenos / Volumen toggle (one measure at a time: no dual axis), "Series por músculo" horizontal bars (one hue, values in text ink), screen-reader summaries for both charts, empty and error states.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 286 passed, 2 skipped (new: stats domain 5, repository stats query 1).
+- Web E2E (scratchpad `e2e-stats.js`): empty state → bench 80×5 ×2 and walking lunge 20×12 ×2 → 4 weeks: 2 workouts, 4 sets, 1280 kg, "1 de 4" weeks; chart summary "… 14 dic: 2", volume "14 dic: 1280 kg"; muscles Pecho 2, Glúteos 2, Cuádriceps 2; "Todo" → "1 de 1"; 0 console errors, 0 external requests.
+- No server or schema change. **Not tested:** on a phone.

@@ -2,16 +2,16 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, FeatureRow, SectionHeader, Stat, TabScreen } from '@/components/ui';
+import { AppText, Card, FeatureRow, SectionHeader, TabScreen } from '@/components/ui';
 import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { RecordCard } from '@/features/workouts/components/RecordCard';
+import { TrainingStatsSection } from '@/features/workouts/components/TrainingStatsSection';
 import { TrainedExerciseList } from '@/features/workouts/components/TrainedExerciseList';
 import { SessionHistoryList } from '@/features/workouts/components/SessionHistoryList';
 import { useRecentRecords, useTrainedExercises } from '@/features/workouts/state/useExerciseProgress';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
-import { formatWeight } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function ProgressScreen() {
@@ -22,18 +22,13 @@ export default function ProgressScreen() {
   const dateFmt = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' });
   const history = useWorkoutStore((s) => s.history);
   const unit = useSettingsStore((s) => s.weightUnit);
-  const totalVolume = history.reduce((sum, s) => sum + s.volumeKg, 0);
   const trained = useTrainedExercises();
-  const totalSets = history.reduce((sum, s) => sum + s.setCount, 0);
 
   return (
     <TabScreen title={t('progress.title')}>
-      {/* Real data from local workout history (last 30 sessions). */}
-      <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
-        <Stat label={t('progress.workoutsLogged')} value={String(history.length)} />
-        <Stat label={t('progress.setsLogged')} value={String(totalSets)} />
-        <Stat label={t('progress.totalVolume')} value={formatWeight(totalVolume, unit)} unit={unit} />
-      </Card>
+      {/* Real data from every completed workout on this device, for the chosen period. */}
+      <SectionHeader title={t('stats.summary')} />
+      <TrainingStatsSection />
 
       <SectionHeader title={t('records.recentTitle')} />
       {recent.error ? (

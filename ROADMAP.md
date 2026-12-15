@@ -56,7 +56,7 @@ _Last updated: 2026-12-15 (session 5)._
 | Nutritional calculator (BMR/TDEE/macros, safety floors) | Tested (reference-value domain tests + web E2E; inputs/targets local-only; **professional nutrition review pending before release**) | P0 | profile | Reference-value tests. |
 | Daily targets in the diary (progress bars, remaining, manual adjustment) | Tested (web E2E) | P0 | calculator | — |
 | Calculator inputs/targets sync (server table + explicit health-data consent) | Planned | P1 | legal review | Same values on every device. |
-| Basic statistics | In progress (totals + history list) | P1 | — | — |
+| Basic statistics (period 4 weeks / 12 weeks / all: workouts, sets, volume, total and average time, weeks trained; weekly bars for workouts or volume; sets per primary muscle) | Tested (domain + repository tests, web E2E; not tested on a phone) | P1 | — | Real totals over all completed workouts; no streaks; no fabricated values. |
 | Per-exercise progress (e1RM / top weight / volume / reps / duration per session, bar chart, change since first session) | Tested (domain + repository tests, web E2E) | P1 | workouts | Local data only; no fabricated values. |
 | Secure sync — push (outbox, idempotent upserts, account ownership guard) | Tested (engine tests, RLS suite, API integration test on PostgREST) | P0 | hosted project | No duplicates after retries; conflict tests. |
 | Secure sync — pull / restore on a new device (workouts, routines; LWW, keyset paging, overlap window) | Tested (engine tests + API integration test on PostgREST/PostgreSQL with RLS; not yet on hosted Supabase) | P0 | push | Data appears on second device. |
