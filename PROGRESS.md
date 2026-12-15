@@ -407,6 +407,8 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - Web E2E (scratchpad `e2e-basicfoods.js`): tab → search "arroz cocido" (3 cooked rices) → prefill 155/3,31/33,2/0,7 → grams required → 200 g = 310 kcal → saved; tomato shows "G < 0,5 g" and the counted-as-0 note; editing fat → manual note, restoring → Ciqual again; English query works; CSV has `Código Ciqual` 9104/20385; **0 requests leave the device**; 0 console errors.
 - **Not tested:** on a phone.
 
+### Applied to the hosted project
+- `20261215000004` applied via `Supabase apply` after founder approval: recorded in the remote history, schema check all ok, advisors only the intended `delete_my_account()` warning.
+
 ### Pending
-- **Apply `20261215000004` to the hosted project** (approval-gated workflow). Until then, syncing a Ciqual entry fails (rows stay pending on the device, nothing is lost).
 - Professional review of the Spanish names and of the selection; more foods can be added by editing `selection.tsv` and re-running `build.py`.
