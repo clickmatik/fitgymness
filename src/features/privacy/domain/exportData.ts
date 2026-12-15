@@ -1,0 +1,320 @@
+/**
+ * Personal data export (GDPR access + portability). Pure: turns the rows and
+ * stored preferences gathered by the state layer into one self-describing,
+ * machine-readable JSON document. No React, no I/O.
+ *
+ * Units are explicit in field names (kg, g, kcal, seconds, meters) and never
+ * converted to the user's display unit, so the file stays unambiguous.
+ */
+
+export const EXPORT_FORMAT = 'fitgymness-export';
+export const EXPORT_VERSION = 1;
+
+// Raw on-device rows (snake_case, as stored in SQLite). Deleted rows are excluded by the reader.
+export interface SessionRow {
+  id: string;
+  name: string;
+  status: string;
+  started_at: string;
+  ended_at: string | null;
+  notes: string;
+  routine_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface WorkoutExerciseRow {
+  id: string;
+  session_id: string;
+  exercise_id: string;
+  position: number;
+  notes: string;
+}
+export interface SetRow {
+  id: string;
+  workout_exercise_id: string;
+  position: number;
+  set_type: string;
+  weight_kg: number | null;
+  reps: number | null;
+  duration_seconds: number | null;
+  distance_meters: number | null;
+  rir: number | null;
+  rpe: number | null;
+  completed: number;
+  completed_at: string | null;
+}
+export interface RoutineRow {
+  id: string;
+  name: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+export interface RoutineExerciseRow {
+  id: string;
+  routine_id: string;
+  exercise_id: string;
+  position: number;
+  target_sets: number;
+  rep_min: number | null;
+  rep_max: number | null;
+  rest_seconds: number | null;
+  notes: string;
+}
+export interface DiaryRow {
+  id: string;
+  entry_date: string;
+  meal: string;
+  name: string;
+  amount_g: number | null;
+  kcal: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  source: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExportRows {
+  sessions: SessionRow[];
+  workoutExercises: WorkoutExerciseRow[];
+  sets: SetRow[];
+  routines: RoutineRow[];
+  routineExercises: RoutineExerciseRow[];
+  diary: DiaryRow[];
+}
+
+export interface ExportInput {
+  exportedAt: string;
+  appVersion: string | null;
+  /** Human-readable explanation, in the user's language. */
+  about: string;
+  account: { userId: string; email: string | null } | null;
+  /** Already reduced to plain data (no functions, no sync bookkeeping). */
+  profile: Record<string, unknown>;
+  settings: Record<string, unknown>;
+  nutritionGoals: Record<string, unknown>;
+  rows: ExportRows;
+  /** Catalog name for an exercise id in the user's language, or null if unknown. */
+  exerciseName: (exerciseId: string) => string | null;
+}
+
+export interface ExportedSet {
+  position: number;
+  type: string;
+  weightKg: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+  rir: number | null;
+  rpe: number | null;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export interface FitgymnessExport {
+  format: typeof EXPORT_FORMAT;
+  version: typeof EXPORT_VERSION;
+  exportedAt: string;
+  appVersion: string | null;
+  about: string;
+  account: { userId: string; email: string | null } | null;
+  profile: Record<string, unknown>;
+  settings: Record<string, unknown>;
+  nutritionGoals: Record<string, unknown>;
+  workouts: {
+    id: string;
+    name: string;
+    status: string;
+    startedAt: string;
+    endedAt: string | null;
+    notes: string;
+    routineId: string | null;
+    createdAt: string;
+    updatedAt: string;
+    exercises: { id: string; exerciseId: string; exerciseName: string | null; position: number; notes: string; sets: ExportedSet[] }[];
+  }[];
+  routines: {
+    id: string;
+    name: string;
+    notes: string;
+    createdAt: string;
+    updatedAt: string;
+    exercises: {
+      id: string;
+      exerciseId: string;
+      exerciseName: string | null;
+      position: number;
+      targetSets: number;
+      repMin: number | null;
+      repMax: number | null;
+      restSeconds: number | null;
+      notes: string;
+    }[];
+  }[];
+  nutritionDiary: {
+    id: string;
+    date: string;
+    meal: string;
+    name: string;
+    amountG: number | null;
+    kcal: number | null;
+    proteinG: number | null;
+    carbsG: number | null;
+    fatG: number | null;
+    source: string;
+    createdAt: string;
+    updatedAt: string;
+  }[];
+}
+
+function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const list = map.get(k);
+    if (list) list.push(item);
+    else map.set(k, [item]);
+  }
+  return map;
+}
+
+const byPosition = (a: { position: number; id: string }, b: { position: number; id: string }) => a.position - b.position || a.id.localeCompare(b.id);
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Builds the export document. Children are nested under their parent; a child
+ * whose parent is not in the input (e.g. parent deleted) is left out.
+ * Order: workouts by start time, routines by creation, diary by date then creation.
+ */
+export function buildExport(input: ExportInput): FitgymnessExport {
+  const { rows } = input;
+  const setsByExercise = groupBy(rows.sets, (s) => s.workout_exercise_id);
+  const exercisesBySession = groupBy(rows.workoutExercises, (e) => e.session_id);
+  const exercisesByRoutine = groupBy(rows.routineExercises, (e) => e.routine_id);
+
+  const workouts = [...rows.sessions]
+    .sort((a, b) => byText(a.started_at, b.started_at) || byText(a.id, b.id))
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      status: s.status,
+      startedAt: s.started_at,
+      endedAt: s.ended_at,
+      notes: s.notes,
+      routineId: s.routine_id,
+      createdAt: s.created_at,
+      updatedAt: s.updated_at,
+      exercises: [...(exercisesBySession.get(s.id) ?? [])].sort(byPosition).map((e) => ({
+        id: e.id,
+        exerciseId: e.exercise_id,
+        exerciseName: input.exerciseName(e.exercise_id),
+        position: e.position,
+        notes: e.notes,
+        sets: [...(setsByExercise.get(e.id) ?? [])].sort(byPosition).map(
+          (set): ExportedSet => ({
+            position: set.position,
+            type: set.set_type,
+            weightKg: set.weight_kg,
+            reps: set.reps,
+            durationSeconds: set.duration_seconds,
+            distanceMeters: set.distance_meters,
+            rir: set.rir,
+            rpe: set.rpe,
+            completed: set.completed === 1,
+            completedAt: set.completed_at,
+          }),
+        ),
+      })),
+    }));
+
+  const routines = [...rows.routines]
+    .sort((a, b) => byText(a.created_at, b.created_at) || byText(a.id, b.id))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      notes: r.notes,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      exercises: [...(exercisesByRoutine.get(r.id) ?? [])].sort(byPosition).map((e) => ({
+        id: e.id,
+        exerciseId: e.exercise_id,
+        exerciseName: input.exerciseName(e.exercise_id),
+        position: e.position,
+        targetSets: e.target_sets,
+        repMin: e.rep_min,
+        repMax: e.rep_max,
+        restSeconds: e.rest_seconds,
+        notes: e.notes,
+      })),
+    }));
+
+  const nutritionDiary = [...rows.diary]
+    .sort((a, b) => byText(a.entry_date, b.entry_date) || byText(a.created_at, b.created_at) || byText(a.id, b.id))
+    .map((d) => ({
+      id: d.id,
+      date: d.entry_date,
+      meal: d.meal,
+      name: d.name,
+      amountG: d.amount_g,
+      kcal: d.kcal,
+      proteinG: d.protein_g,
+      carbsG: d.carbs_g,
+      fatG: d.fat_g,
+      source: d.source,
+      createdAt: d.created_at,
+      updatedAt: d.updated_at,
+    }));
+
+  return {
+    format: EXPORT_FORMAT,
+    version: EXPORT_VERSION,
+    exportedAt: input.exportedAt,
+    appVersion: input.appVersion,
+    about: input.about,
+    account: input.account,
+    profile: input.profile,
+    settings: input.settings,
+    nutritionGoals: input.nutritionGoals,
+    workouts,
+    routines,
+    nutritionDiary,
+  };
+}
+
+export interface ExportSummary {
+  workouts: number;
+  sets: number;
+  routines: number;
+  diaryEntries: number;
+}
+
+export function summarizeExport(data: FitgymnessExport): ExportSummary {
+  return {
+    workouts: data.workouts.length,
+    sets: data.workouts.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets.length, 0), 0),
+    routines: data.routines.length,
+    diaryEntries: data.nutritionDiary.length,
+  };
+}
+
+export function serializeExport(data: FitgymnessExport): string {
+  return `${JSON.stringify(data, null, 2)}\n`;
+}
+
+/** `fitgymness-export-YYYY-MM-DD.json`, using the device's local date. */
+export function exportFileName(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `fitgymness-export-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
+}
+
+/** Copies only the listed keys whose values are plain data (drops functions and unknown keys). */
+export function pickPlainData<T extends object>(source: T, keys: readonly (keyof T & string)[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value !== 'function' && value !== undefined) out[key] = value;
+  }
+  return out;
+}

@@ -298,3 +298,22 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Applied to the hosted project
 - `Supabase apply` (`mode=apply`) ran after the founder's approval in the `supabase-production` environment (required reviewer now set). `20261215000002` is recorded in the remote history; dry run: "Remote database is up to date"; schema check all `ok`; security advisors now report only the intended `delete_my_account()` warning.
+
+## Session 12 — 2026-12-15 — Personal data export (GDPR access/portability)
+
+### Completed
+- Settings → Privacy → "Exportar mis datos" opens `/data-export`: what is included, health-data warning, what the server also stores, "Crear archivo".
+- `src/features/privacy/domain/exportData.ts` (pure): `buildExport` (self-describing JSON `fitgymness-export` v1; workouts → exercises (with catalog name) → sets, routines → exercises, diary; canonical units kg/g/kcal/s; null = not entered; orphans dropped), `summarizeExport`, `serializeExport`, `exportFileName` (local date), `pickPlainData` (no functions / sync bookkeeping).
+- `data/exportRepository.ts`: reads all non-deleted rows of the 6 local tables. `data/exportFile.ts` (native: `expo-file-system` `File`/`Paths.cache` + `expo-sharing` share sheet, temp file deleted afterwards) and `exportFile.web.ts` (Blob download).
+- `state/useDataExport.ts`: gathers rows + profile/settings/nutrition-goals stores + signed-in account id/email; never logs contents.
+- Dependencies: `expo-file-system ~58.0.18`, `expo-sharing ~58.0.24` (Expo SDK versions, both in Expo Go). The `expo-sharing` config plugin added by `expo install` was removed: it only configures receiving shares (disabled by default).
+- Privacy card copy updated (accounts and deletion exist now).
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest pass (144 passed, 2 skipped); new `exportData.test.ts` (9) and `exportRepository.test.ts` (1).
+- Web E2E (Playwright, scratchpad `e2e-export.js`): onboarding → workout (bench 80 kg × 8) → 2 diary entries, 1 deleted → export downloads `fitgymness-export-2026-12-15.json`; JSON has the workout with Spanish exercise name, only the kept diary entry, profile/settings, no sync fields; status line counts correct; 0 console errors.
+- Not tested: native share sheet on a device.
+
+### Known gaps / planned
+- Export is built from the device. Server-only records (consent audit trail rows, account creation date) are not included; a server-side export (Edge Function) is planned. Soft-deleted rows kept as sync tombstones are not exported; retention/purge policy still planned.
+- CSV export (spreadsheet-friendly) planned.

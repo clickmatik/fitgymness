@@ -1,0 +1,126 @@
+import { buildExport, EXPORT_FORMAT, EXPORT_VERSION, exportFileName, pickPlainData, serializeExport, summarizeExport, type ExportInput, type ExportRows } from '../exportData';
+
+const T = '2026-12-15T10:00:00.000Z';
+
+function rows(): ExportRows {
+  return {
+    sessions: [
+      { id: 's2', name: 'Pierna', status: 'completed', started_at: '2026-12-14T09:00:00.000Z', ended_at: '2026-12-14T10:00:00.000Z', notes: '', routine_id: 'r1', created_at: T, updated_at: T },
+      { id: 's1', name: 'Pecho', status: 'completed', started_at: '2026-12-10T09:00:00.000Z', ended_at: null, notes: 'ok', routine_id: null, created_at: T, updated_at: T },
+    ],
+    workoutExercises: [
+      { id: 'we2', session_id: 's1', exercise_id: 'push_up', position: 1, notes: '' },
+      { id: 'we1', session_id: 's1', exercise_id: 'barbell_bench_press', position: 0, notes: '' },
+      { id: 'orphan', session_id: 'deleted-session', exercise_id: 'push_up', position: 0, notes: '' },
+    ],
+    sets: [
+      { id: 'x2', workout_exercise_id: 'we1', position: 1, set_type: 'working', weight_kg: 82.5, reps: 5, duration_seconds: null, distance_meters: null, rir: 1, rpe: null, completed: 1, completed_at: T },
+      { id: 'x1', workout_exercise_id: 'we1', position: 0, set_type: 'warmup', weight_kg: 40, reps: 10, duration_seconds: null, distance_meters: null, rir: null, rpe: null, completed: 0, completed_at: null },
+      { id: 'x3', workout_exercise_id: 'orphan', position: 0, set_type: 'working', weight_kg: null, reps: 12, duration_seconds: null, distance_meters: null, rir: null, rpe: null, completed: 1, completed_at: T },
+    ],
+    routines: [{ id: 'r1', name: 'Pierna A', notes: '', created_at: T, updated_at: T }],
+    routineExercises: [{ id: 're1', routine_id: 'r1', exercise_id: 'unknown_id', position: 0, target_sets: 3, rep_min: 8, rep_max: 12, rest_seconds: 120, notes: '' }],
+    diary: [
+      { id: 'd2', entry_date: '2026-12-15', meal: 'lunch', name: 'Arroz', amount_g: 150, kcal: 195, protein_g: 4, carbs_g: 42, fat_g: 0.4, source: 'manual', created_at: '2026-12-15T13:00:00.000Z', updated_at: T },
+      { id: 'd1', entry_date: '2026-12-14', meal: 'snack', name: 'Manzana', amount_g: null, kcal: null, protein_g: null, carbs_g: null, fat_g: null, source: 'manual', created_at: '2026-12-15T20:00:00.000Z', updated_at: T },
+    ],
+  };
+}
+
+function input(overrides: Partial<ExportInput> = {}): ExportInput {
+  return {
+    exportedAt: T,
+    appVersion: '1.0.0',
+    about: 'about',
+    account: { userId: 'u1', email: 'a@example.test' },
+    profile: { birthDate: '1990-01-01' },
+    settings: { weightUnit: 'lb' },
+    nutritionGoals: { targets: null },
+    rows: rows(),
+    exerciseName: (id) => (id === 'barbell_bench_press' ? 'Press de banca con barra' : id === 'push_up' ? 'Flexiones' : null),
+    ...overrides,
+  };
+}
+
+describe('buildExport', () => {
+  it('is self-describing and keeps account, profile, settings and goals', () => {
+    const data = buildExport(input());
+    expect(data).toMatchObject({
+      format: EXPORT_FORMAT,
+      version: EXPORT_VERSION,
+      exportedAt: T,
+      appVersion: '1.0.0',
+      account: { userId: 'u1', email: 'a@example.test' },
+      profile: { birthDate: '1990-01-01' },
+      settings: { weightUnit: 'lb' },
+      nutritionGoals: { targets: null },
+    });
+    expect(buildExport(input({ account: null })).account).toBeNull();
+  });
+
+  it('nests exercises and sets under workouts in order, with catalog names, and drops orphans', () => {
+    const { workouts } = buildExport(input());
+    expect(workouts.map((w) => w.id)).toEqual(['s1', 's2']); // by start time
+    const [chest] = workouts;
+    expect(chest?.exercises.map((e) => [e.exerciseId, e.exerciseName])).toEqual([
+      ['barbell_bench_press', 'Press de banca con barra'],
+      ['push_up', 'Flexiones'],
+    ]);
+    expect(chest?.exercises[0]?.sets).toEqual([
+      { position: 0, type: 'warmup', weightKg: 40, reps: 10, durationSeconds: null, distanceMeters: null, rir: null, rpe: null, completed: false, completedAt: null },
+      { position: 1, type: 'working', weightKg: 82.5, reps: 5, durationSeconds: null, distanceMeters: null, rir: 1, rpe: null, completed: true, completedAt: T },
+    ]);
+    expect(workouts[1]?.exercises).toEqual([]);
+    expect(JSON.stringify(workouts)).not.toContain('orphan');
+  });
+
+  it('keeps weights in kg whatever the display unit', () => {
+    const data = buildExport(input({ settings: { weightUnit: 'lb' } }));
+    expect(data.workouts[0]?.exercises[0]?.sets[1]?.weightKg).toBe(82.5);
+  });
+
+  it('exports routines (unknown exercise ids keep the id, name null) and the diary by date, unknown nutrients stay null', () => {
+    const data = buildExport(input());
+    expect(data.routines[0]).toMatchObject({ id: 'r1', exercises: [{ exerciseId: 'unknown_id', exerciseName: null, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 120 }] });
+    expect(data.nutritionDiary.map((d) => d.id)).toEqual(['d1', 'd2']);
+    expect(data.nutritionDiary[0]).toMatchObject({ date: '2026-12-14', kcal: null, proteinG: null, amountG: null });
+    expect(data.nutritionDiary[1]).toMatchObject({ amountG: 150, kcal: 195, carbsG: 42, fatG: 0.4 });
+  });
+
+  it('does not leak sync bookkeeping columns', () => {
+    const text = serializeExport(buildExport(input()));
+    expect(text).not.toMatch(/sync_status|deleted_at|server_updated_at/);
+  });
+});
+
+describe('summarizeExport / serializeExport', () => {
+  it('counts what was exported', () => {
+    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2 });
+  });
+
+  it('round-trips through JSON', () => {
+    const data = buildExport(input());
+    const text = serializeExport(data);
+    expect(text.endsWith('\n')).toBe(true);
+    expect(JSON.parse(text)).toEqual(data);
+  });
+
+  it('handles an empty device', () => {
+    const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [] };
+    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0 });
+  });
+});
+
+describe('exportFileName', () => {
+  it('uses the local date, zero-padded', () => {
+    expect(exportFileName(new Date(2026, 0, 5, 23, 59))).toBe('fitgymness-export-2026-01-05.json');
+    expect(exportFileName(new Date(2026, 11, 15, 0, 1))).toBe('fitgymness-export-2026-12-15.json');
+  });
+});
+
+describe('pickPlainData', () => {
+  it('keeps listed plain values and drops functions and undefined', () => {
+    const store = { a: 1, b: null, c: { x: 1 }, fn: () => 1, u: undefined, secret: 'no' };
+    expect(pickPlainData(store, ['a', 'b', 'c', 'fn', 'u'])).toEqual({ a: 1, b: null, c: { x: 1 } });
+  });
+});

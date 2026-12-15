@@ -1,0 +1,41 @@
+import type { Db } from '@/db/types';
+
+import type { DiaryRow, ExportRows, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
+
+/** Reads every non-deleted personal record stored on this device, for the data export. */
+export class ExportRepository {
+  constructor(private readonly db: Db) {}
+
+  async readAll(): Promise<ExportRows> {
+    const db = this.db;
+    const [sessions, workoutExercises, sets, routines, routineExercises, diary] = await Promise.all([
+      db.getAllAsync<SessionRow>(
+        `SELECT id, name, status, started_at, ended_at, notes, routine_id, created_at, updated_at
+           FROM workout_sessions WHERE deleted_at IS NULL`,
+        [],
+      ),
+      db.getAllAsync<WorkoutExerciseRow>(
+        `SELECT id, session_id, exercise_id, position, notes FROM workout_exercises WHERE deleted_at IS NULL`,
+        [],
+      ),
+      db.getAllAsync<SetRow>(
+        `SELECT id, workout_exercise_id, position, set_type, weight_kg, reps, duration_seconds, distance_meters,
+                rir, rpe, completed, completed_at
+           FROM workout_sets WHERE deleted_at IS NULL`,
+        [],
+      ),
+      db.getAllAsync<RoutineRow>(`SELECT id, name, notes, created_at, updated_at FROM routines WHERE deleted_at IS NULL`, []),
+      db.getAllAsync<RoutineExerciseRow>(
+        `SELECT id, routine_id, exercise_id, position, target_sets, rep_min, rep_max, rest_seconds, notes
+           FROM routine_exercises WHERE deleted_at IS NULL`,
+        [],
+      ),
+      db.getAllAsync<DiaryRow>(
+        `SELECT id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, created_at, updated_at
+           FROM diary_entries WHERE deleted_at IS NULL`,
+        [],
+      ),
+    ]);
+    return { sessions, workoutExercises, sets, routines, routineExercises, diary };
+  }
+}

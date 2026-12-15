@@ -103,6 +103,12 @@ export default function SettingsScreen() {
         <AppText variant="body" tone="secondary">
           {t('settings.privacyBody')}
         </AppText>
+        <FeatureRow
+          icon="download-outline"
+          title={t('privacy.export.settingsRow')}
+          description={t('privacy.export.settingsRowDesc')}
+          onPress={() => router.push('/data-export')}
+        />
       </Card>
 
       <AppText variant="caption" tone="secondary" align="center" style={{ marginTop: spacing.xxl, color: colors.textSecondary }}>
