@@ -265,6 +265,31 @@ begin
   end loop;
 end $$;
 
+-- 9f. Diary sources: Ciqual rows carry a numeric food code
+begin;
+select pg_temp.as_user(:alice);
+insert into public.diary_entries (id, entry_date, meal, name, amount_g, kcal, source, external_id, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000022', '2026-12-16', 'lunch', 'Pechuga de pollo', 150, 165, 'ciqual', '36017', now(), now());
+commit;
+select pg_temp.check((select source || ':' || external_id from public.diary_entries where id = 'aaaaaaaa-0000-0000-0000-000000000022') = 'ciqual:36017', 'ciqual entry stored with food code');
+do $$
+declare bad record;
+begin
+  for bad in select * from (values
+      ('ciqual', null::text, 'ciqual without code'),
+      ('ciqual', '36a17', 'non-numeric ciqual code'),
+      ('ciqual', '1234567', 'too long ciqual code')) as v(src, ext, label)
+  loop
+    begin
+      insert into public.diary_entries (id, user_id, entry_date, meal, name, source, external_id, created_at, updated_at)
+        values (gen_random_uuid(), (select id from auth.users limit 1), '2026-12-16', 'lunch', 'Bad', bad.src, bad.ext, now(), now());
+      raise exception 'FAILED: % accepted', bad.label;
+    exception when check_violation then
+      raise notice 'ok - % rejected', bad.label;
+    end;
+  end loop;
+end $$;
+
 -- 9d. The sign-up trigger function is not callable through the API
 do $$
 declare r text;

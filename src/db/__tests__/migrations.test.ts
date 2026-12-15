@@ -50,3 +50,34 @@ describe('migration 5 (diary sources)', () => {
     await expect(ins('bad5', 'ai', null)).rejects.toThrow(/CHECK/);
   });
 });
+
+describe('migration 6 (Ciqual source)', () => {
+  it('keeps Open Food Facts rows with their barcode', async () => {
+    const db = createTestDb();
+    await migrateTo(db, 5);
+    await db.runAsync(
+      `INSERT INTO diary_entries (id, entry_date, meal, name, amount_g, kcal, source, external_id, created_at, updated_at, sync_status)
+       VALUES ('o', '2026-12-14', 'lunch', 'Pavo', 100, 89, 'open_food_facts', '8480000057105', ?, ?, 'synced')`,
+      [T, T],
+    );
+    expect(await migrate(db)).toBe(6);
+    const row = await db.getFirstAsync<Record<string, unknown>>(`SELECT * FROM diary_entries WHERE id = 'o'`, []);
+    expect(row).toEqual(expect.objectContaining({ source: 'open_food_facts', external_id: '8480000057105', kcal: 89, sync_status: 'synced' }));
+    const idx = await db.getAllAsync<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'diary_entries' ORDER BY name`, []);
+    expect(idx.map((i) => i.name)).toEqual(['idx_diary_date', 'idx_diary_sync', 'sqlite_autoindex_diary_entries_1']);
+  });
+
+  it('accepts Ciqual rows only with a numeric food code', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const ins = (id: string, ext: string | null) =>
+      db.runAsync(
+        `INSERT INTO diary_entries (id, entry_date, meal, name, source, external_id, created_at, updated_at) VALUES (?, '2026-12-15', 'lunch', 'X', 'ciqual', ?, ?, ?)`,
+        [id, ext, T, T],
+      );
+    await expect(ins('ok', '36017')).resolves.toBeDefined();
+    await expect(ins('bad1', null)).rejects.toThrow(/CHECK/);
+    await expect(ins('bad2', '36a17')).rejects.toThrow(/CHECK/);
+    await expect(ins('bad3', '1234567')).rejects.toThrow(/CHECK/);
+  });
+});
