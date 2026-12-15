@@ -2,7 +2,7 @@ import { parseDecimalInput } from '@/lib/units';
 
 import { entryNameFor, type FoodProduct } from './foodSearch';
 import { LIMITS, scalePer100g } from './nutrients';
-import { MANUAL_ORIGIN, type EntryOrigin, type MealType, type Nutrients } from './types';
+import { MANUAL_ORIGIN, type EntryOrigin, type ExternalSource, type MealType, type Nutrients } from './types';
 
 export type ValueBasis = 'serving' | 'per100g';
 
@@ -96,21 +96,22 @@ export function formFromProduct(product: FoodProduct, meal: MealType): EntryForm
   };
 }
 
-/** The numbers an entry had when it came from Open Food Facts. */
-export interface OffBaseline {
+/** The numbers an entry had when it came from a published source (Open Food Facts or Ciqual). */
+export interface SourceBaseline {
+  source: ExternalSource;
   externalId: string;
   form: EntryFormInput;
 }
 
 /**
- * An entry stays "from Open Food Facts" while its nutrient values are the
+ * An entry stays linked to its source while its nutrient values are the
  * published ones. Name and meal are free; grams are free with per-100 g values
  * (they only scale), but with per-serving values changing grams breaks the link.
  */
-export function originFor(baseline: OffBaseline | null, current: EntryFormInput): EntryOrigin {
+export function originFor(baseline: SourceBaseline | null, current: EntryFormInput): EntryOrigin {
   if (!baseline) return MANUAL_ORIGIN;
   const b = baseline.form;
   const sameNumbers = current.basis === b.basis && (['kcal', 'protein', 'carbs', 'fat'] as const).every((k) => current[k].trim() === b[k].trim());
   const gramsOk = current.basis === 'per100g' || current.grams.trim() === b.grams.trim();
-  return sameNumbers && gramsOk ? { source: 'open_food_facts', externalId: baseline.externalId } : MANUAL_ORIGIN;
+  return sameNumbers && gramsOk ? { source: baseline.source, externalId: baseline.externalId } : MANUAL_ORIGIN;
 }

@@ -109,9 +109,14 @@ d('sync against PostgREST + RLS', () => {
       { name: 'Pechuga de Pavo Cocida 92% (MERCADONA)', meal: 'dinner', amountG: 100, kcal: 89, proteinG: 19.5, carbsG: 0.9, fatG: 1.3 },
       { source: 'open_food_facts', externalId: '8480000057105' },
     );
+    const riceId = await a.diary.add(
+      '2026-12-15',
+      { name: 'Arroz blanco, cocido sin sal', meal: 'lunch', amountG: 200, kcal: 310, proteinG: 6.6, carbsG: 66.4, fatG: 1.4 },
+      { source: 'ciqual', externalId: '9104' },
+    );
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 10, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 11, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -120,13 +125,15 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(10);
+    expect(res.applied).toBe(11);
     expect((await b.diary.listDay('2026-12-15')).map((e) => [e.id, e.name, e.kcal, e.proteinG, e.amountG])).toEqual([
       [oatsId, 'Avena', 233.4, 8.1, 60],
       [appleId, 'Manzana', null, null, null],
       [turkeyId, 'Pechuga de Pavo Cocida 92% (MERCADONA)', 89, 19.5, 100],
+      [riceId, 'Arroz blanco, cocido sin sal', 310, 6.6, 200],
     ]);
     expect((await b.diary.get(turkeyId))?.externalId).toBe('8480000057105');
+    expect(await b.diary.get(riceId)).toMatchObject({ source: 'ciqual', externalId: '9104' });
     expect((await b.diary.get(appleId))).toMatchObject({ source: 'manual', externalId: null });
     const restored = await b.workouts.getSession(s.id);
     expect(restored?.routineId).toBe(routineId);

@@ -70,7 +70,7 @@ describe('foodSearchStore', () => {
     if (!first) throw new Error('fixture');
     useFoodSearchStore.getState().choose(first);
     useFoodSearchStore.getState().choose(first);
-    expect(useFoodSearchStore.getState().pick).toEqual({ product: first, nonce: 2 });
+    expect(useFoodSearchStore.getState().pick).toEqual({ item: { kind: 'off', product: first }, nonce: 2 });
   });
 
   it('rejects misread barcodes without calling Open Food Facts', async () => {
@@ -82,7 +82,7 @@ describe('foodSearchStore', () => {
   it('looks up a valid code, makes it the pick, and serves repeats from cache', async () => {
     const p = await useFoodSearchStore.getState().lookup('8480000057105', 'es');
     expect(p?.code).toBe('8480000057105');
-    expect(useFoodSearchStore.getState().pick?.product.code).toBe('8480000057105');
+    expect(useFoodSearchStore.getState().pick?.item).toEqual(expect.objectContaining({ kind: 'off', product: expect.objectContaining({ code: '8480000057105' }) }));
     await useFoodSearchStore.getState().lookup(' 8480000057105 ', 'es');
     expect(lookups).toEqual(['8480000057105']);
     expect(useFoodSearchStore.getState().pick?.nonce).toBe(2);

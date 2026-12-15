@@ -9,7 +9,7 @@ const labels = { yes: 'Sí', no: 'No' };
 const tr: CsvTranslations = {
   ...labels,
   setHeader: { date: 'Fecha', startedAt: 'Inicio', workout: 'Entrenamiento', exercise: 'Ejercicio', exerciseId: 'ID ejercicio', setNumber: 'Serie', setType: 'Tipo', weightKg: 'Peso (kg)', reps: 'Reps', durationSeconds: 'Duración (s)', distanceMeters: 'Distancia (m)', rir: 'RIR', rpe: 'RPE', completed: 'Hecha' },
-  diaryHeader: { date: 'Fecha', meal: 'Comida', food: 'Alimento', amountG: 'Cantidad (g)', kcal: 'kcal', proteinG: 'Proteína (g)', carbsG: 'Hidratos (g)', fatG: 'Grasa (g)', source: 'Origen', openFoodFactsCode: 'Código Open Food Facts' },
+  diaryHeader: { date: 'Fecha', meal: 'Comida', food: 'Alimento', amountG: 'Cantidad (g)', kcal: 'kcal', proteinG: 'Proteína (g)', carbsG: 'Hidratos (g)', fatG: 'Grasa (g)', source: 'Origen', openFoodFactsCode: 'Código Open Food Facts', ciqualCode: 'Código Ciqual' },
   setType: (s) => ({ warmup: 'Calentamiento', working: 'Efectiva' })[s] ?? s,
   meal: (m) => ({ breakfast: 'Desayuno', dinner: 'Cena' })[m] ?? m,
   source: (s) => (s === 'open_food_facts' ? 'Open Food Facts' : 'Manual'),
@@ -88,8 +88,8 @@ describe('diaryCsv', () => {
     const res = diaryCsv(data(), EN, { ...tr, yes: 'Yes' });
     expect(res.rows).toBe(2);
     const lines = res.text.replace('﻿', '').split('\r\n');
-    expect(lines[1]).toBe('2026-12-14,Desayuno,"Yogur ""griego""",125,129,4.9,4.9,13.5,Open Food Facts,8480000205599');
-    expect(lines[2]).toBe(`2026-12-14,Cena,"'=HYPERLINK(""http://x"")",,,,,,Manual,`);
+    expect(lines[1]).toBe('2026-12-14,Desayuno,"Yogur ""griego""",125,129,4.9,4.9,13.5,Open Food Facts,8480000205599,');
+    expect(lines[2]).toBe(`2026-12-14,Cena,"'=HYPERLINK(""http://x"")",,,,,,Manual,,`);
   });
 });
 

@@ -35,7 +35,7 @@ describe('formFromProduct', () => {
 
 describe('originFor', () => {
   const form = formFromProduct(turkey, 'dinner');
-  const baseline = { externalId: turkey.code, form };
+  const baseline = { source: 'open_food_facts' as const, externalId: turkey.code, form };
   const off = { source: 'open_food_facts', externalId: '8480000057105' };
 
   it('is manual without a product', () => {
@@ -54,9 +54,15 @@ describe('originFor', () => {
 
   it('with per-serving values (editing a saved entry), changing grams breaks the link', () => {
     const saved: EntryFormInput = { ...form, basis: 'serving', grams: '100' };
-    const b = { externalId: turkey.code, form: saved };
+    const b = { source: 'open_food_facts' as const, externalId: turkey.code, form: saved };
     expect(originFor(b, saved)).toEqual(off);
     expect(originFor(b, { ...saved, grams: '200' })).toEqual({ source: 'manual' });
+  });
+
+  it('keeps a Ciqual basic food linked the same way', () => {
+    const ciqual = { source: 'ciqual' as const, externalId: '36017', form };
+    expect(originFor(ciqual, { ...form, grams: '150' })).toEqual({ source: 'ciqual', externalId: '36017' });
+    expect(originFor(ciqual, { ...form, fat: '3' })).toEqual({ source: 'manual' });
   });
 });
 

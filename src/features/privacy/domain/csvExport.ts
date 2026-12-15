@@ -72,7 +72,7 @@ export const SET_COLUMNS = [
   'completed',
 ] as const;
 
-export const DIARY_COLUMNS = ['date', 'meal', 'food', 'amountG', 'kcal', 'proteinG', 'carbsG', 'fatG', 'source', 'openFoodFactsCode'] as const;
+export const DIARY_COLUMNS = ['date', 'meal', 'food', 'amountG', 'kcal', 'proteinG', 'carbsG', 'fatG', 'source', 'openFoodFactsCode', 'ciqualCode'] as const;
 
 export interface CsvTranslations extends CsvLabels {
   /** Column titles in the user's language. */
@@ -132,6 +132,7 @@ export function diaryCsv(data: FitgymnessExport, fmt: CsvFormat, tr: CsvTranslat
     d.fatG,
     tr.source(d.source),
     d.openFoodFactsCode,
+    d.ciqualCode,
   ]);
   return { text: toCsv(DIARY_COLUMNS.map((c) => tr.diaryHeader[c]), rows, fmt, tr), rows: rows.length };
 }

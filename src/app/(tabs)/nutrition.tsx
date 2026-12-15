@@ -18,7 +18,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Nutrition hub: manual food diary (local-first, synced when signed in).
- * Daily targets come from the calculator (local only). Food search/barcode/AI logging are later slices.
+ * Daily targets come from the calculator (local only). Logging from basic foods (Ciqual), Open Food Facts search and barcode; AI logging later.
  */
 export default function NutritionScreen() {
   const { t } = useTranslation();
@@ -68,12 +68,17 @@ export default function NutritionScreen() {
       <SectionHeader title={t('nutrition.logMethods')} />
       <View>
         <FeatureRow
+          icon="leaf-outline"
+          title={t('nutrition.basicFoods.open')}
+          description={t('nutrition.basicFoods.rowDesc')}
+          onPress={() => router.push({ pathname: '/basic-foods', params: { date, meal: mealForTime(new Date()) } })}
+        />
+        <FeatureRow
           icon="search-outline"
           title={t('nutrition.foodSearch.open')}
           description={t('nutrition.foodSearch.rowDesc')}
           onPress={() => router.push({ pathname: '/food-search', params: { date, meal: mealForTime(new Date()) } })}
         />
-        <FeatureRow icon="leaf-outline" title={t('nutrition.search')} description={t('nutrition.searchDesc')} badge={p(1)} />
         <FeatureRow
           icon="barcode-outline"
           title={t('nutrition.barcodeScan.open')}

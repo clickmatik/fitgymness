@@ -1,0 +1,164 @@
+# Curated basic foods from the Anses-Ciqual 2025 table.
+# code	group	state	Spanish name (Fitgymness translation of the official English name)
+# state: raw | cooked | ready (eaten as sold). Values and English names come from the official file via build.py.
+36017	meat	raw	Pechuga de pollo sin piel, cruda
+36018	meat	cooked	Pechuga de pollo sin piel, a la plancha
+36024	meat	raw	Pierna de pollo, solo carne, cruda
+36004	meat	cooked	Pierna de pollo con piel, al horno
+36304	meat	raw	Filete de pavo, crudo
+36306	meat	cooked	Filete de pavo, a la plancha
+6250	meat	raw	Carne picada de vacuno 5 % grasa, cruda
+6251	meat	cooked	Carne picada de vacuno 5 % grasa, cocinada
+6254	meat	raw	Carne picada de vacuno 15 % grasa, cruda
+6255	meat	cooked	Carne picada de vacuno 15 % grasa, cocinada
+6200	meat	cooked	Filete de vacuno, a la plancha
+6110	meat	cooked	Lomo bajo de vacuno, a la plancha
+28302	meat	raw	Lomo de cerdo, crudo
+28451	meat	cooked	Lomo de cerdo, al horno
+28202	meat	cooked	Solomillo de cerdo, asado
+21503	meat	cooked	Pierna de cordero, al horno
+28900	meat	ready	Jamón cocido, calidad extra
+28964	meat	ready	Fiambre de pavo cocido, en lonchas
+28845	meat	ready	Jamón serrano
+26229	fish	cooked	Salmón a la plancha, sin grasa añadida
+26037	fish	ready	Salmón ahumado
+26053	fish	raw	Atún, crudo
+26039	fish	ready	Atún al natural en conserva, escurrido
+26245	fish	ready	Atún en aceite de girasol en conserva, escurrido
+26044	fish	raw	Merluza, cruda
+26120	fish	cooked	Merluza, guisada
+26043	fish	raw	Bacalao fresco, crudo
+26023	fish	cooked	Bacalao fresco, al horno
+26065	fish	raw	Sardina, cruda
+26136	fish	cooked	Sardina a la plancha, sin grasa añadida
+26040	fish	ready	Sardinas en aceite de oliva en conserva, escurridas
+26019	fish	cooked	Caballa, al horno
+27006	fish	cooked	Trucha, al horno
+10021	fish	raw	Gambas o langostinos, crudos
+10007	fish	cooked	Gambas o langostinos, cocidos
+22000	eggs	raw	Huevo, crudo
+22010	eggs	cooked	Huevo duro
+22505	eggs	cooked	Huevo frito, sin grasa añadida
+22502	eggs	cooked	Huevos revueltos, con grasa añadida
+22001	eggs	raw	Clara de huevo, cruda
+22008	eggs	cooked	Clara de huevo, cocida
+19023	dairy	ready	Leche entera UHT
+19041	dairy	ready	Leche semidesnatada UHT
+19050	dairy	ready	Leche desnatada UHT
+19593	dairy	ready	Yogur natural
+19594	dairy	ready	Yogur natural 0 % grasa
+19860	dairy	ready	Yogur griego natural
+19644	dairy	ready	Queso quark natural 0 % grasa
+19646	dairy	ready	Queso quark natural 2-3 % grasa
+19865	dairy	ready	Kéfir de leche
+19590	dairy	ready	Mozzarella de vaca
+12736	dairy	ready	Queso gouda
+12099	dairy	ready	Queso emmental de Saboya
+12726	dairy	ready	Queso cheddar
+18900	dairy	ready	Bebida de soja natural, sin enriquecer
+18899	dairy	ready	Bebida de avena natural, sin azúcar añadido
+9100	cereals	raw	Arroz blanco, crudo
+9104	cereals	cooked	Arroz blanco, cocido sin sal
+9102	cereals	raw	Arroz integral, crudo
+9103	cereals	cooked	Arroz integral, cocido sin sal
+9119	cereals	raw	Arroz basmati, crudo
+9125	cereals	cooked	Arroz basmati, cocido sin sal
+9810	cereals	raw	Pasta seca, cruda
+9811	cereals	cooked	Pasta seca, cocida sin sal
+9870	cereals	raw	Pasta integral, cruda
+9871	cereals	cooked	Pasta integral, cocida sin sal
+32140	cereals	ready	Copos de avena
+9313	cereals	cooked	Copos de avena, cocidos en agua
+9340	cereals	raw	Quinoa, cruda
+9341	cereals	cooked	Quinoa, cocida sin sal
+9683	cereals	cooked	Cuscús, cocido sin sal
+7001	cereals	ready	Pan, barra tipo baguette
+7110	cereals	ready	Pan integral
+7106	cereals	ready	Pan de centeno integral, envasado
+7815	cereals	ready	Tortilla de trigo para wrap
+7352	cereals	ready	Tortitas de arroz inflado integral
+20359	legumes	raw	Lentejas secas, crudas
+20360	legumes	cooked	Lentejas, cocidas en agua
+20516	legumes	raw	Garbanzos secos, crudos
+20507	legumes	cooked	Garbanzos, cocidos en agua
+20532	legumes	ready	Garbanzos en conserva, escurridos
+20525	legumes	raw	Alubias rojas secas, crudas
+20503	legumes	cooked	Alubias rojas, cocidas en agua
+20502	legumes	cooked	Alubias blancas, cocidas en agua
+20511	legumes	ready	Alubias blancas en conserva, escurridas
+20904	legumes	ready	Tofu natural
+4008	tubers	raw	Patata pelada, cruda
+4003	tubers	cooked	Patata, cocida en agua
+4026	tubers	cooked	Patata, al horno
+4101	tubers	raw	Boniato, crudo
+4102	tubers	cooked	Boniato, cocinado
+20057	vegetables	raw	Brócoli, crudo
+20350	vegetables	cooked	Brócoli, cocido en agua
+20059	vegetables	raw	Espinacas, crudas
+20336	vegetables	cooked	Espinacas, cocidas en agua
+20385	vegetables	raw	Tomate, crudo
+20172	vegetables	raw	Tomate cherry, crudo
+20048	vegetables	ready	Tomate pelado en conserva, escurrido
+20031	vegetables	raw	Lechuga, cruda
+20171	vegetables	raw	Lechuga romana, cruda
+20009	vegetables	raw	Zanahoria, cruda
+20034	vegetables	raw	Cebolla, cruda
+20035	vegetables	cooked	Cebolla, cocinada
+20041	vegetables	raw	Pimiento verde, amarillo o rojo, crudo
+19999	vegetables	cooked	Pimiento verde, amarillo o rojo, cocinado
+20020	vegetables	raw	Calabacín con piel, crudo
+20021	vegetables	cooked	Calabacín con piel, cocinado
+20019	vegetables	raw	Pepino con piel, crudo
+20061	vegetables	raw	Judías verdes, crudas
+20030	vegetables	cooked	Judías verdes, cocinadas
+20016	vegetables	raw	Coliflor, cruda
+20017	vegetables	cooked	Coliflor, hervida
+20056	vegetables	raw	Champiñón, crudo
+20053	vegetables	raw	Berenjena, cruda
+20002	vegetables	cooked	Berenjena, cocinada
+20279	vegetables	raw	Espárragos verdes, crudos
+20299	vegetables	cooked	Espárragos verdes, cocidos en agua
+20039	vegetables	raw	Puerro, crudo
+20044	vegetables	raw	Calabaza, cruda
+20066	vegetables	ready	Maíz dulce en conserva, escurrido
+13005	fruit	raw	Plátano
+13039	fruit	raw	Manzana con piel
+13034	fruit	raw	Naranja
+13024	fruit	raw	Mandarina o clementina
+13014	fruit	raw	Fresa
+13021	fruit	raw	Kiwi
+13395	fruit	raw	Uva
+13037	fruit	raw	Pera con piel
+13002	fruit	raw	Piña
+13028	fruit	raw	Arándanos
+13015	fruit	raw	Frambuesas
+13036	fruit	raw	Sandía
+13026	fruit	raw	Melón cantalupo
+13043	fruit	raw	Melocotón con piel
+13008	fruit	raw	Cerezas
+13025	fruit	raw	Mango
+13100	fruit	raw	Ciruela
+13000	fruit	raw	Albaricoque
+13004	fruit	raw	Aguacate
+13011	fruit	ready	Dátiles secos
+13046	fruit	ready	Pasas
+15041	nuts	ready	Almendra pelada, sin sal
+15005	nuts	ready	Nuez
+15001	nuts	ready	Cacahuete, sin sal
+15202	nuts	ready	Crema de cacahuete
+15004	nuts	ready	Avellana, sin sal
+15054	nuts	ready	Anacardo tostado, sin sal
+15044	nuts	ready	Pistacho tostado, sin sal
+15047	nuts	ready	Semillas de chía
+15034	nuts	ready	Semillas de lino
+15203	nuts	ready	Tahini (crema de sésamo)
+17270	fats	ready	Aceite de oliva virgen extra
+17440	fats	ready	Aceite de girasol
+16400	fats	ready	Mantequilla sin sal
+31008	other	ready	Miel
+31016	other	ready	Azúcar blanco
+31074	other	ready	Chocolate negro 70 % cacao
+18100	other	ready	Cacao en polvo sin azúcar
+2070	other	ready	Zumo de naranja 100 %
+18004	other	ready	Café solo, sin azúcar
+25621	other	ready	Hummus envasado

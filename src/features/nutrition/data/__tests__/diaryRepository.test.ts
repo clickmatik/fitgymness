@@ -75,4 +75,13 @@ describe('DiaryRepository', () => {
     const plain = await repo.add('2026-12-15', oats);
     expect(await repo.get(plain)).toMatchObject({ source: 'manual', externalId: null });
   });
+
+  it('stores the Ciqual origin with its food code', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const id = await repo.add('2026-12-15', oats, { source: 'ciqual', externalId: '32140' });
+    expect(await repo.get(id)).toMatchObject({ source: 'ciqual', externalId: '32140' });
+    await repo.update(id, oats, { source: 'manual' });
+    expect(await repo.get(id)).toMatchObject({ source: 'manual', externalId: null });
+  });
 });

@@ -167,6 +167,8 @@ export interface FitgymnessExport {
     source: string;
     /** Barcode of the Open Food Facts product the values came from (data © Open Food Facts contributors, ODbL). */
     openFoodFactsCode: string | null;
+    /** Anses-Ciqual food code the values came from ("Anses. 2025. Ciqual French food composition table"). */
+    ciqualCode: string | null;
     createdAt: string;
     updatedAt: string;
   }[];
@@ -267,6 +269,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       fatG: d.fat_g,
       source: d.source,
       openFoodFactsCode: d.source === 'open_food_facts' ? d.external_id : null,
+      ciqualCode: d.source === 'ciqual' ? d.external_id : null,
       createdAt: d.created_at,
       updatedAt: d.updated_at,
     }));

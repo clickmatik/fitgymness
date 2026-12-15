@@ -37,7 +37,7 @@ function map(r: Row): DiaryEntry {
   };
 }
 
-const externalIdOf = (o: EntryOrigin): string | null => (o.source === 'open_food_facts' ? o.externalId : null);
+const externalIdOf = (o: EntryOrigin): string | null => (o.source === 'manual' ? null : o.externalId);
 
 const SELECT = 'SELECT id, entry_date, meal, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, external_id, created_at FROM diary_entries';
 

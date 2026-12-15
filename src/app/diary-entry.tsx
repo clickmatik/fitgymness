@@ -7,7 +7,8 @@ import { AppText, Button, Chip, SegmentedControl, StackScreen, TextField } from 
 import { entrySummary } from '@/features/nutrition/components/MealSection';
 import { formatAmount } from '@/features/nutrition/components/format';
 import { isDateKey, localDateKey } from '@/features/nutrition/domain/dates';
-import { formFromProduct, numberText, originFor, validateEntryForm, type EntryFormField, type EntryFormInput, type OffBaseline, type ValueBasis } from '@/features/nutrition/domain/entryForm';
+import { CIQUAL_URL, formFromBasicFood, hasBelowLimitValues } from '@/features/nutrition/domain/basicFoods';
+import { formFromProduct, numberText, originFor, validateEntryForm, type EntryFormField, type EntryFormInput, type SourceBaseline, type ValueBasis } from '@/features/nutrition/domain/entryForm';
 import { offProductUrl } from '@/features/nutrition/domain/foodSearch';
 import { kcalFromMacros, kcalLooksInconsistent } from '@/features/nutrition/domain/nutrients';
 import { MEAL_TYPES, type DiaryEntry, type MealType } from '@/features/nutrition/domain/types';
@@ -30,8 +31,8 @@ function formFromEntry(e: DiaryEntry): EntryFormInput {
   };
 }
 
-function baselineFor(e: DiaryEntry, form: EntryFormInput): OffBaseline | null {
-  return e.source === 'open_food_facts' && e.externalId ? { externalId: e.externalId, form } : null;
+function baselineFor(e: DiaryEntry, form: EntryFormInput): SourceBaseline | null {
+  return e.source !== 'manual' && e.externalId ? { source: e.source, externalId: e.externalId, form } : null;
 }
 
 export default function DiaryEntryScreen() {
@@ -49,18 +50,22 @@ export default function DiaryEntryScreen() {
 
   const [form, setForm] = useState<EntryFormInput>({ name: '', meal: initialMeal, basis: 'serving', grams: '', kcal: '', protein: '', carbs: '', fat: '' });
   const [errors, setErrors] = useState<Partial<Record<EntryFormField, string>>>({});
-  // Set when the values came from an Open Food Facts product (search pick or saved entry).
-  const [offBaseline, setOffBaseline] = useState<OffBaseline | null>(null);
+  // Set when the values came from a published source (Open Food Facts product or Ciqual basic food).
+  const [baseline, setBaseline] = useState<SourceBaseline | null>(null);
   const [needsCheck, setNeedsCheck] = useState(false);
+  // A Ciqual food with "traces" or "< x" values (counted as 0).
+  const [belowLimit, setBelowLimit] = useState(false);
   const pick = useFoodSearchStore((s) => s.pick);
   // Picks made before this screen opened are not applied, unless the search screen opened it with one.
   const [appliedNonce, setAppliedNonce] = useState(() => (params.fromSearch === '1' ? 0 : (useFoodSearchStore.getState().pick?.nonce ?? 0)));
   if (pick && pick.nonce !== appliedNonce) {
     setAppliedNonce(pick.nonce);
-    const next = formFromProduct(pick.product, form.meal);
+    const item = pick.item;
+    const next = item.kind === 'off' ? formFromProduct(item.product, form.meal) : formFromBasicFood(item.food, form.meal, i18n.language);
     setForm(next);
-    setOffBaseline({ externalId: pick.product.code, form: next });
-    setNeedsCheck(pick.product.needsCheck);
+    setBaseline(item.kind === 'off' ? { source: 'open_food_facts', externalId: item.product.code, form: next } : { source: 'ciqual', externalId: item.food.code, form: next });
+    setNeedsCheck(item.kind === 'off' && item.product.needsCheck);
+    setBelowLimit(item.kind === 'ciqual' && hasBelowLimitValues(item.food));
     setErrors({});
   }
   const [busy, setBusy] = useState(false);
@@ -74,7 +79,7 @@ export default function DiaryEntryScreen() {
       if (e) {
         const loadedForm = formFromEntry(e);
         setForm(loadedForm);
-        setOffBaseline(baselineFor(e, loadedForm));
+        setBaseline(baselineFor(e, loadedForm));
       }
       setLoaded(true);
     });
@@ -98,10 +103,12 @@ export default function DiaryEntryScreen() {
   };
   const err = (field: EntryFormField) => (errors[field] ? t(`nutrition.entry.errors.${errors[field]}`) : null);
 
-  const origin = originFor(offBaseline, form);
+  const origin = originFor(baseline, form);
   const fromOff = origin.source === 'open_food_facts';
-  // In wellbeing mode numbers are neither shown nor asked for; a product's published values are kept silently.
-  const effective: EntryFormInput = wellbeingMode && !fromOff ? { ...form, basis: 'serving', kcal: '', protein: '', carbs: '', fat: '' } : form;
+  const fromCiqual = origin.source === 'ciqual';
+  const fromSource = origin.source !== 'manual';
+  // In wellbeing mode numbers are neither shown nor asked for; published values are kept silently.
+  const effective: EntryFormInput = wellbeingMode && !fromSource ? { ...form, basis: 'serving', kcal: '', protein: '', carbs: '', fat: '' } : form;
   const preview = validateEntryForm(effective);
   const scaledLine = !wellbeingMode && form.basis === 'per100g' && preview.ok ? entrySummary(preview.value, t, i18n.language) : '';
   const implied = preview.ok ? kcalFromMacros(preview.value) : null;
@@ -117,7 +124,7 @@ export default function DiaryEntryScreen() {
     setBusy(true);
     // Editing in wellbeing mode keeps the numbers already stored.
     let value = result.value;
-    if (wellbeingMode && id && !fromOff) {
+    if (wellbeingMode && id && !fromSource) {
       const existing = await getEntry(id);
       if (existing) value = { ...value, kcal: existing.kcal, proteinG: existing.proteinG, carbsG: existing.carbsG, fatG: existing.fatG };
     }
@@ -143,8 +150,9 @@ export default function DiaryEntryScreen() {
   const fillFromRecent = (e: DiaryEntry) => {
     const next = { ...formFromEntry(e), meal: form.meal };
     setForm(next);
-    setOffBaseline(baselineFor(e, next));
+    setBaseline(baselineFor(e, next));
     setNeedsCheck(false);
+    setBelowLimit(false);
   };
 
   return (
@@ -153,6 +161,16 @@ export default function DiaryEntryScreen() {
       <StackScreen>
         {!loaded ? null : (
           <View style={{ gap: spacing.lg }}>
+            {!id ? (
+              <Button
+                label={t('nutrition.basicFoods.open')}
+                variant="secondary"
+                icon="leaf-outline"
+                fullWidth
+                accessibilityHint={t('nutrition.basicFoods.openHint')}
+                onPress={() => router.push('/basic-foods')}
+              />
+            ) : null}
             {!id ? (
               <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                 <View style={{ flex: 1 }}>
@@ -220,7 +238,7 @@ export default function DiaryEntryScreen() {
             {wellbeingMode ? (
               <>
                 <TextField
-                  label={fromOff && form.basis === 'per100g' ? t('nutrition.entry.grams') : t('nutrition.entry.gramsOptional')}
+                  label={fromSource && form.basis === 'per100g' ? t('nutrition.entry.grams') : t('nutrition.entry.gramsOptional')}
                   value={form.grams}
                   onChangeText={(grams) => set({ grams })}
                   keyboardType="decimal-pad"
@@ -298,7 +316,19 @@ export default function DiaryEntryScreen() {
                   onPress={() => void Linking.openURL(offProductUrl(origin.externalId))}
                 />
               </View>
-            ) : offBaseline ? (
+            ) : fromCiqual ? (
+              <View style={{ gap: spacing.xs }}>
+                <AppText variant="caption" tone="secondary">
+                  {t('nutrition.basicFoods.entryAttribution', { code: origin.externalId })}
+                </AppText>
+                {belowLimit && !wellbeingMode ? (
+                  <AppText variant="caption" tone="secondary">
+                    {t('nutrition.basicFoods.belowLimitNote')}
+                  </AppText>
+                ) : null}
+                <Button label={t('nutrition.basicFoods.ciqualLink')} variant="ghost" icon="open-outline" onPress={() => void Linking.openURL(CIQUAL_URL)} />
+              </View>
+            ) : baseline ? (
               <AppText variant="caption" tone="secondary">
                 {t('nutrition.foodSearch.editedNote')}
               </AppText>

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { lookupOpenFoodFacts, searchOpenFoodFacts, type FoodLookupResult, type FoodSearchError, type FoodSearchResult } from '../data/openFoodFacts';
 import { LOOKUP_LIMIT, normalizeBarcode } from '../domain/barcode';
+import type { CiqualFood } from '../domain/basicFoods';
 import { checkThrottle, normalizeQuery, type FoodProduct } from '../domain/foodSearch';
 
 /** First market is Spain: prefer products sold there (OFF `cc`). */
@@ -22,17 +23,21 @@ export type BarcodeLookupStatus =
   | { kind: 'error'; code: string; error: FoodSearchError | 'notFound' | 'noData' }
   | { kind: 'throttled'; retryInSeconds: number };
 
+/** A food chosen in a picker screen, handed to the entry form. */
+export type PickedFood = { kind: 'off'; product: FoodProduct } | { kind: 'ciqual'; food: CiqualFood };
+
 interface FoodSearchState {
   status: FoodSearchStatus;
   lastQuery: string | null;
-  /** Product chosen in the search screen, handed to the entry form (nonce = each pick is new). */
-  pick: { product: FoodProduct; nonce: number } | null;
+  /** Food chosen in the search, scan or basic-foods screen, handed to the entry form (nonce = each pick is new). */
+  pick: { item: PickedFood; nonce: number } | null;
   search: (raw: string, language: string) => Promise<void>;
   lookupStatus: BarcodeLookupStatus;
   /** Validates and looks up a scanned/typed barcode; on success the product becomes the pick. */
   lookup: (raw: string, language: string) => Promise<FoodProduct | null>;
   resetLookup: () => void;
   choose: (product: FoodProduct) => void;
+  chooseBasic: (food: CiqualFood) => void;
   reset: () => void;
 }
 
@@ -100,7 +105,7 @@ export const useFoodSearchStore = create<FoodSearchState>()((set) => ({
       return null;
     }
     const pickProduct = (product: FoodProduct) => {
-      set((s) => ({ lookupStatus: { kind: 'idle' }, pick: { product, nonce: (s.pick?.nonce ?? 0) + 1 } }));
+      set((s) => ({ lookupStatus: { kind: 'idle' }, pick: { item: { kind: 'off', product }, nonce: (s.pick?.nonce ?? 0) + 1 } }));
       return product;
     };
     const cached = productCache.get(code);
@@ -125,6 +130,7 @@ export const useFoodSearchStore = create<FoodSearchState>()((set) => ({
   },
   resetLookup: () => set({ lookupStatus: { kind: 'idle' } }),
 
-  choose: (product) => set((s) => ({ pick: { product, nonce: (s.pick?.nonce ?? 0) + 1 } })),
+  choose: (product) => set((s) => ({ pick: { item: { kind: 'off', product }, nonce: (s.pick?.nonce ?? 0) + 1 } })),
+  chooseBasic: (food) => set((s) => ({ pick: { item: { kind: 'ciqual', food }, nonce: (s.pick?.nonce ?? 0) + 1 } })),
   reset: () => set({ status: { kind: 'idle' }, lastQuery: null }),
 }));

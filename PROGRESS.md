@@ -385,3 +385,28 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - `npm run check`: typecheck, lint, jest — 202 passed, 2 skipped (new: csvExport 8).
 - Web E2E (scratchpad `e2e-export-csv.js`, Spanish): both files downloaded with BOM + CRLF + `;`; a name with `;` and quotes is quoted correctly; a food named `=1+1` is written as `'=1+1`; the deleted entry is excluded; 0 console errors.
 - **Not tested:** share sheet on a device; opening the files in Excel/Numbers (format chosen to match Excel's Spanish locale, not verified in Excel here).
+
+## Session 16 — 2026-12-15 — Verified basic foods (Anses-Ciqual 2025)
+
+### Data source decision
+- **Anses-Ciqual 2025** (French Agency for Food, Environmental and Occupational Health & Safety): official food composition table, 3,484 foods, raw/cooked explicit, per 100 g of edible portion. Chosen over USDA (US foods) and BEDCA (reuse terms unclear).
+- Licence read on the official download page and documentation (§1): Open Licence; reuse allowed (commercial included) if the data is not altered, its sense is not distorted, and the source and version date are cited: "Anses. 2025. Ciqual French food composition table". Version file: `Table_Ciqual_2025_ENG_2025_11_03.xlsx` (sha256 `021d80f2…778b0`), downloaded from ciqual.anses.fr (hosts added to the cloud environment with founder approval).
+- Columns used: energy per EU Regulation 1169/2011 (kcal) and **crude protein N × 6.25** (the pair used on EU labels, consistent with Open Food Facts), carbohydrate, fat.
+- Value conventions from the documentation: "-" = unknown (kept null, never 0); "traces" and "< x" kept as published for display and **counted as 0 in the diary** (the app says so on the entry).
+
+### Completed
+- `scripts/ciqual/selection.tsv` (161 curated basic foods: code, group, raw/cooked/as-sold, Spanish name) + `scripts/ciqual/build.py` (checks the file checksum, copies values unchanged, fails on missing codes or missing energy) → `src/features/nutrition/domain/ciqualFoods.generated.ts`. The Excel file is not committed.
+- `domain/basicFoods.ts`: accent-insensitive prefix search over Spanish + official English names, group filter, value display, form prefill (per 100 g, grams required).
+- Diary source `ciqual` with `external_id` = Ciqual food code: SQLite migration 6 (table rebuild, rows kept) and `supabase/migrations/20261215000004_diary_ciqual_source.sql` + RLS test 9f. Entry origin generalised (`SourceBaseline`): stays Ciqual while the published values are unchanged, otherwise manual.
+- `/basic-foods` modal (search, group chips, raw/cooked badge, values as published with "< 0,5 g"/"trazas", citation + licence card, link to ciqual.anses.fr); entry form "Alimentos básicos" button; nutrition tab row (no longer "planned"). Export JSON/CSV gain `ciqualCode`.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 219 passed, 2 skipped (new: basicFoods 13 incl. dataset ↔ selection sync and spot checks against the official file, migration 6 ×2, repository, entry origin).
+- `npm run test:db`: ALL RLS TESTS PASSED (incl. 9f: Ciqual code stored; null / non-numeric / 7-digit codes rejected).
+- `npm run test:api`: 2/2 (a Ciqual entry round-trips with its code; 11 rows pushed/pulled).
+- Web E2E (scratchpad `e2e-basicfoods.js`): tab → search "arroz cocido" (3 cooked rices) → prefill 155/3,31/33,2/0,7 → grams required → 200 g = 310 kcal → saved; tomato shows "G < 0,5 g" and the counted-as-0 note; editing fat → manual note, restoring → Ciqual again; English query works; CSV has `Código Ciqual` 9104/20385; **0 requests leave the device**; 0 console errors.
+- **Not tested:** on a phone.
+
+### Pending
+- **Apply `20261215000004` to the hosted project** (approval-gated workflow). Until then, syncing a Ciqual entry fails (rows stay pending on the device, nothing is lost).
+- Professional review of the Spanish names and of the selection; more foods can be added by editing `selection.tsv` and re-running `build.py`.
