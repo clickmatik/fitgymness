@@ -25,7 +25,7 @@ jobs:
     env:
       # Keep in step with the "supabase" devDependency in package.json.
       SUPABASE_CLI: supabase@3.6.0
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
     steps:
@@ -36,7 +36,7 @@ jobs:
       - name: Check configuration
         run: |
           missing=""
-          [ -n "$SUPABASE_PROJECT_REF" ] || missing="$missing variable:SUPABASE_PROJECT_REF"
+          [ -n "$SUPABASE_PROJECT_REF" ] || missing="$missing SUPABASE_PROJECT_REF (variable or secret)"
           [ -n "$SUPABASE_ACCESS_TOKEN" ] || missing="$missing secret:SUPABASE_ACCESS_TOKEN"
           [ -n "$SUPABASE_DB_PASSWORD" ] || missing="$missing secret:SUPABASE_DB_PASSWORD"
           if [ -n "$missing" ]; then echo "::error title=Missing configuration::$missing"; exit 1; fi
