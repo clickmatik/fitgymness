@@ -1,0 +1,35 @@
+-- Read-only schema health check for the hosted project (run by .github/workflows/supabase-check.yml).
+-- Reports structure only (tables, RLS, policies, triggers, privileges). NEVER selects user data:
+-- the repository is public, so workflow logs are public too.
+with expected(table_name) as (
+  values ('profiles'), ('training_preferences'), ('consents'),
+         ('workout_sessions'), ('workout_exercises'), ('workout_sets'),
+         ('routines'), ('routine_exercises'), ('diary_entries')
+), info as (
+  select e.table_name,
+         c.oid,
+         coalesce(c.relrowsecurity, false) as rls,
+         (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = e.table_name) as policies,
+         (select count(*) from pg_trigger g where g.tgrelid = c.oid and not g.tgisinternal) as triggers
+  from expected e
+  left join pg_class c on c.relname = e.table_name and c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+)
+select table_name,
+       oid is not null as present,
+       rls,
+       policies,
+       triggers,
+       case when oid is null then false else has_table_privilege('anon', oid, 'select') end as anon_can_read,
+       case
+         when oid is null then 'MISSING'
+         when not rls then 'NO_RLS'
+         when policies = 0 then 'NO_POLICIES'
+         when has_table_privilege('anon', oid, 'select') then 'ANON_READ'
+         else 'ok'
+       end as status
+from info
+union all
+select 'fn:' || f, to_regprocedure('public.' || f) is not null, null, null, null, null,
+       case when to_regprocedure('public.' || f) is null then 'MISSING' else 'ok' end
+from (values ('delete_my_account()'), ('skip_stale_update()'), ('set_server_updated_at()')) as fns(f)
+order by 1;

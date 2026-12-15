@@ -44,3 +44,6 @@ yarn-error.*
 .env
 .env.local
 *.bundle
+
+# Supabase CLI link state
+supabase/.temp/

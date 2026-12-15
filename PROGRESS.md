@@ -264,3 +264,21 @@ Next slice candidates: nutrition calculator (BMR/TDEE/macros with safety floors,
 ### Recommended next action
 Data export (GDPR), or food search (needs a data-source decision: Open Food Facts — ODbL, attribution/share-alike; USDA FDC — public domain, US foods).
 
+---
+
+## Session 10 — 2026-12-15 — Supabase via GitHub Actions
+
+### Completed
+- Founder chose GitHub Actions to manage the hosted project (no keys in chat, every change in git, approval gate).
+- `supabase-check.yml` (read-only, automatic on `supabase/` changes + manual): migration history, `supabase/checks/schema_check.sql` (9 tables: present, RLS, policies, triggers, anon cannot read; 3 functions), dry-run of pending migrations, security advisors. Results as job summary + annotations (readable from the commit's checks). Structure only, never user data (public repo ⇒ public logs).
+- `supabase-apply.yml` (manual, `supabase-production` environment approval): `dry-run` / `apply` / `mark-existing` (refuses unless the schema check is all ok).
+- Supabase CLI pinned to 3.6.0 (same as devDependency); commands and env vars checked against the installed CLI's own help.
+
+### Test results (executed this session)
+- `schema_check.sql` run against a local PostgreSQL with all migrations: 12 rows, all `ok` (expected counts).
+- `run-remote.sh` with a stub CLI: annotations/summary written; a missing table makes the job fail.
+- Workflow YAML parses. **Not run on GitHub yet** (needs the founder's secrets); not run against the hosted project.
+
+### Founder action
+See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (token, DB password, project ref variable, `supabase-production` environment, first run).
+

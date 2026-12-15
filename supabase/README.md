@@ -55,3 +55,25 @@ POSTGREST_BIN=/path/to/postgrest npm run test:api
 API integration test: starts PostgREST 12 (the REST server Supabase uses) on a throwaway database with the same harness + migrations, then runs the app's real sync code (`src/features/sync/data/supabaseRemote.ts` with push + pull engines) against it with signed JWTs for two users: restore on a second device with keyset paging, cross-device edits, isolation, and rejected cross-user writes. Needs a PostgREST binary (GitHub releases, `postgrest-v12.x-linux-static-x64`).
 
 A full local Supabase (`npx supabase start`) needs Docker and can be used for manual end-to-end testing on a developer machine.
+
+## Managing the hosted project from GitHub Actions
+
+Two workflows let changes reach the hosted database without anyone pasting keys into a chat:
+
+| Workflow | What it does | Who runs it |
+|---|---|---|
+| **Supabase check (read-only)** — `.github/workflows/supabase-check.yml` | Migration history, schema health (`supabase/checks/schema_check.sql`: tables, RLS, policies, triggers, anon access), pending migrations (dry run), security advisors. Structure only — never user data (the repo and its Actions logs are public). | Automatically on every push to `main` that touches `supabase/`, or by hand. |
+| **Supabase apply (manual, needs approval)** — `.github/workflows/supabase-apply.yml` | `dry-run`, `apply` (runs pending migrations), or `mark-existing` (records migrations that were run by hand in the SQL editor; refuses if the schema is incomplete). | Only by hand, and every run waits for approval in the `supabase-production` environment. |
+
+### One-time setup (founder)
+1. **Supabase access token**: Supabase dashboard → your account (avatar) → *Access Tokens* → *Generate new token* (name: `github-actions-fitgymness`). Copy it once.
+2. **Database password**: Project → *Project Settings* → *Database* → *Database password*. If you don't have it, use *Reset database password* (the app is not affected: it uses API keys, not this password).
+3. **GitHub** → repository → *Settings* → *Secrets and variables* → *Actions*:
+   - *Secrets* tab → *New repository secret*: `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`.
+   - *Variables* tab → *New repository variable*: `SUPABASE_PROJECT_REF` = the id in your project URL (`https://<ref>.supabase.co`).
+4. **GitHub** → *Settings* → *Environments* → *New environment* `supabase-production` → tick *Required reviewers* and add yourself → *Deployment branches*: `main` only.
+5. **GitHub** → *Actions* → *Supabase check (read-only)* → *Run workflow*.
+
+Because the first three migrations were run by hand in the SQL editor, the hosted migration history is empty. After the first check shows "Schema check: all ok", run **Supabase apply** with `mark-existing` once; from then on new migrations go through `apply`.
+
+Note: the token and password are powerful. Anyone who can push workflow files to this repository could use them, so keep write access to the repository limited. Revoke the token in Supabase if it is ever exposed.
