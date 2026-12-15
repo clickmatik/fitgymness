@@ -6,6 +6,7 @@ import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
+import { useFavoritesStore } from '@/features/exercises/state/favoritesStore';
 import { useDiaryStore } from '@/features/nutrition/state/diaryStore';
 import { useRoutineStore } from '@/features/routines/state/routineStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
@@ -164,7 +165,12 @@ export const useSyncStore = create<SyncState>()((set) => ({
         await setMeta(db, META_LAST_PUSH, now);
         await setMeta(db, META_LAST_PULL, now);
         if (pulled.applied > 0) {
-          await Promise.all([useWorkoutStore.getState().refreshHistory(), useRoutineStore.getState().refresh(), useDiaryStore.getState().refresh()]);
+          await Promise.all([
+            useWorkoutStore.getState().refreshHistory(),
+            useRoutineStore.getState().refresh(),
+            useDiaryStore.getState().refresh(),
+            useFavoritesStore.getState().refresh(),
+          ]);
         }
         set({ status: 'synced', lastSyncedAt: now, pendingCount: await countPending(db) });
       } catch {

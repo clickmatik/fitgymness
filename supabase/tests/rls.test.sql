@@ -290,6 +290,55 @@ begin
   end loop;
 end $$;
 
+-- 9g. Exercise favorites: owner-only, exercise id format, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.exercise_favorites (id, exercise_id, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000030', 'barbell_bench_press', now(), now());
+commit;
+select pg_temp.check((select user_id from public.exercise_favorites where id = 'aaaaaaaa-0000-0000-0000-000000000030') = :alice::uuid, 'favorite owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.exercise_favorites) = 0, 'bob cannot see alice favorites');
+update public.exercise_favorites set deleted_at = now(), updated_at = now() + interval '1 day';
+delete from public.exercise_favorites;
+commit;
+select pg_temp.check((select deleted_at from public.exercise_favorites where id = 'aaaaaaaa-0000-0000-0000-000000000030') is null, 'bob cannot update or delete alice favorites');
+begin;
+select pg_temp.as_user(:alice);
+update public.exercise_favorites set deleted_at = now(), updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-000000000030';
+commit;
+select pg_temp.check((select deleted_at from public.exercise_favorites where id = 'aaaaaaaa-0000-0000-0000-000000000030') is null, 'stale favorite update ignored');
+do $$
+declare bad record;
+begin
+  for bad in select * from (values
+      ('Bench', 'uppercase exercise id'),
+      ('bench-press', 'dashed exercise id'),
+      ('', 'empty exercise id'),
+      (repeat('a', 65), 'too long exercise id')) as v(ex, label)
+  loop
+    begin
+      insert into public.exercise_favorites (id, user_id, exercise_id, created_at, updated_at)
+        values (gen_random_uuid(), (select id from auth.users limit 1), bad.ex, now(), now());
+      raise exception 'FAILED: % accepted', bad.label;
+    exception when check_violation then
+      raise notice 'ok - % rejected', bad.label;
+    end;
+  end loop;
+end $$;
+do $$
+begin
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.exercise_favorites;
+    raise exception 'FAILED: anon read favorites';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read favorites';
+  end;
+  perform set_config('role', 'postgres', true);
+end $$;
+
 -- 9d. The sign-up trigger function is not callable through the API
 do $$
 declare r text;
@@ -321,6 +370,7 @@ commit;
 select pg_temp.check((select count(*) from auth.users) = 1, 'only alice account deleted');
 select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (select count(*) from public.workout_sets) = 0
   and (select count(*) from public.consents) = 0 and (select count(*) from public.routines) = 0 and (select count(*) from public.diary_entries) = 0
+  and (select count(*) from public.exercise_favorites) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

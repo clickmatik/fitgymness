@@ -8,6 +8,7 @@ import { PostgrestClient } from '@supabase/postgrest-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { migrate } from '@/db/migrations';
+import { FavoritesRepository } from '@/features/exercises/data/favoritesRepository';
 import { DiaryRepository } from '@/features/nutrition/data/diaryRepository';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
@@ -83,7 +84,7 @@ async function device() {
     newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
     nowIso: () => new Date((clock += 1000)).toISOString(),
   };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), deps };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), deps };
 }
 
 const d = API_URL ? describe : describe.skip;
@@ -114,9 +115,12 @@ d('sync against PostgREST + RLS', () => {
       { name: 'Arroz blanco, cocido sin sal', meal: 'lunch', amountG: 200, kcal: 310, proteinG: 6.6, carbsG: 66.4, fatG: 1.4 },
       { source: 'ciqual', externalId: '9104' },
     );
+    await a.favorites.set('barbell_bench_press', true);
+    await a.favorites.set('plank', true);
+    await a.favorites.set('plank', false);
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 11, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 13, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -125,7 +129,8 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(11);
+    expect(res.applied).toBe(13);
+    expect(await b.favorites.listIds()).toEqual(['barbell_bench_press']); // the removed favorite stays removed
     expect((await b.diary.listDay('2026-12-15')).map((e) => [e.id, e.name, e.kcal, e.proteinG, e.amountG])).toEqual([
       [oatsId, 'Avena', 233.4, 8.1, 60],
       [appleId, 'Manzana', null, null, null],

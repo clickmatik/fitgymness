@@ -60,7 +60,7 @@ describe('migration 6 (Ciqual source)', () => {
        VALUES ('o', '2026-12-14', 'lunch', 'Pavo', 100, 89, 'open_food_facts', '8480000057105', ?, ?, 'synced')`,
       [T, T],
     );
-    expect(await migrate(db)).toBe(6);
+    expect(await migrate(db)).toBe(MIGRATIONS.length);
     const row = await db.getFirstAsync<Record<string, unknown>>(`SELECT * FROM diary_entries WHERE id = 'o'`, []);
     expect(row).toEqual(expect.objectContaining({ source: 'open_food_facts', external_id: '8480000057105', kcal: 89, sync_status: 'synced' }));
     const idx = await db.getAllAsync<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'diary_entries' ORDER BY name`, []);

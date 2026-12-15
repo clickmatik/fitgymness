@@ -5,10 +5,10 @@ export interface RemoteSink {
   upsert(table: SyncTable, rows: Record<string, unknown>[]): Promise<void>;
 }
 
-export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets' | 'diary_entries';
+export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets' | 'diary_entries' | 'exercise_favorites';
 
 /** Parents before children so composite foreign keys always resolve on the server. */
-export const SYNC_ORDER: readonly SyncTable[] = ['routines', 'routine_exercises', 'workout_sessions', 'workout_exercises', 'workout_sets', 'diary_entries'];
+export const SYNC_ORDER: readonly SyncTable[] = ['routines', 'routine_exercises', 'workout_sessions', 'workout_exercises', 'workout_sets', 'diary_entries', 'exercise_favorites'];
 
 export const COLUMNS: Record<SyncTable, readonly string[]> = {
   routines: ['id', 'name', 'notes', 'created_at', 'updated_at', 'deleted_at'],
@@ -26,6 +26,7 @@ export const COLUMNS: Record<SyncTable, readonly string[]> = {
     'id', 'entry_date', 'meal', 'name', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'source', 'external_id',
     'created_at', 'updated_at', 'deleted_at',
   ],
+  exercise_favorites: ['id', 'exercise_id', 'created_at', 'updated_at', 'deleted_at'],
 };
 
 /** SQLite row → server row. `user_id` is never sent: the server sets it from the JWT. */

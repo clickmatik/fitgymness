@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { migrate } from '@/db/migrations';
+import { FavoritesRepository } from '@/features/exercises/data/favoritesRepository';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
 import { createTestDb } from '@/test/nodeSqlite';
@@ -17,6 +18,7 @@ function fakeServer() {
     workout_exercises: new Map(),
     workout_sets: new Map(),
     diary_entries: new Map(),
+    exercise_favorites: new Map(),
   };
   const calls: { table: SyncTable; ids: string[] }[] = [];
   let failNext = false;
@@ -191,5 +193,27 @@ describe('pushPending with routines', () => {
     expect(server.tables.workout_sessions.get(s.id)).toMatchObject({ routine_id: routineId });
     expect(server.tables.routine_exercises.get('draft-1')).toMatchObject({ target_sets: 3, rep_min: 6, rep_max: 10, rest_seconds: 120 });
     db.close();
+  });
+
+  it('uploads favorite exercises and their removal', async () => {
+    const { db } = await setup();
+    const { tables, sink } = fakeServer();
+    let clock = Date.parse('2026-12-02T10:00:00.000Z');
+    const favs = new FavoritesRepository(db, {
+      newId: () => '00000000-0000-4000-8000-0000000000f1',
+      nowIso: () => new Date((clock += 1000)).toISOString(),
+    });
+    await favs.set('push_up', true);
+    await pushPending(db, sink);
+    expect(tables.exercise_favorites.get('00000000-0000-4000-8000-0000000000f1')).toEqual({
+      id: '00000000-0000-4000-8000-0000000000f1',
+      exercise_id: 'push_up',
+      created_at: '2026-12-02T10:00:01.000Z',
+      updated_at: '2026-12-02T10:00:01.000Z',
+      deleted_at: null,
+    });
+    await favs.set('push_up', false);
+    expect((await pushPending(db, sink)).pushed).toBe(1);
+    expect(tables.exercise_favorites.get('00000000-0000-4000-8000-0000000000f1')?.deleted_at).toBe('2026-12-02T10:00:02.000Z');
   });
 });

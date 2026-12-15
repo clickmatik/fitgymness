@@ -184,6 +184,20 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_diary_date ON diary_entries (entry_date, created_at);
   CREATE INDEX IF NOT EXISTS idx_diary_sync ON diary_entries (sync_status, updated_at);
   `,
+  // 7: favorite exercises. One live row per exercise is the goal, but two devices may each
+  // create one offline, so readers dedupe by exercise_id and un-favoriting soft-deletes them all.
+  `
+  CREATE TABLE IF NOT EXISTS exercise_favorites (
+    id TEXT PRIMARY KEY NOT NULL,
+    exercise_id TEXT NOT NULL CHECK (length(exercise_id) BETWEEN 1 AND 64 AND exercise_id NOT GLOB '*[^a-z0-9_]*'),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_exercise_favorites_exercise ON exercise_favorites (exercise_id);
+  CREATE INDEX IF NOT EXISTS idx_exercise_favorites_sync ON exercise_favorites (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {
