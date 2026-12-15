@@ -554,3 +554,6 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - Schema check SQL against a local database with all migrations: the 4 column rows `ok`.
 - Web E2E (scratchpad `e2e-unilateral.js`): only the one-arm row shows the side selector → left set done → "Añadir serie" pre-selects Derecho, then Izquierdo → "Series hechas: izquierdo 2 · derecho 1" → finished workout lists "30 kg × 10 · izquierdo/derecho" → custom exercise created with "Un lado cada vez" shows it in its detail. `e2e-custom.js`, `e2e-superset.js` re-run: pass. 0 console errors, 0 external requests.
 - **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval). Until it is applied, a push from this version stops at the first pending set or custom exercise row (rows stay pending on the device; nothing is lost).
+
+### Applied to the hosted project (Session 23)
+- `20261215000008` applied via `Supabase apply` (run 49650124208) after founder approval: schema check all ok, including `col:workout_sets.side` and `col:custom_exercises.unilateral`; advisors only the intended `delete_my_account()` warning. Sync from this app version is unblocked.
