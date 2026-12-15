@@ -123,3 +123,30 @@ After the hosted project exists: verify sign-up → onboarding → workout → s
 
 ### Recommended next action
 Founder: connect the Supabase project (apply BOTH migrations) and test on a phone. Next build slice: **pull sync / restore on a new device + password reset**, or, without credentials, **rest-timer notifications + progress charts per exercise**.
+
+---
+
+## Session 4 — 2026-12-15 — Pull sync (restore on another device)
+
+### Context
+- Founder created the Supabase project (EU), applied both migrations (8 tables confirmed) and an Expo project (`fitnessgym`, id linked in `app.json`; slug changed to match). App not yet run on the phone: Windows setup in progress (PowerShell execution policy, `.env.local` location) and no shared Wi‑Fi at the time — suggested the iPhone personal hotspot.
+
+### Completed
+- **Pull sync** (`src/features/sync/data/pullEngine.ts`): downloads routines and workouts (parents first) after every push. Last-writer-wins on `updated_at` via SQLite upsert-with-WHERE; soft deletes propagate; pulled rows are marked synced (never re-uploaded); Postgres values normalised (µs timestamps, numeric strings, booleans). Keyset paging on `(server_updated_at, id)` with a 2‑minute overlap window for late-committing transactions; guard that fails instead of looping if a page repeats.
+- `supabaseRemote.ts`: Supabase sink/source isolated from the store; errors never include row data.
+- Active workout is pinned in the logger, so a sync that brings an active session from another device can't swap the workout being logged.
+- **New test tier `npm run test:api`**: real PostgREST 12 + PostgreSQL with our migrations/RLS, signed JWTs for two users, running the app's actual sync code.
+
+### Test results (executed this session)
+- typecheck, lint: pass. `npm test`: **14 suites, 77 passing, 2 skipped** (the API suite skips without PostgREST).
+- `npm run test:db`: 27 checks passing.
+- `npm run test:api`: **2/2 passing** — push 7 rows, restore on a fresh device with page size 1 over rows sharing one timestamp, routine link kept, other user receives 0 rows, edit on device B reaches device A, cross-user upsert rejected. Mutation check: breaking the keyset filter makes the suite fail.
+- **Not tested:** hosted Supabase (unreachable from this sandbox); native device.
+
+### Known limitations
+- Profile/preferences are not pulled yet: a returning user on a new device still repeats onboarding.
+- Password reset not implemented.
+- Two devices with simultaneous active workouts: each keeps its own; the other one appears as a second active session only after the first is finished.
+
+### Recommended next action
+Founder: run the app on the phone (`cd C:\Users\2025\fitgymness`, `.env.local` there, `npx expo start`; hotspot if no Wi‑Fi) and test sign-up → workout → sync. Next slice: profile pull + password reset.

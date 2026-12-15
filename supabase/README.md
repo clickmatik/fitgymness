@@ -43,4 +43,10 @@ npm run test:db
 
 Creates a throwaway database on a local PostgreSQL 15+ server, loads `tests/harness.sql` (emulates Supabase's `auth` schema and API roles — test-only, never apply it to Supabase), applies all migrations and runs `tests/rls.test.sql`. Any failed assertion stops the run with a non-zero exit code.
 
+```bash
+POSTGREST_BIN=/path/to/postgrest npm run test:api
+```
+
+API integration test: starts PostgREST 12 (the REST server Supabase uses) on a throwaway database with the same harness + migrations, then runs the app's real sync code (`src/features/sync/data/supabaseRemote.ts` with push + pull engines) against it with signed JWTs for two users: restore on a second device with keyset paging, cross-device edits, isolation, and rejected cross-user writes. Needs a PostgREST binary (GitHub releases, `postgrest-v12.x-linux-static-x64`).
+
 A full local Supabase (`npx supabase start`) needs Docker and can be used for manual end-to-end testing on a developer machine.

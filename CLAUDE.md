@@ -41,6 +41,7 @@ Expo-specific guidance (SDK changes, commands, EAS): @AGENTS.md
 ```
 npm run typecheck && npm run lint && npm test
 npm run test:db   # when supabase/ changes (needs local PostgreSQL)
+npm run test:api  # when sync or supabase/ changes (needs PostgreSQL + POSTGREST_BIN)
 ```
 - Add unit tests for every domain function you add or change. Fix failures; never skip or hide them.
 - Preserve existing features. Don't rewrite large areas without reason. Small, focused commits.

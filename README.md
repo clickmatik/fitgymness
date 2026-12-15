@@ -43,6 +43,7 @@ Then scan the QR code (see below). Other commands:
 | `npm test` | Jest unit + repository tests (uses Node's built-in SQLite) |
 | `npm run check` | typecheck + lint + tests |
 | `npm run test:db` | RLS / database tests (needs a local PostgreSQL 15+ server) |
+| `npm run test:api` | Sync code against real PostgREST + PostgreSQL (needs `POSTGREST_BIN`, see `supabase/README.md`) |
 
 ## Run it on your phone
 
