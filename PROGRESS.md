@@ -532,3 +532,6 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 
 ### Pending
 - Unilateral UI (left/right). Showing last session's exercise note as a hint.
+
+### Applied to the hosted project (Session 22)
+- `20261215000007` applied via `Supabase apply` (run 49641867269) after founder approval: recorded in the remote history; schema check all ok, including `col:workout_exercises.superset_id` and `col:routine_exercises.superset_id`; advisors only the intended `delete_my_account()` warning. Sync from this app version is unblocked.
