@@ -1,10 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Chip, Icon, TextField } from '@/components/ui';
+import { AppText, Button, Card, Chip, Icon, TextField } from '@/components/ui';
 import { SLOGAN } from '@/content/phrases';
 import {
   checkBirthDate,
@@ -15,7 +15,9 @@ import {
   TRAINING_LOCATIONS,
   type TrainingPreferences,
 } from '@/features/onboarding/domain/profile';
+import { useAuthStore } from '@/features/auth/state/authStore';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
+import { useSyncStore } from '@/features/sync/state/syncStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -46,6 +48,14 @@ export default function OnboardingScreen() {
   const [birthError, setBirthError] = useState<string | null>(null);
   const [underage, setUnderage] = useState(false);
   const [prefs, setPrefs] = useState<TrainingPreferences>(profile.preferences);
+  const accountsConfigured = useAuthStore((s) => s.configured);
+  const signedIn = useAuthStore((s) => !!s.session);
+  const syncStatus = useSyncStore((s) => s.status);
+
+  // Returning user on a new device: once sync restores a completed profile, skip onboarding.
+  useEffect(() => {
+    if (!editing && profile.onboardingCompletedAt) router.replace('/');
+  }, [editing, profile.onboardingCompletedAt]);
 
   const birthIso = composeIsoDate(day, month, year);
   const lastStep = TOTAL_STEPS - 1;
@@ -117,6 +127,19 @@ export default function OnboardingScreen() {
               {t('onboarding.welcomeBody')}
             </AppText>
             <TextField label={t('onboarding.nameLabel')} value={name} onChangeText={setName} maxLength={40} autoComplete="name" placeholder={t('profile.displayNamePlaceholder')} />
+            {accountsConfigured && !signedIn ? (
+              <Button label={t('onboarding.haveAccount')} icon="log-in-outline" variant="ghost" onPress={() => router.push({ pathname: '/auth', params: { mode: 'signIn' } })} />
+            ) : null}
+            {signedIn ? (
+              <Card style={{ gap: spacing.xs }} accessibilityLiveRegion="polite">
+                <AppText variant="bodyStrong">{syncStatus === 'syncing' ? t('onboarding.restoring') : t('onboarding.signedInNoProfile')}</AppText>
+                {syncStatus === 'error' ? (
+                  <AppText variant="caption" tone="danger">
+                    {t('sync.reasons.failed')}
+                  </AppText>
+                ) : null}
+              </Card>
+            ) : null}
           </View>
         ) : null}
 

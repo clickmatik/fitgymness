@@ -1,28 +1,30 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Icon, StackScreen, StatusBadge, TextField } from '@/components/ui';
-import { normalizeEmail, validateEmail, validatePassword } from '@/features/auth/domain/validation';
+import { AppText, Button, Card, StackScreen, StatusBadge, TextField } from '@/components/ui';
+import { CloudConsentCheckbox } from '@/features/auth/components/CloudConsentCheckbox';
+import { normalizeEmail, validateEmail, validateOtp, validatePassword } from '@/features/auth/domain/validation';
 import { useAuthStore } from '@/features/auth/state/authStore';
+import { useFinishSignIn } from '@/features/auth/state/useFinishSignIn';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
-import { recordCloudConsent, useSyncStore } from '@/features/sync/state/syncStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { touchTarget } from '@/theme/tokens';
 
 /** Email + password sign-in / sign-up (Supabase Auth). Google/Apple shown as planned, never faked. */
 export default function AuthScreen() {
   const { t } = useTranslation();
-  const { colors, spacing, radii } = useTheme();
+  const { spacing } = useTheme();
+  const params = useLocalSearchParams<{ mode?: string }>();
   const configured = useAuthStore((s) => s.configured);
   const signIn = useAuthStore((s) => s.signIn);
   const signUp = useAuthStore((s) => s.signUp);
-  const setCloudConsent = useProfileStore((s) => s.setCloudConsent);
+  const verifySignUpCode = useAuthStore((s) => s.verifySignUpCode);
+  const resendSignUpCode = useAuthStore((s) => s.resendSignUpCode);
   const hadConsent = useProfileStore((s) => !!s.cloudConsentAt);
-  const syncNow = useSyncStore((s) => s.syncNow);
+  const finish = useFinishSignIn();
 
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signUp');
+  const [mode, setMode] = useState<'signIn' | 'signUp'>(params.mode === 'signIn' ? 'signIn' : 'signUp');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [consent, setConsent] = useState(hadConsent);
@@ -30,6 +32,9 @@ export default function AuthScreen() {
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmSentTo, setConfirmSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [codeSubmitted, setCodeSubmitted] = useState(false);
+  const [resent, setResent] = useState(false);
 
   const emailError = submitted ? validateEmail(email) : null;
   const passwordError = submitted && mode === 'signUp' ? validatePassword(password) : null;
@@ -43,16 +48,24 @@ export default function AuthScreen() {
     const result = mode === 'signUp' ? await signUp(email, password) : await signIn(email, password);
     setLoading(false);
     if (!result.ok) return setFormError(t(result.errorKey));
-    setCloudConsent(true);
     if (result.needsEmailConfirmation) {
       setConfirmSentTo(normalizeEmail(email));
-      setMode('signIn');
       setPassword('');
       return;
     }
-    await recordCloudConsent().catch(() => undefined);
-    void syncNow();
-    router.back();
+    await finish();
+  };
+
+  const submitCode = async () => {
+    if (!confirmSentTo) return;
+    setCodeSubmitted(true);
+    setFormError(null);
+    if (validateOtp(code)) return;
+    setLoading(true);
+    const result = await verifySignUpCode(confirmSentTo, code);
+    setLoading(false);
+    if (!result.ok) return setFormError(t(result.errorKey));
+    await finish();
   };
 
   if (!configured) {
@@ -69,20 +82,63 @@ export default function AuthScreen() {
     );
   }
 
+  if (confirmSentTo) {
+    return (
+      <StackScreen contentContainerStyle={{ gap: spacing.lg }}>
+        <AppText variant="title" accessibilityRole="header">
+          {t('auth.checkEmailTitle')}
+        </AppText>
+        <AppText variant="body" tone="secondary">
+          {t('auth.checkEmailBody', { email: confirmSentTo })}
+        </AppText>
+        <TextField
+          label={t('auth.code')}
+          value={code}
+          onChangeText={setCode}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={12}
+          error={codeSubmitted && validateOtp(code) ? t('auth.errors.codeInvalid') : null}
+        />
+        {formError ? (
+          <AppText variant="body" tone="danger" accessibilityLiveRegion="assertive">
+            {formError}
+          </AppText>
+        ) : null}
+        <Button label={t('auth.verifyCode')} size="lg" loading={loading} onPress={() => void submitCode()} />
+        <Button
+          label={resent ? t('auth.codeResent') : t('auth.resendCode')}
+          variant="ghost"
+          disabled={resent}
+          onPress={async () => {
+            const r = await resendSignUpCode(confirmSentTo);
+            if (r.ok) setResent(true);
+            else setFormError(t(r.errorKey));
+          }}
+        />
+        <AppText variant="caption" tone="secondary">
+          {t('auth.linkFallback')}
+        </AppText>
+        <Button
+          label={t('auth.backToSignIn')}
+          variant="secondary"
+          onPress={() => {
+            setConfirmSentTo(null);
+            setMode('signIn');
+            setFormError(null);
+            setSubmitted(false);
+          }}
+        />
+      </StackScreen>
+    );
+  }
+
   return (
     <StackScreen>
       <AppText variant="title" accessibilityRole="header" style={{ marginBottom: spacing.lg }}>
         {mode === 'signUp' ? t('auth.signUpTitle') : t('auth.signInTitle')}
       </AppText>
-
-      {confirmSentTo ? (
-        <Card style={{ gap: spacing.sm, marginBottom: spacing.lg }} accessibilityLiveRegion="polite">
-          <AppText variant="bodyStrong">{t('auth.checkEmailTitle')}</AppText>
-          <AppText variant="body" tone="secondary">
-            {t('auth.checkEmailBody', { email: confirmSentTo })}
-          </AppText>
-        </Card>
-      ) : null}
 
       <View style={{ gap: spacing.lg }}>
         <TextField
@@ -105,36 +161,15 @@ export default function AuthScreen() {
           hint={mode === 'signUp' ? t('auth.passwordHint') : undefined}
           error={passwordError ? t(`auth.errors.${passwordError}`) : null}
         />
+        {mode === 'signIn' ? (
+          <Button
+            label={t('auth.forgotPassword')}
+            variant="ghost"
+            onPress={() => router.push({ pathname: '/reset-password', params: email ? { email: normalizeEmail(email) } : {} })}
+          />
+        ) : null}
 
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: consent }}
-          accessibilityLabel={t('auth.consent')}
-          onPress={() => setConsent(!consent)}
-          style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', minHeight: touchTarget }}
-        >
-          <View
-            style={{
-              width: 24,
-              height: 24,
-              marginTop: 2,
-              borderRadius: radii.sm,
-              borderWidth: 2,
-              borderColor: consent ? colors.accent : colors.textSecondary,
-              backgroundColor: consent ? colors.accent : 'transparent',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {consent ? <Icon name="checkmark" size={16} color={colors.textOnAccent} /> : null}
-          </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <AppText variant="body">{t('auth.consent')}</AppText>
-            <AppText variant="caption" tone="secondary">
-              {t('auth.consentDraftNote')} {t('auth.guestDataNote')}
-            </AppText>
-          </View>
-        </Pressable>
+        <CloudConsentCheckbox checked={consent} onChange={setConsent} />
 
         {formError ? (
           <AppText variant="body" tone="danger" accessibilityLiveRegion="assertive">

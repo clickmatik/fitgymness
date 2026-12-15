@@ -1,4 +1,4 @@
-import { authErrorKey, normalizeEmail, validateEmail, validatePassword } from '../validation';
+import { authErrorKey, normalizeEmail, normalizeOtp, validateEmail, validateOtp, validatePassword } from '../validation';
 
 describe('auth validation', () => {
   it('validates and normalizes emails', () => {
@@ -20,5 +20,15 @@ describe('auth validation', () => {
     expect(authErrorKey({ message: 'Network request failed' })).toBe('auth.errors.network');
     expect(authErrorKey({ message: 'something odd' })).toBe('auth.errors.generic');
     expect(authErrorKey(null)).toBe('auth.errors.generic');
+  });
+  it('validates email codes and maps code/password errors', () => {
+    expect(normalizeOtp(' 123 456 ')).toBe('123456');
+    expect(validateOtp('123-456')).toBeNull();
+    expect(validateOtp('12345678')).toBeNull();
+    expect(validateOtp('12345')).toBe('codeInvalid');
+    expect(validateOtp('abc123')).toBe('codeInvalid');
+    expect(authErrorKey({ code: 'otp_expired', message: 'Token has expired or is invalid' })).toBe('auth.errors.codeInvalid');
+    expect(authErrorKey({ code: 'same_password' })).toBe('auth.errors.samePassword');
+    expect(authErrorKey({ code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' })).toBe('auth.errors.rateLimited');
   });
 });
