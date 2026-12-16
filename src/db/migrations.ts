@@ -229,6 +229,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE routines ADD COLUMN weekdays INTEGER NOT NULL DEFAULT 0 CHECK (weekdays BETWEEN 0 AND 127);
   `,
+  // 12 — routine folders: a routine may belong to a named folder ('' = no folder)
+  `
+  ALTER TABLE routines ADD COLUMN folder TEXT NOT NULL DEFAULT '' CHECK (length(folder) <= 40);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

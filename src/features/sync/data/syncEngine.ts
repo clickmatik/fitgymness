@@ -15,7 +15,7 @@ export const SYNC_ORDER: readonly SyncTable[] = [
 ];
 
 export const COLUMNS: Record<SyncTable, readonly string[]> = {
-  routines: ['id', 'name', 'notes', 'weekdays', 'created_at', 'updated_at', 'deleted_at'],
+  routines: ['id', 'name', 'notes', 'weekdays', 'folder', 'created_at', 'updated_at', 'deleted_at'],
   routine_exercises: [
     'id', 'routine_id', 'exercise_id', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'notes',
     'superset_id', 'created_at', 'updated_at', 'deleted_at',

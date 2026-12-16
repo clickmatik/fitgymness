@@ -7,7 +7,9 @@ import { AppText, Button, Card, Icon, StackScreen, TextField } from '@/component
 import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { RoutineExerciseEditor } from '@/features/routines/components/RoutineExerciseEditor';
+import { FolderPicker } from '@/features/routines/components/FolderPicker';
 import { WeekdayPicker } from '@/features/routines/components/WeekdayPicker';
+import { folderNames, resolveFolderName } from '@/features/routines/domain/folders';
 import { supersetLabel, supersetPosition } from '@/features/workouts/domain/supersets';
 import { ROUTINE_NAME_MAX, validateRoutineDraft } from '@/features/routines/domain/routine';
 import { useRoutineDraftStore, useRoutineStore } from '@/features/routines/state/routineStore';
@@ -22,14 +24,23 @@ export default function RoutineEditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const draft = useRoutineDraftStore((s) => s.draft);
   const dirty = useRoutineDraftStore((s) => s.dirty);
-  const { load, setName, toggleWeekday, updateExercise, removeExercise, moveExercise, linkWithNext, unlinkSuperset, markSaved } = useRoutineDraftStore.getState();
+  const { load, setName, setFolder, toggleWeekday, updateExercise, removeExercise, moveExercise, linkWithNext, unlinkSuperset, markSaved } = useRoutineDraftStore.getState();
   const getRoutine = useRoutineStore((s) => s.get);
   const save = useRoutineStore((s) => s.save);
   const remove = useRoutineStore((s) => s.remove);
+  const allRoutines = useRoutineStore((s) => s.routines);
+  const routinesLoaded = useRoutineStore((s) => s.loaded);
+  const refreshRoutines = useRoutineStore((s) => s.refresh);
+  const existingFolders = folderNames(allRoutines, i18n.language);
   const [loading, setLoading] = useState(!!id);
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [leaving, setLeaving] = useState(false);
+
+  // Existing folders come from the routine list; load it if this screen was opened directly.
+  useEffect(() => {
+    if (!routinesLoaded) void refreshRoutines();
+  }, [routinesLoaded, refreshRoutines]);
 
   useEffect(() => {
     if (!id) {
@@ -74,7 +85,7 @@ export default function RoutineEditScreen() {
       return;
     }
     setSaving(true);
-    const savedId = await save(draft);
+    const savedId = await save({ ...draft, folder: resolveFolderName(draft.folder, existingFolders) });
     if (!savedId) {
       setSaving(false);
       notify(t('routines.saveFailed'), t('errors.database'));
@@ -124,6 +135,8 @@ export default function RoutineEditScreen() {
           />
 
           <WeekdayPicker value={draft.weekdays} onToggle={toggleWeekday} />
+
+          <FolderPicker value={draft.folder} existing={existingFolders} onChange={setFolder} />
 
           {draft.exercises.length === 0 ? (
             <Card style={{ alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl }}>

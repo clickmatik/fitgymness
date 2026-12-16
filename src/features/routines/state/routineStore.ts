@@ -29,6 +29,8 @@ interface RoutineListState {
   get: (id: string) => Promise<Routine | null>;
   save: (draft: RoutineDraft) => Promise<string | null>;
   remove: (id: string) => Promise<void>;
+  /** Renames a folder on all its routines ('' = take them out of it); false on a database error. */
+  renameFolder: (from: string, to: string) => Promise<boolean>;
   /** Creates a routine from a finished workout; returns its id (null if nothing was completed). */
   createFromSession: (session: WorkoutSession) => Promise<string | null>;
 }
@@ -60,6 +62,16 @@ export const useRoutineStore = create<RoutineListState>()((set, get) => ({
     }
   },
 
+  renameFolder: async (from, to) => {
+    try {
+      await (await getRoutineRepository()).renameFolder(from, to);
+      await get().refresh();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   remove: async (id) => {
     await (await getRoutineRepository()).remove(id);
     await get().refresh();
@@ -68,7 +80,7 @@ export const useRoutineStore = create<RoutineListState>()((set, get) => ({
   createFromSession: async (session) => {
     const exercises = routineExercisesFromSession(session, newId);
     if (exercises.length === 0) return null;
-    return get().save({ id: null, name: session.name, notes: '', weekdays: 0, exercises });
+    return get().save({ id: null, name: session.name, notes: '', weekdays: 0, folder: '', exercises });
   },
 }));
 
@@ -79,6 +91,7 @@ interface RoutineDraftState {
   load: (routine: Routine | null) => void;
   setName: (name: string) => void;
   toggleWeekday: (index: number) => void;
+  setFolder: (folder: string) => void;
   addExercise: (exerciseId: string) => void;
   updateExercise: (id: string, patch: Partial<Omit<RoutineExercise, 'id' | 'position'>>) => void;
   removeExercise: (id: string) => void;
@@ -88,17 +101,18 @@ interface RoutineDraftState {
   markSaved: () => void;
 }
 
-const EMPTY: RoutineDraft = { id: null, name: '', notes: '', weekdays: 0, exercises: [] };
+const EMPTY: RoutineDraft = { id: null, name: '', notes: '', weekdays: 0, folder: '', exercises: [] };
 
 export const useRoutineDraftStore = create<RoutineDraftState>()((set) => ({
   draft: EMPTY,
   dirty: false,
   load: (routine) =>
     set({
-      draft: routine ? { id: routine.id, name: routine.name, notes: routine.notes, weekdays: routine.weekdays, exercises: routine.exercises } : EMPTY,
+      draft: routine ? { id: routine.id, name: routine.name, notes: routine.notes, weekdays: routine.weekdays, folder: routine.folder, exercises: routine.exercises } : EMPTY,
       dirty: false,
     }),
   setName: (name) => set((s) => ({ draft: { ...s.draft, name }, dirty: true })),
+  setFolder: (folder) => set((s) => ({ draft: { ...s.draft, folder }, dirty: true })),
   toggleWeekday: (index) => set((s) => ({ draft: { ...s.draft, weekdays: toggleWeekday(s.draft.weekdays, index) }, dirty: true })),
   addExercise: (exerciseId) =>
     set((s) => ({

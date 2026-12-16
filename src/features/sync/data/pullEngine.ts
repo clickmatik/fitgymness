@@ -28,7 +28,7 @@ const NUMERIC_COLUMNS = new Set(['weight_kg', 'distance_meters', 'rir', 'rpe', '
  * Local NOT NULL columns added after launch. A server that has not run the matching
  * migration yet returns rows without them; use the same default the column has locally.
  */
-const MISSING_DEFAULTS: Record<string, SqlValue> = { unilateral: 0, weekdays: 0 };
+const MISSING_DEFAULTS: Record<string, SqlValue> = { unilateral: 0, weekdays: 0, folder: '' };
 
 /** Server timestamps (e.g. "2026-12-01T10:00:00.123456+00:00") → the app's "2026-12-01T10:00:00.123Z". */
 export function toIsoMs(value: unknown): string | null {

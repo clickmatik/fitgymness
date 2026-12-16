@@ -18,7 +18,7 @@ function rows(): ExportRows {
       { id: 'x1', workout_exercise_id: 'we1', position: 0, set_type: 'warmup', weight_kg: 40, reps: 10, duration_seconds: null, distance_meters: null, rir: null, rpe: null, completed: 0, completed_at: null },
       { id: 'x3', workout_exercise_id: 'orphan', position: 0, set_type: 'working', weight_kg: null, reps: 12, duration_seconds: null, distance_meters: null, rir: null, rpe: null, completed: 1, completed_at: T },
     ],
-    routines: [{ id: 'r1', name: 'Pierna A', notes: '', weekdays: 0b1000010, created_at: T, updated_at: T }],
+    routines: [{ id: 'r1', name: 'Pierna A', notes: '', weekdays: 0b1000010, folder: 'Pierna', created_at: T, updated_at: T }],
     routineExercises: [{ id: 're1', routine_id: 'r1', exercise_id: 'unknown_id', position: 0, target_sets: 3, rep_min: 8, rep_max: 12, rest_seconds: 120, notes: '' }],
     diary: [
       { id: 'd2', entry_date: '2026-12-15', meal: 'lunch', name: 'Arroz', amount_g: 150, kcal: 195, protein_g: 4, carbs_g: 42, fat_g: 0.4, source: 'manual', external_id: null, created_at: '2026-12-15T13:00:00.000Z', updated_at: T },
@@ -89,7 +89,7 @@ describe('buildExport', () => {
 
   it('exports routines (unknown exercise ids keep the id, name null) and the diary by date, unknown nutrients stay null', () => {
     const data = buildExport(input());
-    expect(data.routines[0]).toMatchObject({ id: 'r1', plannedWeekdays: ['tuesday', 'sunday'], exercises: [{ exerciseId: 'unknown_id', exerciseName: null, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 120 }] });
+    expect(data.routines[0]).toMatchObject({ id: 'r1', plannedWeekdays: ['tuesday', 'sunday'], folder: 'Pierna', exercises: [{ exerciseId: 'unknown_id', exerciseName: null, targetSets: 3, repMin: 8, repMax: 12, restSeconds: 120 }] });
     expect(data.nutritionDiary.map((d) => d.id)).toEqual(['d1', 'd2']);
     expect(data.nutritionDiary[0]).toMatchObject({ date: '2026-12-14', kcal: null, proteinG: null, amountG: null, source: 'open_food_facts', openFoodFactsCode: '8480000057105' });
     expect(data.nutritionDiary[1]?.openFoodFactsCode).toBeNull();

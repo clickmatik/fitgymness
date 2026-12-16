@@ -21,6 +21,8 @@ export interface Routine {
   name: string;
   notes: string;
   weekdays: WeekdayMask;
+  /** Folder name; '' = no folder. */
+  folder: string;
   updatedAt: string;
   exercises: RoutineExercise[];
 }
@@ -31,6 +33,7 @@ export interface RoutineSummary {
   exerciseCount: number;
   setCount: number;
   weekdays: WeekdayMask;
+  folder: string;
   updatedAt: string;
 }
 
@@ -40,5 +43,6 @@ export interface RoutineDraft {
   name: string;
   notes: string;
   weekdays: WeekdayMask;
+  folder: string;
   exercises: RoutineExercise[];
 }

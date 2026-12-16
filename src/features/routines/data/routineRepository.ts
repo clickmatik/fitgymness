@@ -2,6 +2,7 @@ import type { Db } from '@/db/types';
 import { newId as defaultNewId } from '@/lib/id';
 import { nowIso as defaultNowIso } from '@/lib/time';
 
+import { folderKey, normalizeFolderName } from '../domain/folders';
 import { normalizeWeekdays } from '../domain/weekdays';
 import { normalizeRepRange, clampTargetSets, ROUTINE_NAME_MAX } from '../domain/routine';
 import type { Routine, RoutineDraft, RoutineExercise, RoutineSummary } from '../domain/types';
@@ -37,20 +38,20 @@ export class RoutineRepository {
   }
 
   async list(): Promise<RoutineSummary[]> {
-    const rows = await this.db.getAllAsync<{ id: string; name: string; weekdays: number; updated_at: string; exercise_count: number; set_count: number | null }>(
-      `SELECT r.id, r.name, r.weekdays, r.updated_at,
+    const rows = await this.db.getAllAsync<{ id: string; name: string; weekdays: number; folder: string; updated_at: string; exercise_count: number; set_count: number | null }>(
+      `SELECT r.id, r.name, r.weekdays, r.folder, r.updated_at,
          (SELECT COUNT(*) FROM routine_exercises e WHERE e.routine_id = r.id AND e.deleted_at IS NULL) AS exercise_count,
          (SELECT SUM(e.target_sets) FROM routine_exercises e WHERE e.routine_id = r.id AND e.deleted_at IS NULL) AS set_count
        FROM routines r WHERE r.deleted_at IS NULL
        ORDER BY r.updated_at DESC`,
       [],
     );
-    return rows.map((r) => ({ id: r.id, name: r.name, updatedAt: r.updated_at, exerciseCount: r.exercise_count, setCount: r.set_count ?? 0, weekdays: normalizeWeekdays(r.weekdays) }));
+    return rows.map((r) => ({ id: r.id, name: r.name, updatedAt: r.updated_at, exerciseCount: r.exercise_count, setCount: r.set_count ?? 0, weekdays: normalizeWeekdays(r.weekdays), folder: normalizeFolderName(r.folder) }));
   }
 
   async get(id: string): Promise<Routine | null> {
-    const r = await this.db.getFirstAsync<{ id: string; name: string; notes: string; weekdays: number; updated_at: string }>(
-      'SELECT id, name, notes, weekdays, updated_at FROM routines WHERE id = ? AND deleted_at IS NULL',
+    const r = await this.db.getFirstAsync<{ id: string; name: string; notes: string; weekdays: number; folder: string; updated_at: string }>(
+      'SELECT id, name, notes, weekdays, folder, updated_at FROM routines WHERE id = ? AND deleted_at IS NULL',
       [id],
     );
     if (!r) return null;
@@ -64,6 +65,7 @@ export class RoutineRepository {
       name: r.name,
       notes: r.notes,
       weekdays: normalizeWeekdays(r.weekdays),
+      folder: normalizeFolderName(r.folder),
       updatedAt: r.updated_at,
       exercises: rows.map((e) => ({
         id: e.id,
@@ -89,17 +91,18 @@ export class RoutineRepository {
     const name = draft.name.trim().slice(0, ROUTINE_NAME_MAX);
     const notes = draft.notes.slice(0, 2000);
     const weekdays = normalizeWeekdays(draft.weekdays);
+    const folder = normalizeFolderName(draft.folder);
     const id = draft.id ?? this.newId();
     await this.db.withTransactionAsync(async () => {
       if (draft.id) {
         await this.db.runAsync(
-          `UPDATE routines SET name = ?, notes = ?, weekdays = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
-          [name, notes, weekdays, now, id],
+          `UPDATE routines SET name = ?, notes = ?, weekdays = ?, folder = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+          [name, notes, weekdays, folder, now, id],
         );
       } else {
         await this.db.runAsync(
-          `INSERT INTO routines (id, name, notes, weekdays, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-          [id, name, notes, weekdays, now, now],
+          `INSERT INTO routines (id, name, notes, weekdays, folder, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [id, name, notes, weekdays, folder, now, now],
         );
       }
       const existing = await this.db.getAllAsync<RoutineExerciseRow>(
@@ -143,6 +146,30 @@ export class RoutineRepository {
       }
     });
     return id;
+  }
+
+  /**
+   * Renames a folder (case/accent-insensitive match) on all its routines; `to` = '' takes
+   * them out of the folder. Returns how many routines changed.
+   */
+  async renameFolder(from: string, to: string): Promise<number> {
+    const key = folderKey(from);
+    if (!key) return 0;
+    const target = normalizeFolderName(to);
+    const now = this.nowIso();
+    let changed = 0;
+    await this.db.withTransactionAsync(async () => {
+      const rows = await this.db.getAllAsync<{ id: string; folder: string }>(
+        `SELECT id, folder FROM routines WHERE deleted_at IS NULL AND folder != ''`,
+        [],
+      );
+      for (const r of rows) {
+        if (folderKey(r.folder) !== key || r.folder === target) continue;
+        await this.db.runAsync(`UPDATE routines SET folder = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`, [target, now, r.id]);
+        changed += 1;
+      }
+    });
+    return changed;
   }
 
   async remove(id: string): Promise<void> {

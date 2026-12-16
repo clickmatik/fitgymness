@@ -57,6 +57,8 @@ export interface RoutineRow {
   notes: string;
   /** Planned weekdays bitmask (bit 0 = Monday); older rows may lack it. */
   weekdays?: number;
+  /** Folder name ('' = none); older rows may lack it. */
+  folder?: string;
   created_at: string;
   updated_at: string;
 }
@@ -204,6 +206,8 @@ export interface FitgymnessExport {
     notes: string;
     /** Weekdays the routine is planned for, Monday first (empty = not planned). */
     plannedWeekdays: ExportWeekday[];
+    /** Folder name; '' = no folder. */
+    folder: string;
     createdAt: string;
     updatedAt: string;
     exercises: {
@@ -322,6 +326,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       name: r.name,
       notes: r.notes,
       plannedWeekdays: weekdaysOf(normalizeWeekdays(r.weekdays)).map((i) => EXPORT_WEEKDAYS[i] as ExportWeekday),
+      folder: r.folder ?? '',
       createdAt: r.created_at,
       updatedAt: r.updated_at,
       exercises: [...(exercisesByRoutine.get(r.id) ?? [])].sort(byPosition).map((e) => ({

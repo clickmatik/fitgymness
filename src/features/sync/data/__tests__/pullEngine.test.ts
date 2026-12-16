@@ -131,7 +131,7 @@ describe('pullChanges', () => {
     const a = await device('a');
     const { sessionId } = await logWorkout(a.workouts);
     const routineId = await a.routines.save({
-      id: null, name: 'Push A', notes: '', weekdays: 0,
+      id: null, name: 'Push A', notes: '', weekdays: 0, folder: '',
       exercises: [{ id: 'a-r1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: '', supersetId: null }],
     });
     await pushPending(a.db, server.sink);
@@ -238,6 +238,7 @@ describe('pullChanges', () => {
   it('fills new NOT NULL columns with their default when the server does not send them yet', () => {
     const base = { id: 'x', name: 'R', notes: '', created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z', deleted_at: null };
     expect(toLocalRow('routines', base)[COLUMNS.routines.indexOf('weekdays')]).toBe(0);
+    expect(toLocalRow('routines', base)[COLUMNS.routines.indexOf('folder')]).toBe('');
     expect(toLocalRow('routines', { ...base, weekdays: 21 })[COLUMNS.routines.indexOf('weekdays')]).toBe(21);
   });
 

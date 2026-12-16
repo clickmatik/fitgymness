@@ -97,7 +97,7 @@ d('sync against PostgREST + RLS', () => {
     const a = await device();
     const group = a.deps.newId();
     const routineId = await a.routines.save({
-      id: null, name: 'Push A', notes: '', weekdays: 0b0010101,
+      id: null, name: 'Push A', notes: '', weekdays: 0b0010101, folder: 'Empuje',
       exercises: [{ id: a.deps.newId(), exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: 'Agarre medio', supersetId: group }],
     });
     const s = await a.workouts.startSession('Push A', routineId);
@@ -158,6 +158,7 @@ d('sync against PostgREST + RLS', () => {
       [82.5, 6, 2, null, true],
     ]);
     expect((await b.routines.get(routineId))?.weekdays).toBe(0b0010101);
+    expect((await b.routines.get(routineId))?.folder).toBe('Empuje');
     expect((await b.routines.get(routineId))?.exercises[0]).toMatchObject({ targetSets: 3, repMin: 6, repMax: 10, restSeconds: 120, notes: 'Agarre medio', supersetId: group });
     expect(restored?.exercises.map((e) => [e.supersetId, e.notes])).toEqual([
       [group, 'Hombros atrás'],

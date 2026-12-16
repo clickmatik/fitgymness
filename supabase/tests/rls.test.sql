@@ -488,6 +488,28 @@ begin
   end;
 end $$;
 
+-- 9l. Routine folders: folder name on routines ('' = none, at most 40 characters), owner-only
+select pg_temp.check((select column_default from information_schema.columns where table_schema = 'public' and table_name = 'routines' and column_name = 'folder') = '''''::text', 'folder defaults to empty');
+begin;
+select pg_temp.as_user(:alice);
+update public.routines set folder = 'Pierna', updated_at = now() + interval '30 days' where id = 'aaaaaaaa-0000-0000-0000-000000000010';
+commit;
+select pg_temp.check((select folder from public.routines where id = 'aaaaaaaa-0000-0000-0000-000000000010') = 'Pierna', 'alice files a routine in a folder');
+begin;
+select pg_temp.as_user(:bob);
+update public.routines set folder = 'robada', updated_at = now() + interval '40 days';
+commit;
+select pg_temp.check((select folder from public.routines where id = 'aaaaaaaa-0000-0000-0000-000000000010') = 'Pierna', 'bob cannot change alice folders');
+do $$
+begin
+  begin
+    update public.routines set folder = repeat('x', 41) where id = 'aaaaaaaa-0000-0000-0000-000000000010';
+    raise exception 'FAILED: folder longer than 40 accepted';
+  exception when check_violation then
+    raise notice 'ok - folder longer than 40 rejected';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

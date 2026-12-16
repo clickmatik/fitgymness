@@ -30,6 +30,7 @@ describe('supersets and exercise notes in workouts', () => {
       id: null,
       name: 'Brazos',
       weekdays: 0,
+      folder: '',
       notes: '',
       exercises: [
         ex(crypto.randomUUID(), 'barbell_curl', 0, groupId),

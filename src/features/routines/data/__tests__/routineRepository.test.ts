@@ -24,6 +24,7 @@ const draft = (p: Partial<RoutineDraft> = {}): RoutineDraft => ({
   name: '  Push A ',
   notes: '',
   weekdays: 0,
+  folder: '',
   exercises: [
     { id: 'e1', exerciseId: 'barbell_bench_press', position: 0, targetSets: 3, repMin: 10, repMax: 6, restSeconds: 120, notes: '', supersetId: null },
     { id: 'e2', exerciseId: 'overhead_press', position: 1, targetSets: 15, repMin: 8, repMax: 12, restSeconds: null, notes: '', supersetId: null },
@@ -32,6 +33,29 @@ const draft = (p: Partial<RoutineDraft> = {}): RoutineDraft => ({
 });
 
 describe('RoutineRepository', () => {
+  it('stores a normalized folder and renames or removes folders across routines', async () => {
+    const { db, repo } = await setup();
+    const a = await repo.save(draft({ folder: '  Pierna  ' }));
+    const b = await repo.save(draft({ folder: 'pierna', exercises: [] }));
+    const c = await repo.save(draft({ folder: 'Torso', exercises: [] }));
+    expect((await repo.get(a))?.folder).toBe('Pierna');
+    expect((await repo.list()).map((r) => r.folder).sort()).toEqual(['Pierna', 'Torso', 'pierna']);
+    await db.runAsync("UPDATE routines SET sync_status = 'synced'", []);
+
+    expect(await repo.renameFolder('PIÉRNA', 'Tren inferior')).toBe(2);
+    expect((await repo.get(a))?.folder).toBe('Tren inferior');
+    expect((await repo.get(b))?.folder).toBe('Tren inferior');
+    expect((await repo.get(c))?.folder).toBe('Torso');
+    const statuses = await db.getAllAsync<{ id: string; sync_status: string }>('SELECT id, sync_status FROM routines ORDER BY id', []);
+    expect(Object.fromEntries(statuses.map((r) => [r.id, r.sync_status]))).toEqual({ [a]: 'pending', [b]: 'pending', [c]: 'synced' });
+
+    expect(await repo.renameFolder('Tren inferior', '')).toBe(2);
+    expect((await repo.get(a))?.folder).toBe('');
+    expect(await repo.renameFolder('', 'X')).toBe(0);
+    await expect(db.runAsync('UPDATE routines SET folder = ? WHERE id = ?', ['x'.repeat(41), c])).rejects.toThrow();
+    db.close();
+  });
+
   it('stores planned weekdays and rejects invalid masks', async () => {
     const { db, repo } = await setup();
     const id = await repo.save(draft({ weekdays: 0b0010101 }));
@@ -67,7 +91,7 @@ describe('RoutineRepository', () => {
 
     const current = await repo.get(id);
     const [first] = current!.exercises;
-    await repo.save({ id, name: 'Push A', notes: '', weekdays: 0, exercises: [{ ...first!, targetSets: 4 }] });
+    await repo.save({ id, name: 'Push A', notes: '', weekdays: 0, folder: '', exercises: [{ ...first!, targetSets: 4 }] });
 
     const after = await repo.get(id);
     expect(after?.exercises).toHaveLength(1);

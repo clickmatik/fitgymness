@@ -645,3 +645,44 @@ The founder asked to continue with work that does not need the phone. No schema 
   - Fixed during E2E: the time field was invisible inside a card (same background); the editor no longer uses a card.
 - **Not tested:** on a phone. The signed-in export path was tested against PostgREST only, not the hosted project.
 
+## Session 28 — 2026-12-16 — Routine folders
+
+### Decision
+- A folder is a name stored on each routine (`routines.folder`, '' = none), not a separate table.
+  - It syncs with the routine row: no new table, RLS or sync order.
+  - Renaming a folder updates its routines; there are no empty folders.
+  - Names match regardless of case and accents ("pierna" files into "Pierna").
+
+### Completed
+- Schema: SQLite migration 12 and Supabase `20261216000001_routine_folders.sql` (`text not null default ''`, at most 40 characters).
+  - Added to `COLUMNS.routines`, to the pull defaults (a server without the column gives ''), to the schema check and to the JSON export (`folder`).
+- Domain `routines/domain/folders.ts`:
+  - `normalizeFolderName` (trim, collapse spaces, at most 40);
+  - `folderKey` (case/accent-insensitive);
+  - `folderNames`, `resolveFolderName` (reuses the existing spelling);
+  - `groupByFolder` (folders alphabetical, order kept inside, unfiled last).
+- Repository: `folder` on list/get/save; `renameFolder(from, to)` in one transaction (`to = ''` takes routines out). Only changed rows are re-queued for sync.
+- UI:
+  - Routine editor: "Carpeta (opcional)" field with chips of the existing folders plus "Ninguna".
+  - Gym routine list: grouped by folder once any folder exists. Collapsible headers with count (`aria-expanded`) and "Sin carpeta" last.
+  - "⋯" opens the new `/routine/folder` screen:
+    - rename;
+    - merge into an existing folder, after a confirmation;
+    - "Quitar carpeta", which moves routines to "Sin carpeta" and never deletes them.
+- Fix found by E2E: the routine editor and the folder screen now load the routine list when opened directly. Before, the existing folders were missing.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 323 passed, 3 skipped (new: folders domain 6, repository folders 1; pull default and export tests extended).
+- `npm run test:db`: ALL RLS TESTS PASSED (new 9l: default '', owner update, other user blocked, 41 characters rejected).
+- `npm run test:api`: 3/3, the round trip carries `folder`.
+- Schema check SQL on a local database with all migrations: `col:routines.folder` ok.
+- Web E2E `e2e-folders.js`:
+  - no headers without folders;
+  - "  pierna ", "PIERNA" and the chip → one folder with 3 routines, plus "Sin carpeta" 1;
+  - collapse hides routines;
+  - rename to "Tren inferior";
+  - "Quitar carpeta" → no headers, 4 routines still listed;
+  - 0 errors, 0 external requests.
+  - Regressions `e2e-weekplan.js` and `e2e-superset-routine.js`: pass.
+- **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval). Until then, a push from this version stops at the first pending routine row (rows stay pending; nothing is lost).
+
