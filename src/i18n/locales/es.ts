@@ -945,6 +945,8 @@ const es: TranslationShape = {
       buttonHint: 'Crea el archivo y abre las opciones para guardarlo o compartirlo.',
       shareTitle: 'Tus datos de Fitgymness',
       fileAbout: 'Exportación de tus datos personales de Fitgymness desde este dispositivo. Pesos en kilogramos, cantidades en gramos, energía en kcal, tiempos en segundos y fechas en UTC (ISO 8601), salvo las fechas del diario, que son tu fecha local. Un valor null significa que no se anotó. Los alimentos con openFoodFactsCode usan datos de Open Food Facts (https://openfoodfacts.org), con licencia Open Database License (ODbL). Los alimentos con ciqualCode usan datos de la tabla Ciqual 2025 de Anses (https://ciqual.anses.fr/), con licencia abierta (Licence Ouverte).',
+      serverIncluded: 'Incluye tu historial de consentimientos guardado en el servidor.',
+      serverUnavailable: 'No se pudo contactar con el servidor: el archivo no incluye tu historial de consentimientos. Vuelve a exportar con conexión para tenerlo.',
       done: 'Archivo creado. Entrenamientos: {{workouts}} · Series: {{sets}} · Rutinas: {{routines}} · Alimentos del diario: {{entries}}',
       unavailable: 'Este dispositivo no permite compartir archivos desde la app.',
       error: 'No se pudo crear el archivo. Tus datos no han cambiado; inténtalo de nuevo.',

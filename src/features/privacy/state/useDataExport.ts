@@ -9,8 +9,10 @@ import { localDateKey } from '@/features/nutrition/domain/dates';
 import { useNutritionGoalsStore } from '@/features/nutrition/state/nutritionGoalsStore';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { supabase } from '@/lib/supabase';
 
 import { deliverExportFile } from '../data/exportFile';
+import { fetchServerRecords } from '../data/serverRecords';
 import { ExportRepository } from '../data/exportRepository';
 import {
   csvFormatFor,
@@ -22,7 +24,7 @@ import {
   type CsvTranslations,
   type ExportKind,
 } from '../domain/csvExport';
-import { buildExport, pickPlainData, serializeExport, summarizeExport, type ExportSummary } from '../domain/exportData';
+import { buildExport, pickPlainData, serializeExport, summarizeExport, type ExportSummary, type ServerRecordsInput } from '../domain/exportData';
 
 export type ExportStatus =
   | { kind: 'idle' }
@@ -55,6 +57,12 @@ export function useDataExport() {
     try {
       const rows = await new ExportRepository(await getDb()).readAll();
       const user = useAuthStore.getState().session?.user;
+      // Server-only records go in the full (JSON) export; CSVs are tables of workouts/diary only.
+      let serverRecords: ServerRecordsInput | undefined;
+      if (exportKind === 'json') {
+        if (!user) serverRecords = { status: 'notSignedIn' };
+        else serverRecords = supabase ? await fetchServerRecords(supabase, user.created_at ?? null) : { status: 'unavailable' };
+      }
       const now = new Date();
       const data = buildExport({
         exportedAt: now.toISOString(),
@@ -75,6 +83,7 @@ export function useDataExport() {
         ]),
         nutritionGoals: pickPlainData(useNutritionGoalsStore.getState(), ['inputs', 'screening', 'targets']),
         rows,
+        serverRecords,
         exerciseName: (id) => {
           const exercise = getExercise(id);
           return exercise ? exerciseName(exercise, i18n.language) : null;

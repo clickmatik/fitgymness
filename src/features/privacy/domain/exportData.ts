@@ -117,6 +117,28 @@ export interface ExportRows {
   customExercises: CustomExerciseRow[];
 }
 
+/** A consent decision as stored on the server (audit trail: every change is a new row). */
+export interface ConsentRow {
+  consent_type: string;
+  granted: boolean;
+  document_version: string;
+  created_at: string;
+}
+
+/** Records that only exist on the server for a signed-in user. */
+export type ServerRecordsInput =
+  | { status: 'notSignedIn' }
+  | { status: 'unavailable' }
+  | { status: 'included'; accountCreatedAt: string | null; consents: ConsentRow[] };
+
+export type ExportedServerRecords =
+  | { status: 'notSignedIn' | 'unavailable' }
+  | {
+      status: 'included';
+      accountCreatedAt: string | null;
+      consents: { type: string; granted: boolean; documentVersion: string; recordedAt: string }[];
+    };
+
 export interface ExportInput {
   exportedAt: string;
   appVersion: string | null;
@@ -128,6 +150,8 @@ export interface ExportInput {
   settings: Record<string, unknown>;
   nutritionGoals: Record<string, unknown>;
   rows: ExportRows;
+  /** Server-only records (consent history, account creation); omitted = not attempted. */
+  serverRecords?: ServerRecordsInput;
   /** Catalog name for an exercise id in the user's language, or null if unknown. */
   exerciseName: (exerciseId: string) => string | null;
 }
@@ -154,6 +178,11 @@ export interface FitgymnessExport {
   appVersion: string | null;
   about: string;
   account: { userId: string; email: string | null } | null;
+  /**
+   * Server-only records: "included", "notSignedIn" (nothing on the server), or
+   * "unavailable" (signed in but the server could not be reached: export again online).
+   */
+  serverRecords: ExportedServerRecords;
   profile: Record<string, unknown>;
   settings: Record<string, unknown>;
   nutritionGoals: Record<string, unknown>;
@@ -358,6 +387,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     appVersion: input.appVersion,
     about: input.about,
     account: input.account,
+    serverRecords: exportServerRecords(input.serverRecords ?? (input.account ? { status: 'unavailable' } : { status: 'notSignedIn' })),
     profile: input.profile,
     settings: input.settings,
     nutritionGoals: input.nutritionGoals,
@@ -369,11 +399,24 @@ export function buildExport(input: ExportInput): FitgymnessExport {
   };
 }
 
+function exportServerRecords(records: ServerRecordsInput): ExportedServerRecords {
+  if (records.status !== 'included') return { status: records.status };
+  return {
+    status: 'included',
+    accountCreatedAt: records.accountCreatedAt,
+    consents: [...records.consents]
+      .sort((a, b) => byText(a.created_at, b.created_at) || byText(a.consent_type, b.consent_type))
+      .map((c) => ({ type: c.consent_type, granted: c.granted, documentVersion: c.document_version, recordedAt: c.created_at })),
+  };
+}
+
 export interface ExportSummary {
   workouts: number;
   sets: number;
   routines: number;
   diaryEntries: number;
+  /** Server-only records: included, not signed in, or not reachable. */
+  serverRecords: ExportedServerRecords['status'];
 }
 
 export function summarizeExport(data: FitgymnessExport): ExportSummary {
@@ -382,6 +425,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     sets: data.workouts.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets.length, 0), 0),
     routines: data.routines.length,
     diaryEntries: data.nutritionDiary.length,
+    serverRecords: data.serverRecords.status,
   };
 }
 

@@ -117,7 +117,7 @@ describe('buildExport', () => {
 
 describe('summarizeExport / serializeExport', () => {
   it('counts what was exported', () => {
-    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2 });
+    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, serverRecords: 'unavailable' });
   });
 
   it('round-trips through JSON', () => {
@@ -129,7 +129,7 @@ describe('summarizeExport / serializeExport', () => {
 
   it('handles an empty device', () => {
     const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [], customExercises: [] };
-    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0 });
+    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, serverRecords: 'unavailable' });
   });
 });
 
@@ -145,4 +145,31 @@ describe('pickPlainData', () => {
     const store = { a: 1, b: null, c: { x: 1 }, fn: () => 1, u: undefined, secret: 'no' };
     expect(pickPlainData(store, ['a', 'b', 'c', 'fn', 'u'])).toEqual({ a: 1, b: null, c: { x: 1 } });
   });
+
+  it('includes the server consent history sorted, and is honest when it could not be fetched', () => {
+    const included = buildExport(
+      input({
+        serverRecords: {
+          status: 'included',
+          accountCreatedAt: '2026-12-01T09:00:00.000Z',
+          consents: [
+            { consent_type: 'health_data_processing', granted: false, document_version: 'draft-2026-12', created_at: '2026-12-10T10:00:00.000Z' },
+            { consent_type: 'health_data_processing', granted: true, document_version: 'draft-2026-12', created_at: '2026-12-01T09:00:01.000Z' },
+          ],
+        },
+      }),
+    );
+    expect(included.serverRecords).toEqual({
+      status: 'included',
+      accountCreatedAt: '2026-12-01T09:00:00.000Z',
+      consents: [
+        { type: 'health_data_processing', granted: true, documentVersion: 'draft-2026-12', recordedAt: '2026-12-01T09:00:01.000Z' },
+        { type: 'health_data_processing', granted: false, documentVersion: 'draft-2026-12', recordedAt: '2026-12-10T10:00:00.000Z' },
+      ],
+    });
+    expect(summarizeExport(included).serverRecords).toBe('included');
+    expect(buildExport(input({ serverRecords: { status: 'unavailable' } })).serverRecords).toEqual({ status: 'unavailable' });
+    expect(buildExport(input({ account: null })).serverRecords).toEqual({ status: 'notSignedIn' });
+  });
 });
+

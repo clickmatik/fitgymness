@@ -12,6 +12,7 @@ import { CustomExercisesRepository } from '@/features/exercises/data/customExerc
 import { FavoritesRepository } from '@/features/exercises/data/favoritesRepository';
 import { customExerciseId } from '@/features/exercises/domain/customExercises';
 import { DiaryRepository } from '@/features/nutrition/data/diaryRepository';
+import { fetchServerRecords } from '@/features/privacy/data/serverRecords';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
 import { createTestDb } from '@/test/nodeSqlite';
@@ -187,4 +188,21 @@ d('sync against PostgREST + RLS', () => {
     ).rejects.toThrow();
     a.db.close();
   });
+
+  it('exports only the caller\'s consent history', async () => {
+    const alice = clientFor(ALICE);
+    const bob = clientFor(BOB);
+    const ins = await alice.from('consents').insert({ consent_type: 'health_data_processing', granted: true, document_version: 'draft-2026-12' });
+    expect(ins.error).toBeNull();
+    await bob.from('consents').insert({ consent_type: 'marketing', granted: false, document_version: 'draft-2026-12' });
+    const records = await fetchServerRecords(alice, '2026-12-01T09:00:00+00:00');
+    expect(records.status).toBe('included');
+    if (records.status !== 'included') return;
+    expect(records.accountCreatedAt).toBe('2026-12-01T09:00:00.000Z');
+    expect(records.consents.map((c) => [c.consent_type, c.granted])).toEqual([['health_data_processing', true]]);
+    expect(records.consents[0]?.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    const offline = await fetchServerRecords({ from: () => { throw new Error('network down'); } } as unknown as Parameters<typeof fetchServerRecords>[0], null);
+    expect(offline).toEqual({ status: 'unavailable' });
+  });
 });
+

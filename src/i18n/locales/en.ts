@@ -943,6 +943,8 @@ const en = {
       buttonHint: 'Creates the file and opens the options to save or share it.',
       shareTitle: 'Your Fitgymness data',
       fileAbout: 'Export of your personal Fitgymness data from this device. Weights in kilograms, amounts in grams, energy in kcal, times in seconds and timestamps in UTC (ISO 8601), except diary dates, which are your local date. A null value means it was not entered. Foods with an openFoodFactsCode use data from Open Food Facts (https://openfoodfacts.org), licensed under the Open Database License (ODbL). Foods with a ciqualCode use data from the Anses Ciqual 2025 table (https://ciqual.anses.fr/), under the Open Licence (Licence Ouverte).',
+      serverIncluded: 'Includes your consent history stored on the server.',
+      serverUnavailable: 'The server could not be reached: the file does not include your consent history. Export again when online to get it.',
       done: 'File created. Workouts: {{workouts}} · Sets: {{sets}} · Routines: {{routines}} · Diary foods: {{entries}}',
       unavailable: 'This device does not allow sharing files from the app.',
       error: 'The file could not be created. Your data has not changed; please try again.',

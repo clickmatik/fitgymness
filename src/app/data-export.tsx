@@ -102,7 +102,13 @@ export default function DataExportScreen() {
                 })
               : t(`privacy.export.csv.done.${status.exportKind}`, { rows: status.rows })}
           </AppText>
-        ) : status.kind === 'unavailable' ? (
+        ) : null}
+        {status.kind === 'done' && status.exportKind === 'json' && status.summary.serverRecords !== 'notSignedIn' ? (
+          <AppText variant="caption" tone={status.summary.serverRecords === 'included' ? 'secondary' : 'warning'} align="center" style={{ marginTop: spacing.xs }}>
+            {status.summary.serverRecords === 'included' ? t('privacy.export.serverIncluded') : t('privacy.export.serverUnavailable')}
+          </AppText>
+        ) : null}
+        {status.kind === 'done' ? null : status.kind === 'unavailable' ? (
           <AppText variant="body" tone="warning" align="center">
             {t('privacy.export.unavailable')}
           </AppText>
