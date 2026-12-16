@@ -84,4 +84,16 @@ describe('DiaryRepository', () => {
     await repo.update(id, oats, { source: 'manual' });
     expect(await repo.get(id)).toMatchObject({ source: 'manual', externalId: null });
   });
+
+  it('lists the dates with live entries in a range', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    await repo.add('2026-12-13', oats);
+    await repo.add('2026-12-15', oats);
+    await repo.add('2026-12-15', oats);
+    const gone = await repo.add('2026-12-16', oats);
+    await repo.add('2026-12-21', oats);
+    await repo.remove(gone);
+    expect(await repo.datesWithEntries('2026-12-14', '2026-12-20')).toEqual(['2026-12-15']);
+  });
 });

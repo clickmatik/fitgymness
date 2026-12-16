@@ -306,6 +306,7 @@ export function WeekCard() {
       <AppText variant="caption" tone="secondary">
         {t('home.sessionsThisWeek', { count: weekDates.length })}
       </AppText>
+      <Button label={t('weekSummary.open')} icon="calendar-outline" variant="ghost" onPress={() => router.push('/week-summary')} />
     </Card>
   );
 }

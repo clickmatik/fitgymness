@@ -13,10 +13,12 @@ export interface FeatureRowProps {
   badge?: { kind: BadgeKind; label: string };
   onPress?: () => void;
   accessibilityHint?: string;
+  /** Defaults to the title; pass one when the description carries information too. */
+  accessibilityLabel?: string;
 }
 
 /** List row for navigating to a feature or showing a planned one. */
-export function FeatureRow({ icon, title, description, badge, onPress, accessibilityHint }: FeatureRowProps) {
+export function FeatureRow({ icon, title, description, badge, onPress, accessibilityHint, accessibilityLabel }: FeatureRowProps) {
   const { colors, spacing, radii } = useTheme();
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md }}>
@@ -45,7 +47,7 @@ export function FeatureRow({ icon, title, description, badge, onPress, accessibi
     );
   }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={accessibilityHint} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityHint={accessibilityHint} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       {content}
     </Pressable>
   );

@@ -802,3 +802,14 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** on a phone; sync against the hosted project (needs the migration).
 - **Hosted:** `20261216000008_sleep_logs.sql` applied (run 49877937003, founder approved): `sleep_logs` ok (RLS, 4 policies, 2 triggers), column `sleep_logs.quality` ok, no MISSING rows; only advisor is the known `delete_my_account`.
 - **Pending:** professional review of the reference text.
+
+## Session 38 — 2026-12-16 — Weekly wellbeing summary
+- **Decision:** one screen that puts together what was logged in a Monday–Sunday week (workouts, food diary days, water, habits, sleep). It only reports: no score, no comparison with other weeks, no "missed" wording, and days of the current week that have not come yet are not counted as due habit days. No kcal shown, so it is the same in wellbeing mode. Built from local data, so no server migration.
+- **Implemented:**
+  - `src/features/wellbeing/domain/weekSummary.ts` (pure; sessions kept by the local day they started; counted set types working/drop/failure; water average over logged days and days at goal; habits ticked on due days so far + extra days; sleep via `summarize`).
+  - `DiaryRepository.datesWithEntries(from, to)`.
+  - `src/features/wellbeing/state/useWeekSummary.ts` (reloads on focus and after water/habit/sleep/workout writes).
+  - Route `/week-summary` (week switcher capped at this week, "Llevas N días de esta semana", empty state, one row per area that opens it, note). Progress entry "Resumen de la semana"; "Ver resumen de la semana" button on the Home "Esta semana" card. `FeatureRow` takes an optional `accessibilityLabel` so the row reads its value. i18n ES/EN `weekSummary.*`.
+- **Tested:** `npm run check` 409 pass (4 skipped); lint 0; typecheck 0. Web E2E `e2e-week` (dark and light: empty week, next week disabled, water/habit/sleep rows after logging, previous week empty, back to this week, row opens its screen): 0 errors, no external requests. `e2e-progress` (selector updated for the favourites button) now also checks the workouts row: "2 entrenamientos · 2 series". Regressions `e2e-home`, `e2e-habits`, `e2e-sleep`, `e2e-water`: 0 errors.
+- **Not tested:** on a phone.
+- **Next action:** founder chooses the next slice (candidates: habit and water reminders with local notifications; Power XP needs founder approval of thresholds and names).
