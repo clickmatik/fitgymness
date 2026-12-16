@@ -30,6 +30,36 @@ export function availableEquipment(declared: readonly Equipment[]): ReadonlySet<
   return list.length === 0 ? null : new Set([...list, ...ALWAYS_AVAILABLE]);
 }
 
+/** Upper bounds for the avoided-exercises list (mirrored by a server check). */
+export const AVOIDED_EXERCISES_MAX = 300;
+export const EXERCISE_ID_MAX = 80;
+
+/** Keeps non-empty, trimmed exercise ids of sane length, once each, in first-seen order, capped. */
+export function normalizeExerciseIds(values: readonly unknown[] | null | undefined): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const v of values ?? []) {
+    if (typeof v !== 'string') continue;
+    const id = v.trim();
+    if (id.length === 0 || id.length > EXERCISE_ID_MAX || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length === AVOIDED_EXERCISES_MAX) break;
+  }
+  return out;
+}
+
+/**
+ * Adds or removes an exercise from the avoided list. Adding beyond the cap is refused
+ * (returns the list unchanged) rather than silently dropping an older entry.
+ */
+export function toggleAvoided(list: readonly string[], exerciseId: string): string[] {
+  const current = normalizeExerciseIds(list);
+  if (current.includes(exerciseId)) return current.filter((id) => id !== exerciseId);
+  if (current.length >= AVOIDED_EXERCISES_MAX) return current;
+  return normalizeExerciseIds([...current, exerciseId]);
+}
+
 export const MINIMUM_AGE = 18;
 
 export interface TrainingPreferences {
@@ -40,6 +70,11 @@ export interface TrainingPreferences {
   location: TrainingLocation | null;
   /** Equipment the user has (gym or home); empty = not declared. */
   equipment: Equipment[];
+  /**
+   * Exercises the user prefers not to do (dislike, discomfort…). Only a preference: they stay
+   * in the library, marked, and can still be added. Preferred exercises are the favorites.
+   */
+  avoidedExercises: string[];
   limitations: string;
 }
 
@@ -50,12 +85,18 @@ export const EMPTY_PREFERENCES: TrainingPreferences = {
   sessionMinutes: null,
   location: null,
   equipment: [],
+  avoidedExercises: [],
   limitations: '',
 };
 
 /** Fills fields added after a profile was stored (older app versions). */
 export function withPreferenceDefaults(stored: Partial<TrainingPreferences> | null | undefined): TrainingPreferences {
-  return { ...EMPTY_PREFERENCES, ...(stored ?? {}), equipment: normalizeEquipment(stored?.equipment) };
+  return {
+    ...EMPTY_PREFERENCES,
+    ...(stored ?? {}),
+    equipment: normalizeEquipment(stored?.equipment),
+    avoidedExercises: normalizeExerciseIds(stored?.avoidedExercises),
+  };
 }
 
 /** Parses a YYYY-MM-DD date strictly (no rollover like 2001-02-31). */

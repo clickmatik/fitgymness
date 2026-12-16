@@ -1,4 +1,4 @@
-import { ageOn, availableEquipment, checkBirthDate, composeIsoDate, EMPTY_PREFERENCES, normalizeEquipment, parseIsoDate, SELECTABLE_EQUIPMENT, toggleGoal, withPreferenceDefaults } from '../profile';
+import { ageOn, availableEquipment, AVOIDED_EXERCISES_MAX, normalizeExerciseIds, toggleAvoided, checkBirthDate, composeIsoDate, EMPTY_PREFERENCES, normalizeEquipment, parseIsoDate, SELECTABLE_EQUIPMENT, toggleGoal, withPreferenceDefaults } from '../profile';
 
 const today = new Date(Date.UTC(2026, 11, 13)); // 13 Dec 2026
 
@@ -48,8 +48,32 @@ describe('equipment', () => {
   });
 
   it('fills preferences stored by older versions', () => {
-    expect(withPreferenceDefaults({ goals: ['strength'], location: 'home' } as never)).toEqual({ ...EMPTY_PREFERENCES, goals: ['strength'], location: 'home', equipment: [] });
+    expect(withPreferenceDefaults({ goals: ['strength'], location: 'home' } as never)).toEqual({ ...EMPTY_PREFERENCES, goals: ['strength'], location: 'home', equipment: [], avoidedExercises: [] });
     expect(withPreferenceDefaults(undefined)).toEqual(EMPTY_PREFERENCES);
   });
 });
 
+
+describe('avoided exercises', () => {
+  it('normalizes ids: trims, drops empty / too long / non-string / duplicates, keeps order', () => {
+    expect(normalizeExerciseIds(['b', ' a ', 'b', '', 3, null, 'x'.repeat(81), 'c'] as unknown[])).toEqual(['b', 'a', 'c']);
+    expect(normalizeExerciseIds(null)).toEqual([]);
+  });
+  it('caps the list', () => {
+    const many = Array.from({ length: AVOIDED_EXERCISES_MAX + 10 }, (_, i) => `e${i}`);
+    expect(normalizeExerciseIds(many)).toHaveLength(AVOIDED_EXERCISES_MAX);
+  });
+  it('toggles an exercise in and out', () => {
+    expect(toggleAvoided([], 'squat')).toEqual(['squat']);
+    expect(toggleAvoided(['squat', 'row'], 'squat')).toEqual(['row']);
+  });
+  it('refuses to add beyond the cap instead of dropping an older entry', () => {
+    const full = Array.from({ length: AVOIDED_EXERCISES_MAX }, (_, i) => `e${i}`);
+    expect(toggleAvoided(full, 'new')).toEqual(full);
+    expect(toggleAvoided(full, 'e0')).toHaveLength(AVOIDED_EXERCISES_MAX - 1);
+  });
+  it('fills avoided exercises for profiles stored before the field existed', () => {
+    expect(withPreferenceDefaults({ goals: [] } as never).avoidedExercises).toEqual([]);
+    expect(withPreferenceDefaults({ avoidedExercises: ['a', 'a'] } as never).avoidedExercises).toEqual(['a']);
+  });
+});

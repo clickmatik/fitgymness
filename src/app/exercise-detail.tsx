@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +7,8 @@ import { AppText, Button, Card, Icon, SectionHeader, StackScreen } from '@/compo
 import { alternativesFor, exerciseName, libraryExercises } from '@/features/exercises/domain/catalog';
 import { customRowIdFor, useCustomExercisesStore, useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useFavoritesStore } from '@/features/exercises/state/favoritesStore';
+import { toggleAvoided } from '@/features/onboarding/domain/profile';
+import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { confirmAsync } from '@/lib/dialogs';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -39,6 +41,8 @@ export default function ExerciseDetailScreen() {
   const loaded = useFavoritesStore((s) => s.loaded);
   const toggle = useFavoritesStore((s) => s.toggle);
   const removeCustom = useCustomExercisesStore((s) => s.remove);
+  const avoidedList = useProfileStore((s) => s.preferences.avoidedExercises);
+  const avoided = useMemo(() => new Set(avoidedList), [avoidedList]);
   const [error, setError] = useState<'favorite' | 'delete' | null>(null);
 
   useEffect(() => {
@@ -57,7 +61,14 @@ export default function ExerciseDetailScreen() {
 
   const name = exerciseName(exercise, i18n.language);
   const isFavorite = favorites.has(exercise.id);
-  const alternatives = alternativesFor(exercise, libraryExercises());
+  const isAvoided = avoided.has(exercise.id);
+  const alternatives = alternativesFor(exercise, libraryExercises(), 5, avoided);
+  // Favorite (preferred) and avoided are opposite answers: setting one clears the other.
+  const setAvoided = (value: boolean) => {
+    const { preferences, updatePreferences } = useProfileStore.getState();
+    if (preferences.avoidedExercises.includes(exercise.id) === value) return;
+    updatePreferences({ avoidedExercises: toggleAvoided(preferences.avoidedExercises, exercise.id) });
+  };
   const editable = !!exercise.custom && !exercise.archived;
   const muscles = (list: readonly string[]) => (list.length > 0 ? list.map((m) => t(`muscles.${m}`)).join(', ') : t('exerciseDetail.none'));
 
@@ -75,7 +86,21 @@ export default function ExerciseDetailScreen() {
             accessibilityState={{ selected: isFavorite }}
             onPress={async () => {
               setError(null);
-              if (!(await toggle(exercise.id))) setError('favorite');
+              if (!(await toggle(exercise.id))) return setError('favorite');
+              if (!isFavorite) setAvoided(false);
+            }}
+          />
+        )}
+        {exercise.archived ? null : (
+          <Button
+            label={isAvoided ? t('exerciseDetail.unavoid') : t('exerciseDetail.avoid')}
+            icon={isAvoided ? 'ban' : 'ban-outline'}
+            variant="secondary"
+            accessibilityState={{ selected: isAvoided }}
+            onPress={async () => {
+              setError(null);
+              setAvoided(!isAvoided);
+              if (!isAvoided && isFavorite && !(await toggle(exercise.id))) setError('favorite');
             }}
           />
         )}
@@ -118,6 +143,11 @@ export default function ExerciseDetailScreen() {
             }}
           />
         </View>
+      ) : null}
+      {isAvoided ? (
+        <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite">
+          {t('exerciseDetail.avoidedNote')}
+        </AppText>
       ) : null}
       {error ? (
         <AppText variant="caption" style={{ color: colors.danger }} accessibilityLiveRegion="assertive">
@@ -172,7 +202,7 @@ export default function ExerciseDetailScreen() {
                 <View style={{ flex: 1 }}>
                   <AppText variant="bodyStrong">{altName}</AppText>
                   <AppText variant="caption" tone="secondary">
-                    {[t(`equipment.${alt.equipment}`), alt.custom ? t('library.mine') : alt.difficulty ? t(`difficulty.${alt.difficulty}`) : null].filter(Boolean).join(' · ')}
+                    {[t(`equipment.${alt.equipment}`), alt.custom ? t('library.mine') : alt.difficulty ? t(`difficulty.${alt.difficulty}`) : null, avoided.has(alt.id) ? t('library.avoidedTag') : null].filter(Boolean).join(' · ')}
                   </AppText>
                 </View>
                 <Icon name="chevron-forward" size={20} color={colors.textSecondary} />

@@ -20,6 +20,7 @@ import { useAuthStore } from '@/features/auth/state/authStore';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSyncStore } from '@/features/sync/state/syncStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { useStoresHydrated } from '@/lib/useStoresHydrated';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -30,7 +31,15 @@ const TOTAL_STEPS = 5;
  * Onboarding (FITGYMNESS_MASTER §5.1). Local-first: works without an account.
  * `?mode=edit` reuses the training steps to edit preferences later.
  */
-export default function OnboardingScreen() {
+/**
+ * The form drafts are seeded from the saved profile, so wait until it has loaded (on web it
+ * loads asynchronously): otherwise a direct visit could start from — and save — empty values.
+ */
+export default function OnboardingRoute() {
+  return useStoresHydrated() ? <OnboardingScreen /> : null;
+}
+
+function OnboardingScreen() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
@@ -244,6 +253,16 @@ export default function OnboardingScreen() {
               <AppText variant="caption" tone="secondary">
                 {t('onboarding.equipmentNote')}
               </AppText>
+            </Field>
+            <Field label={t('onboarding.exercisePrefs')}>
+              <AppText variant="caption" tone="secondary">
+                {t('onboarding.exercisePrefsNote')}
+              </AppText>
+              {prefs.avoidedExercises.length > 0 ? (
+                <AppText variant="caption" tone="secondary">
+                  {t('onboarding.avoidedCount', { count: prefs.avoidedExercises.length })}
+                </AppText>
+              ) : null}
             </Field>
             <TextField
               label={t('onboarding.limitations')}

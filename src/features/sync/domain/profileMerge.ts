@@ -1,4 +1,4 @@
-import { EXPERIENCE_LEVELS, FITNESS_GOALS, normalizeEquipment, TRAINING_LOCATIONS, type TrainingPreferences } from '@/features/onboarding/domain/profile';
+import { EXPERIENCE_LEVELS, FITNESS_GOALS, normalizeEquipment, normalizeExerciseIds, TRAINING_LOCATIONS, type TrainingPreferences } from '@/features/onboarding/domain/profile';
 
 /**
  * Decides whether the server copy of the profile should replace the local one.
@@ -34,6 +34,7 @@ export interface RemotePreferencesRow {
   session_minutes: number | null;
   location: string | null;
   equipment?: string[] | null;
+  avoided_exercises?: string[] | null;
   limitations: string | null;
 }
 
@@ -49,6 +50,7 @@ export function preferencesFromRemote(row: RemotePreferencesRow): TrainingPrefer
     sessionMinutes: row.session_minutes != null && row.session_minutes >= 10 && row.session_minutes <= 240 ? row.session_minutes : null,
     location: pick(TRAINING_LOCATIONS, row.location),
     equipment: normalizeEquipment(row.equipment),
+    avoidedExercises: normalizeExerciseIds(row.avoided_exercises),
     limitations: (row.limitations ?? '').slice(0, 1000),
   };
 }

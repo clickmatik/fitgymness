@@ -62,6 +62,10 @@ export default function ExercisePickerScreen() {
   const myEquipment = useMemo(() => availableEquipment(declaredEquipment), [declaredEquipment]);
   const [onlyMyEquipment, setOnlyMyEquipment] = useState(false);
   const equipmentSet = onlyMyEquipment ? myEquipment : null;
+  const avoidedList = useProfileStore((s) => s.preferences.avoidedExercises);
+  const avoided = useMemo(() => new Set(avoidedList), [avoidedList]);
+  const [hideAvoided, setHideAvoided] = useState(false);
+  const excludeIds = hideAvoided && avoided.size > 0 ? avoided : null;
   const [showMore, setShowMore] = useState(false);
   const [favoriteError, setFavoriteError] = useState(false);
   const canAdd = (mode === 'add' && !!active) || (mode === 'session' && !!editedSession) || mode === 'routine';
@@ -70,15 +74,15 @@ export default function ExercisePickerScreen() {
     if (!favoritesLoaded) void useFavoritesStore.getState().refresh();
   }, [favoritesLoaded]);
 
-  const filter: ExerciseFilter = { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet };
+  const filter: ExerciseFilter = { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet, excludeIds };
   const extraCount = activeFilterCount({ equipment, difficulty, movement });
   const anyFilter = activeFilterCount(filter) > 0;
 
   const results = useMemo(() => {
     void customVersion; // the library list changes when the user's own exercises do
-    const list = filterExercises(libraryExercises(), { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet });
+    const list = filterExercises(libraryExercises(), { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet, excludeIds });
     return list.sort((a, b) => exerciseName(a, i18n.language).localeCompare(exerciseName(b, i18n.language), i18n.language));
-  }, [query, muscle, equipment, difficulty, movement, onlyFavorites, favorites, equipmentSet, i18n.language, customVersion]);
+  }, [query, muscle, equipment, difficulty, movement, onlyFavorites, favorites, equipmentSet, excludeIds, i18n.language, customVersion]);
 
   const clearFilters = () => {
     setMuscle(null);
@@ -87,6 +91,7 @@ export default function ExercisePickerScreen() {
     setMovement(null);
     setOnlyFavorites(false);
     setOnlyMyEquipment(false);
+    setHideAvoided(false);
   };
 
   const onToggleFavorite = async (id: string) => {
@@ -122,6 +127,9 @@ export default function ExercisePickerScreen() {
           <Chip label={t('library.favorites')} selected={onlyFavorites} onPress={() => setOnlyFavorites(!onlyFavorites)} />
           {myEquipment ? (
             <Chip label={t('library.myEquipment')} selected={onlyMyEquipment} onPress={() => setOnlyMyEquipment(!onlyMyEquipment)} />
+          ) : null}
+          {avoided.size > 0 ? (
+            <Chip label={t('library.hideAvoided')} selected={hideAvoided} onPress={() => setHideAvoided(!hideAvoided)} />
           ) : null}
           <Chip label={t('library.allMuscles')} selected={muscle === null} onPress={() => setMuscle(null)} />
           {MUSCLE_FILTERS.map((m) => (
@@ -193,6 +201,7 @@ export default function ExercisePickerScreen() {
             item.primaryMuscles.map((m) => t(`muscles.${m}`)).join(', '),
             t(`equipment.${item.equipment}`),
             item.custom ? t('library.mine') : item.difficulty ? t(`difficulty.${item.difficulty}`) : null,
+            avoided.has(item.id) ? t('library.avoidedTag') : null,
           ]
             .filter(Boolean)
             .join(' · ');

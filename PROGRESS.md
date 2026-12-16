@@ -698,3 +698,16 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Tested:** `npm run check` (328 pass, 3 skipped); lint clean; web E2E `e2e-equipment.js` (declare Mancuerna → library "press" shows only dumbbell presses, barbell hidden), 0 errors, 0 external requests; regressions `e2e-weekplan`, `e2e-folders` pass.
 - **Not tested:** on a phone; sync of equipment against the hosted project (covered by existing column, not exercised live).
 - **Next:** remaining Onboarding v2 parts (preferred/avoided exercises, diet, allergies, budget, schedules, sleep) — these need server migrations and founder approval.
+
+## Session 30 — 2026-12-16 — Onboarding v2 part 2: preferred / avoided exercises
+- **Decision:** "preferred exercises" = the existing favorites (already synced); no second list. Only "avoided" is new. Favorite and avoided are exclusive: setting one clears the other.
+- **Implemented:**
+  - `profile.ts`: `avoidedExercises` in `TrainingPreferences`, `normalizeExerciseIds` (trim, dedupe, ≤80 chars, cap 300), `toggleAvoided` (refuses beyond the cap). Profile store persist v3.
+  - Sync push/pull `training_preferences.avoided_exercises` (sanitized on pull).
+  - Catalog: `excludeIds` filter; `alternativesFor(..., avoided)` ranks avoided alternatives last instead of dropping them.
+  - Exercise detail: "Evitar" / "Dejar de evitar" button, note, avoided alternatives tagged. Library: "Evitado" tag and "Ocultar evitados" chip (only when the list is non-empty). Onboarding/preferences: explanation + avoided count. i18n ES/EN.
+  - Fix (pre-existing, web only): `/onboarding` now waits for persisted stores to hydrate, so a direct visit in edit mode can no longer start from (and save) empty preferences.
+  - Server: `supabase/migrations/20261216000002_avoided_exercises.sql` (`text[] not null default '{}'`, ≤300 entries); RLS test 9m; schema check column.
+- **Tested:** `npm run check` (336 pass, 3 skipped); lint; `test:db` ALL PASSED (9m); `test:api` 3/3; schema check `avoided_exercises` ok; web E2E `e2e-avoid.js` (favorite→avoid clears favorite, alternatives order + tag, library tag + hide, preferences count), regressions `e2e-equipment`, `e2e-weekplan`, `e2e-folders`, `e2e-records`: 0 errors, 0 external requests.
+- **Not done yet:** hosted migration (needs founder approval). Until it is applied, a signed-in sync from this build stops at the profile upload (unknown column) and retries later; local data stays pending, nothing is lost. Apply before using sync with this build.
+- **Not tested:** on a phone.

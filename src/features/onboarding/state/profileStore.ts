@@ -57,9 +57,9 @@ export const useProfileStore = create<ProfileState>()(
     }),
     {
       name: 'fitgymness.profile',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => syncKvStorage),
-      // v2: preferences.equipment added.
+      // v2: preferences.equipment added. v3: preferences.avoidedExercises added.
       migrate: (persisted) => {
         const state = (persisted ?? {}) as Partial<ProfileState>;
         return { ...state, preferences: withPreferenceDefaults(state.preferences) } as ProfileState;

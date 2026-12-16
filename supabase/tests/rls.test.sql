@@ -510,6 +510,30 @@ begin
   end;
 end $$;
 
+-- 9m. Avoided exercises on training preferences: default empty, owner-only, capped at 300
+select pg_temp.check((select column_default from information_schema.columns where table_schema = 'public' and table_name = 'training_preferences' and column_name = 'avoided_exercises') = '''{}''::text[]', 'avoided_exercises defaults to empty');
+begin;
+select pg_temp.as_user(:alice);
+insert into public.training_preferences (user_id, avoided_exercises) values (:alice, array['back_squat', 'deadlift'])
+  on conflict (user_id) do update set avoided_exercises = excluded.avoided_exercises, updated_at = now() + interval '50 days';
+commit;
+select pg_temp.check((select avoided_exercises from public.training_preferences where user_id = :alice) = array['back_squat', 'deadlift'], 'alice stores avoided exercises');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.training_preferences where user_id = :alice) = 0, 'bob cannot see alice avoided exercises');
+update public.training_preferences set avoided_exercises = '{}', updated_at = now() + interval '60 days' where user_id = :alice;
+commit;
+select pg_temp.check((select cardinality(avoided_exercises) from public.training_preferences where user_id = :alice) = 2, 'bob cannot change alice avoided exercises');
+do $$
+begin
+  begin
+    update public.training_preferences set avoided_exercises = array(select 'e' || g from generate_series(1, 301) g);
+    raise exception 'FAILED: more than 300 avoided exercises accepted';
+  exception when check_violation then
+    raise notice 'ok - more than 300 avoided exercises rejected';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

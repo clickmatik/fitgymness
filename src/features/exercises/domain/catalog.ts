@@ -48,6 +48,8 @@ export interface ExerciseFilter {
   onlyIds?: ReadonlySet<string> | null;
   /** When set, only exercises doable with this equipment are kept ("with my equipment"). */
   availableEquipment?: ReadonlySet<Equipment> | null;
+  /** Exercises to hide (e.g. the ones the user avoids). */
+  excludeIds?: ReadonlySet<string> | null;
 }
 
 /** Filters the catalog. Search matches both languages so bilingual users find exercises either way. */
@@ -63,6 +65,7 @@ export function filterExercises(list: readonly Exercise[], filter: ExerciseFilte
     if (filter.movement && e.movement !== filter.movement) return false;
     if (filter.onlyIds && !filter.onlyIds.has(e.id)) return false;
     if (filter.availableEquipment && !filter.availableEquipment.has(e.equipment)) return false;
+    if (filter.excludeIds && filter.excludeIds.has(e.id)) return false;
     if (tokens.length === 0) return true;
     const haystack = normalizeSearch(`${e.name.es} ${e.name.en}`);
     return tokens.every((t) => haystack.includes(t));
@@ -71,7 +74,7 @@ export function filterExercises(list: readonly Exercise[], filter: ExerciseFilte
 
 /** Number of active (non-search) filters, for the "Filters (n)" badge. */
 export function activeFilterCount(filter: ExerciseFilter): number {
-  return [filter.muscle, filter.equipment, filter.difficulty, filter.movement, filter.onlyIds, filter.availableEquipment].filter((v) => v != null).length;
+  return [filter.muscle, filter.equipment, filter.difficulty, filter.movement, filter.onlyIds, filter.availableEquipment, filter.excludeIds].filter((v) => v != null).length;
 }
 
 /**
@@ -81,7 +84,7 @@ export function activeFilterCount(filter: ExerciseFilter): number {
  * reason to look for an alternative), then by how many muscles overlap.
  * This is a classification match, not a coaching recommendation.
  */
-export function alternativesFor(exercise: Exercise, list: readonly Exercise[], limit = 5): Exercise[] {
+export function alternativesFor(exercise: Exercise, list: readonly Exercise[], limit = 5, avoided?: ReadonlySet<string>): Exercise[] {
   const main = exercise.primaryMuscles[0];
   if (!main) return [];
   const all = new Set([...exercise.primaryMuscles, ...exercise.secondaryMuscles]);
@@ -92,6 +95,8 @@ export function alternativesFor(exercise: Exercise, list: readonly Exercise[], l
       const score = (e.tracking === exercise.tracking ? 100 : 0) + (e.equipment !== exercise.equipment ? 10 : 0) + overlap;
       return { e, score };
     });
-  scored.sort((a, b) => b.score - a.score || a.e.id.localeCompare(b.e.id));
+  // Avoided exercises can still be alternatives, but only after every other candidate.
+  const rank = (e: Exercise) => (avoided?.has(e.id) ? 1 : 0);
+  scored.sort((a, b) => rank(a.e) - rank(b.e) || b.score - a.score || a.e.id.localeCompare(b.e.id));
   return scored.slice(0, limit).map((s) => s.e);
 }

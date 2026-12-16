@@ -83,3 +83,17 @@ describe('filter by available equipment', () => {
   });
 });
 
+
+describe('avoided exercises', () => {
+  it('can hide excluded ids and counts as a filter', () => {
+    const result = filterExercises(SEED_EXERCISES, { excludeIds: new Set(['back_squat']) });
+    expect(result).toHaveLength(SEED_EXERCISES.length - 1);
+    expect(result.some((e) => e.id === 'back_squat')).toBe(false);
+    expect(activeFilterCount({ excludeIds: new Set(['back_squat']) })).toBe(1);
+  });
+  it('ranks avoided alternatives last instead of dropping them', () => {
+    const squat = getExercise('back_squat')!;
+    expect(alternativesFor(squat, SEED_EXERCISES, 5, new Set(['goblet_squat'])).map((e) => e.id)).toEqual(['leg_press', 'goblet_squat']);
+    expect(alternativesFor(squat, SEED_EXERCISES, 1, new Set(['goblet_squat'])).map((e) => e.id)).toEqual(['leg_press']);
+  });
+});
