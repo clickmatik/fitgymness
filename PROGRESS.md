@@ -738,3 +738,4 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Tested:** `npm run check` (353 pass, 3 skipped); lint; `test:db` ALL PASSED (9o); `test:api` 3/3; schema check ok; web E2E `e2e-day.js` (choices, invalid time blocked, duration, values restored in edit mode, clearing saves) run twice, 0 errors; E2E scripts updated for the extra step; regressions `e2e-diet`, `e2e-equipment`, `e2e-avoid`, `e2e-library`, `e2e-weekplan`, `e2e-diary`, `e2e-export2`, `e2e-calc`: 0 errors.
 - **Not tested:** on a phone.
 - **Pending:** hosted migration (founder approval). Until applied, signed-in sync from this build stops at the profile upload and retries; nothing is lost.
+- 2026-12-16: server migration `20261216000004_daily_routine.sql` applied after founder approval (workflow run 49835200708, success). Schema check: `food_budget`, `bedtime_minutes`, `wake_minutes` ok, no MISSING rows; advisors: only the expected `delete_my_account` warning.
