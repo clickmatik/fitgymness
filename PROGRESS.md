@@ -789,4 +789,5 @@ The founder asked to continue with work that does not need the phone. No schema 
   - JSON export `habits` (with done dates, deduped) + summary count and texts.
 - **Tested:** `npm run check` 398 pass; lint 0; `test:db` ALL PASSED (9r, 10 new checks); `test:api` 4/4 (habits + logs round-trip, an unchecked day stays unchecked); schema check ok; web `e2e-habits` (light mode: validation, suggestion, weekdays, check, week count, due vs not due, next day, reorder, pause keeps the done mark as extra, uncheck, delete, reload): 0 errors, no external requests; regressions `e2e-home` (script updated for the extra card), `e2e-water`, `e2e-diary`, `e2e-export2`, `e2e-routines`: 0 errors.
 - **Not tested:** on a phone; sync against the hosted project (needs the migration).
-- **Pending:** hosted migration `20261216000007_habits.sql` (founder approval); founder review of the suggestion texts; habit reminders (Planned).
+- **Hosted:** `20261216000007_habits.sql` applied (run 49855373339, founder approved): `habits` and `habit_logs` ok (RLS, 4 policies, 2 triggers each), columns `habits.paused` and `habit_logs.log_date` ok, no MISSING rows; only advisor is the known `delete_my_account`.
+- **Pending:** founder review of the suggestion texts; habit reminders (Planned).
