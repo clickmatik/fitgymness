@@ -99,6 +99,7 @@ export default function HabitsScreen() {
       ) : (
         <Button label={t('habits.new')} icon="add" variant="secondary" onPress={() => router.push('/habit-edit')} />
       )}
+      <Button label={t('reminders.title')} icon="notifications-outline" variant="ghost" onPress={() => router.push('/reminders')} />
     </StackScreen>
   );
 }

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -189,6 +189,7 @@ export default function HydrationScreen() {
           {t('hydration.lastDaysNote')}
         </AppText>
       </Card>
+      <Button label={t('reminders.title')} icon="notifications-outline" variant="ghost" onPress={() => router.push('/reminders')} />
     </StackScreen>
   );
 }

@@ -1,0 +1,138 @@
+/**
+ * Local reminders for water and habits (FITGYMNESS_MASTER §5.11). Pure planning: which repeating
+ * notifications should exist for the current settings. Scheduling happens in `data/`.
+ *
+ * Reminders are gentle nudges, never alarms about something "missed": they fire at the times
+ * the user chose and say nothing about what was or was not done.
+ */
+import type { Habit } from '@/features/habits/domain/habits';
+import { ALL_WEEKDAYS, hasWeekday } from '@/features/routines/domain/weekdays';
+
+export const MINUTES_PER_DAY = 1440;
+export const WATER_EVERY_OPTIONS = [60, 90, 120, 180, 240] as const;
+export type WaterEvery = (typeof WATER_EVERY_OPTIONS)[number];
+/** At most this many water reminders a day (60 min from 06:00 to 22:00 would be 17). */
+export const WATER_TIMES_MAX = 16;
+/**
+ * Upper bound of repeating reminders we schedule. iOS keeps at most 64 pending local
+ * notifications per app; this leaves room for the rest-timer alert.
+ */
+export const REMINDER_BUDGET = 60;
+
+export interface WaterReminder {
+  enabled: boolean;
+  /** Minutes after midnight of the first and last reminder of the day. */
+  startMinutes: number;
+  endMinutes: number;
+  everyMinutes: WaterEvery;
+}
+
+export const DEFAULT_WATER_REMINDER: WaterReminder = { enabled: false, startMinutes: 10 * 60, endMinutes: 20 * 60, everyMinutes: 120 };
+
+/** Habit id → minutes after midnight. Habits without an entry have no reminder. */
+export type HabitReminderTimes = Readonly<Record<string, number>>;
+
+const isMinute = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < MINUTES_PER_DAY;
+
+/** Repairs a stored water reminder (bad or missing values fall back to the defaults). */
+export function normalizeWaterReminder(v: unknown): WaterReminder {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof WaterReminder, unknown>>;
+  const start = isMinute(o.startMinutes) ? o.startMinutes : DEFAULT_WATER_REMINDER.startMinutes;
+  const end = isMinute(o.endMinutes) && o.endMinutes > start ? o.endMinutes : Math.max(start, DEFAULT_WATER_REMINDER.endMinutes);
+  const every = (WATER_EVERY_OPTIONS as readonly unknown[]).includes(o.everyMinutes) ? (o.everyMinutes as WaterEvery) : DEFAULT_WATER_REMINDER.everyMinutes;
+  return { enabled: o.enabled === true, startMinutes: start, endMinutes: end, everyMinutes: every };
+}
+
+export function normalizeHabitReminderTimes(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [id, m] of Object.entries(v)) if (id && isMinute(m)) out[id] = m;
+  return out;
+}
+
+export type WaterWindowError = 'startEmpty' | 'startInvalid' | 'endEmpty' | 'endInvalid' | 'endNotAfterStart';
+
+/** Validates the window typed by the user (already parsed to minutes, null = empty, 'invalid'). */
+export function validateWaterWindow(
+  start: number | null | 'invalid',
+  end: number | null | 'invalid',
+): { ok: true; startMinutes: number; endMinutes: number } | { ok: false; errors: WaterWindowError[] } {
+  const errors: WaterWindowError[] = [];
+  if (start == null) errors.push('startEmpty');
+  else if (start === 'invalid') errors.push('startInvalid');
+  if (end == null) errors.push('endEmpty');
+  else if (end === 'invalid') errors.push('endInvalid');
+  if (errors.length === 0 && (end as number) <= (start as number)) errors.push('endNotAfterStart');
+  return errors.length ? { ok: false, errors } : { ok: true, startMinutes: start as number, endMinutes: end as number };
+}
+
+/** Times of the day (minutes) for the water reminder: from start, every N minutes, up to end. */
+export function waterTimes(w: Pick<WaterReminder, 'startMinutes' | 'endMinutes' | 'everyMinutes'>): number[] {
+  const out: number[] = [];
+  for (let m = w.startMinutes; m <= w.endMinutes && m < MINUTES_PER_DAY && out.length < WATER_TIMES_MAX; m += w.everyMinutes) out.push(m);
+  return out;
+}
+
+/** One repeating notification. `weekday` follows the notification API: 1 = Sunday … 7 = Saturday; absent = every day. */
+export interface ReminderSpec {
+  id: string;
+  kind: 'water' | 'habit';
+  habitId?: string;
+  hour: number;
+  minute: number;
+  weekday?: number;
+}
+
+export const REMINDER_ID_PREFIX = 'fitgymness.reminder.';
+
+/** Our weekday index (0 = Monday … 6 = Sunday) → notification weekday (1 = Sunday … 7 = Saturday). */
+export const notificationWeekday = (index: number): number => ((index + 1) % 7) + 1;
+
+/** Notifications a habit reminder needs: one daily when planned every day, otherwise one per planned weekday. */
+export function habitReminderCost(habit: Pick<Habit, 'weekdays' | 'paused'>): number {
+  if (habit.paused) return 0;
+  if ((habit.weekdays & ALL_WEEKDAYS) === ALL_WEEKDAYS) return 1;
+  let n = 0;
+  for (let i = 0; i < 7; i++) if (hasWeekday(habit.weekdays, i)) n += 1;
+  return n;
+}
+
+export interface ReminderPlan {
+  specs: ReminderSpec[];
+  /** Habits whose reminder did not fit in the budget (in list order, the later ones). */
+  skippedHabitIds: string[];
+}
+
+/**
+ * Every notification that should be scheduled. Paused or deleted habits get none. Habits are
+ * taken in their list order; those that would exceed the budget are reported, not scheduled.
+ */
+export function reminderPlan(water: WaterReminder, habits: readonly Habit[], habitTimes: HabitReminderTimes): ReminderPlan {
+  const specs: ReminderSpec[] = [];
+  if (water.enabled) {
+    for (const m of waterTimes(water)) specs.push({ id: `${REMINDER_ID_PREFIX}water.${m}`, kind: 'water', hour: Math.floor(m / 60), minute: m % 60 });
+  }
+  const skippedHabitIds: string[] = [];
+  for (const h of habits) {
+    const m = habitTimes[h.id];
+    if (m == null || h.paused) continue;
+    const cost = habitReminderCost(h);
+    if (cost === 0) continue;
+    if (specs.length + cost > REMINDER_BUDGET) {
+      skippedHabitIds.push(h.id);
+      continue;
+    }
+    const hour = Math.floor(m / 60);
+    const minute = m % 60;
+    if (cost === 1 && (h.weekdays & ALL_WEEKDAYS) === ALL_WEEKDAYS) {
+      specs.push({ id: `${REMINDER_ID_PREFIX}habit.${h.id}.daily`, kind: 'habit', habitId: h.id, hour, minute });
+    } else {
+      for (let i = 0; i < 7; i++) {
+        if (!hasWeekday(h.weekdays, i)) continue;
+        const weekday = notificationWeekday(i);
+        specs.push({ id: `${REMINDER_ID_PREFIX}habit.${h.id}.${weekday}`, kind: 'habit', habitId: h.id, hour, minute, weekday });
+      }
+    }
+  }
+  return { specs, skippedHabitIds };
+}

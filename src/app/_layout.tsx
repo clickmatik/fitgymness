@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuthStore } from '@/features/auth/state/authStore';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
+import { useReminderSync } from '@/features/reminders/state/useReminderSync';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { isApplyingRemoteProfile, useSyncStore } from '@/features/sync/state/syncStore';
 import { useCustomExercisesStore } from '@/features/exercises/state/customExercisesStore';
@@ -43,6 +44,7 @@ function RootNavigator() {
   }, [initWorkouts]);
 
   useSyncTriggers();
+  useReminderSync();
 
   const navTheme = useMemo(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -85,6 +87,7 @@ function RootNavigator() {
         <Stack.Screen name="habits" options={{ title: t('habits.title') }} />
         <Stack.Screen name="sleep" options={{ title: t('sleep.title') }} />
         <Stack.Screen name="week-summary" options={{ title: t('weekSummary.title') }} />
+        <Stack.Screen name="reminders" options={{ title: t('reminders.title') }} />
         <Stack.Screen name="habit-edit" options={{ title: t('habits.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="data-export" options={{ title: t('privacy.export.title') }} />
         <Stack.Screen name="diary-entry" options={{ title: t('nutrition.entry.newTitle'), presentation: 'modal' }} />

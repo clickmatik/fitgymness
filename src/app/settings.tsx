@@ -96,6 +96,7 @@ export default function SettingsScreen() {
       <SectionHeader title={t('settings.wellbeing')} />
       <Card>
         <ToggleRow label={t('settings.wellbeing')} description={t('settings.wellbeingDesc')} value={s.wellbeingMode} onChange={s.setWellbeingMode} />
+        <FeatureRow icon="notifications-outline" title={t('reminders.title')} description={t('reminders.settingsDesc')} onPress={() => router.push('/reminders')} />
       </Card>
 
       <SectionHeader title={t('settings.privacy')} />

@@ -7,6 +7,8 @@ import { AppText, Button, Card, Chip, Icon, SectionHeader, StackScreen, TextFiel
 import { HABIT_SUGGESTIONS } from '@/content/habitSuggestions';
 import { DEFAULT_HABIT_ICON, HABIT_ICONS, HABIT_NAME_MAX, validateHabit, type HabitError, type HabitIcon } from '@/features/habits/domain/habits';
 import { useHabitStore } from '@/features/habits/state/habitStore';
+import { clockFromMinutes, minutesFromClock } from '@/features/onboarding/domain/dailyRoutine';
+import { useRemindersStore } from '@/features/reminders/state/remindersStore';
 import { weekdayName } from '@/features/routines/components/weekdayLabels';
 import { ALL_WEEKDAYS, hasWeekday, toggleWeekday } from '@/features/routines/domain/weekdays';
 import { confirmAsync, notify } from '@/lib/dialogs';
@@ -28,6 +30,11 @@ export default function HabitEditScreen() {
   const [weekdays, setWeekdays] = useState(existing?.weekdays ?? ALL_WEEKDAYS);
   const [paused, setPaused] = useState(existing?.paused ?? false);
   const [error, setError] = useState<HabitError | null>(null);
+  const storedReminder = useRemindersStore((s) => (id ? s.habitTimes[id] : undefined));
+  const setHabitTime = useRemindersStore((s) => s.setHabitTime);
+  const [remind, setRemind] = useState(storedReminder != null);
+  const [remindText, setRemindText] = useState(clockFromMinutes(storedReminder ?? 20 * 60));
+  const [remindError, setRemindError] = useState<'empty' | 'invalid' | null>(null);
   const [busy, setBusy] = useState(false);
   const lang = i18n.language.startsWith('en') ? 'en' : 'es';
 
@@ -49,10 +56,15 @@ export default function HabitEditScreen() {
     const draft = { name, icon, weekdays, paused };
     const v = validateHabit(draft);
     if (!v.ok) return setError(v.error);
+    const remindAt = remind ? minutesFromClock(remindText) : null;
+    if (remind && (remindAt == null || remindAt === 'invalid')) return setRemindError(remindAt == null ? 'empty' : 'invalid');
     setBusy(true);
     const res = await save(id ?? null, draft);
     setBusy(false);
-    if (res.ok) return router.back();
+    if (res.ok) {
+      void setHabitTime(res.id, remindAt as number | null);
+      return router.back();
+    }
     if (res.reason === 'limit') notify(t('habits.saveFailedTitle'), t('habits.limit', { max: 30 }));
     else notify(t('habits.saveFailedTitle'), t('errors.database'));
   };
@@ -182,6 +194,39 @@ export default function HabitEditScreen() {
           trackColor={{ true: colors.accent, false: colors.border }}
         />
       </Card>
+
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ flex: 1 }}>
+          <AppText variant="bodyStrong">{t('reminders.habitToggle')}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {t('reminders.habitToggleHint')}
+          </AppText>
+        </View>
+        <Switch
+          accessibilityLabel={t('reminders.habitToggle')}
+          value={remind}
+          onValueChange={(v) => {
+            setRemind(v);
+            setRemindError(null);
+          }}
+          trackColor={{ true: colors.accent, false: colors.border }}
+        />
+      </Card>
+      {remind ? (
+        <TextField
+          label={t('reminders.habitTime')}
+          value={remindText}
+          onChangeText={(v) => {
+            setRemindText(v);
+            setRemindError(null);
+          }}
+          placeholder="20:00"
+          keyboardType="numbers-and-punctuation"
+          maxLength={5}
+          accessibilityLabel={t('reminders.habitTime')}
+          error={remindError ? t(`reminders.error.habit_${remindError}`) : null}
+        />
+      ) : null}
 
       <Button label={t('habits.save')} onPress={() => void onSave()} loading={busy} fullWidth size="lg" />
       {existing ? <Button label={t('habits.delete')} icon="trash-outline" variant="danger" onPress={() => void onDelete()} /> : null}
