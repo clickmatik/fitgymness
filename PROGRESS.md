@@ -762,4 +762,5 @@ The founder asked to continue with work that does not need the phone. No schema 
   - `GoalsSyncCard` in the calculator (replaces "solo en este dispositivo"): explains what is stored, consent dialog, turn off + delete, hints when signed out / without cloud backup. i18n ES/EN.
 - **Tested:** `npm run check` (unit + store tests); lint; `test:db` ALL PASSED (9p, 12 new checks); `test:api` 4/4 (real PostgREST: round-trip, other user sees/changes nothing, older copy ignored, delete + consent history); schema check ok; web: calculator card in the unconfigured build and the signed-out state (build against a dummy local URL), `e2e-calc` and regressions `e2e-diary`, `e2e-export2`, `e2e-diet`, `e2e-day`, `e2e-home`: 0 errors.
 - **Not tested:** turning the switch on/off against the real hosted project in the app (needs sign-in on a device after the migration); on a phone.
-- **Pending:** hosted migration (founder approval); legal review of the consent text.
+- **Pending:** legal review of the consent text.
+- **Hosted:** `20261216000005_nutrition_goals.sql` applied (run 49842797250, founder approved): `nutrition_goals` ok (RLS, 4 policies, 2 triggers), `consents` ok, no MISSING rows; only advisor is the known `delete_my_account`.
