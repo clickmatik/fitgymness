@@ -800,4 +800,5 @@ The founder asked to continue with work that does not need the phone. No schema 
   - Route `/sleep` (night picker up to today, form prefilled from the entry or from "Tu día", quality chips, save/update/delete, last 7 nights with averages, reference note). Home card "Sueño de anoche"; Progress entry. JSON export `sleepLog` + summary/texts.
 - **Tested:** `npm run check` 406 pass; lint 0; `test:db` ALL PASSED (9s); `test:api` 4/4 (sleep round-trip, deleted night stays deleted); schema check ok; web `e2e-sleep` (prefill, validation, save/update, previous night, averages, future blocked, delete, Home card): 0 errors, no external requests; regressions `e2e-home` (script updated), `e2e-habits`, `e2e-water`, `e2e-day`, `e2e-export2`: 0 errors.
 - **Not tested:** on a phone; sync against the hosted project (needs the migration).
-- **Pending:** hosted migration `20261216000008_sleep_logs.sql` (founder approval); professional review of the reference text.
+- **Hosted:** `20261216000008_sleep_logs.sql` applied (run 49877937003, founder approved): `sleep_logs` ok (RLS, 4 policies, 2 triggers), column `sleep_logs.quality` ok, no MISSING rows; only advisor is the known `delete_my_account`.
+- **Pending:** professional review of the reference text.
