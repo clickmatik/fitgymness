@@ -48,7 +48,7 @@ describe('equipment', () => {
   });
 
   it('fills preferences stored by older versions', () => {
-    expect(withPreferenceDefaults({ goals: ['strength'], location: 'home' } as never)).toEqual({ ...EMPTY_PREFERENCES, goals: ['strength'], location: 'home', equipment: [], avoidedExercises: [], diet: null, allergens: [] });
+    expect(withPreferenceDefaults({ goals: ['strength'], location: 'home' } as never)).toEqual({ ...EMPTY_PREFERENCES, goals: ['strength'], location: 'home', equipment: [], avoidedExercises: [], diet: null, allergens: [], householdSize: null, cookingMinutes: null, foodBudget: null, mealsPerDay: null, trainingTime: null, bedtimeMinutes: null, wakeMinutes: null });
     expect(withPreferenceDefaults(undefined)).toEqual(EMPTY_PREFERENCES);
   });
 });

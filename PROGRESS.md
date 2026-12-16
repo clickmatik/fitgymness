@@ -725,3 +725,16 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** real OFF responses with allergen fields in the app (fields verified against OFF taxonomy only); on a phone.
 - **Pending:** hosted migration (founder approval). Until applied, signed-in sync from this build stops at the profile upload and retries; nothing is lost.
 - 2026-12-16: server migration `20261216000003_diet_allergens.sql` applied after founder approval (workflow run 49832400432, success). Schema check: `col:training_preferences.diet` and `.allergens` ok, no MISSING rows; advisors: only the expected `delete_my_account` warning.
+
+## Session 32 — 2026-12-16 — Onboarding v2 part 4: "Your day" (budget, schedules, sleep)
+- **Data-minimisation note:** nothing uses these answers yet (meal plans and reminders are Planned). They are all optional, the step says what they are for, and the only immediate use is showing the time in bed. No sleep or health advice is given.
+- **Implemented:**
+  - `src/features/onboarding/domain/dailyRoutine.ts`: food budget (tight / moderate / flexible — qualitative, no currency), cooking minutes (5–180, chips 15/30/45/60+), household size (1–10, chips 1–6+), meals per day (1–8, chips 2–6), training time (morning / midday / afternoon / evening / varies), bedtime and wake-up as minutes after midnight, `minutesFromClock`, `clockFromMinutes`, `sleepDurationMinutes` (crosses midnight). `normalizeDailyRoutine` in profile.ts; profile store v5.
+  - Sync push/pull of the seven new `training_preferences` columns (sanitised on pull).
+  - Onboarding step 7 "Tu día" (also in preferences edit): single-choice chips (tap again to clear), HH:MM fields with validation (invalid blocks saving), "Unas X h Y min en la cama".
+  - `Chip` primitive: optional `accessibilityLabel` (e.g. "2" → "2 personas") and `aria-selected` on web.
+  - Profile entry renamed "Preferencias de entrenamiento" → "Tus preferencias" (it now covers food and day too).
+  - Server: `supabase/migrations/20261216000004_daily_routine.sql` (range / allowed-value checks); RLS test 9o; schema check columns.
+- **Tested:** `npm run check` (353 pass, 3 skipped); lint; `test:db` ALL PASSED (9o); `test:api` 3/3; schema check ok; web E2E `e2e-day.js` (choices, invalid time blocked, duration, values restored in edit mode, clearing saves) run twice, 0 errors; E2E scripts updated for the extra step; regressions `e2e-diet`, `e2e-equipment`, `e2e-avoid`, `e2e-library`, `e2e-weekplan`, `e2e-diary`, `e2e-export2`, `e2e-calc`: 0 errors.
+- **Not tested:** on a phone.
+- **Pending:** hosted migration (founder approval). Until applied, signed-in sync from this build stops at the profile upload and retries; nothing is lost.

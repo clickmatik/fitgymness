@@ -563,6 +563,35 @@ begin
   end;
 end $$;
 
+-- 9o. "Your day" answers on training preferences: ranges and allowed values, owner-only
+begin;
+select pg_temp.as_user(:alice);
+update public.training_preferences set household_size = 2, cooking_minutes = 30, food_budget = 'tight', meals_per_day = 4,
+  training_time = 'evening', bedtime_minutes = 1410, wake_minutes = 420, updated_at = now() + interval '90 days' where user_id = :alice;
+commit;
+select pg_temp.check((select household_size = 2 and food_budget = 'tight' and bedtime_minutes = 1410 from public.training_preferences where user_id = :alice), 'alice stores her day');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.training_preferences where bedtime_minutes is not null) = 0, 'bob cannot see alice sleep times');
+update public.training_preferences set bedtime_minutes = 0, updated_at = now() + interval '100 days' where user_id = :alice;
+commit;
+select pg_temp.check((select bedtime_minutes from public.training_preferences where user_id = :alice) = 1410, 'bob cannot change alice sleep times');
+do $$
+declare
+  bad text;
+begin
+  foreach bad in array array['household_size = 11', 'cooking_minutes = 2', 'food_budget = ''cheap''', 'meals_per_day = 0',
+                              'training_time = ''night''', 'bedtime_minutes = 1440', 'wake_minutes = -1']
+  loop
+    begin
+      execute 'update public.training_preferences set ' || bad;
+      raise exception 'FAILED: % accepted', bad;
+    exception when check_violation then
+      raise notice 'ok - % rejected', bad;
+    end;
+  end loop;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

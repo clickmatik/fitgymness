@@ -17,6 +17,16 @@ import {
   type TrainingPreferences,
 } from '@/features/onboarding/domain/profile';
 import { useAuthStore } from '@/features/auth/state/authStore';
+import {
+  clockFromMinutes,
+  COOKING_MINUTE_OPTIONS,
+  FOOD_BUDGETS,
+  HOUSEHOLD_OPTIONS,
+  MEALS_PER_DAY_OPTIONS,
+  minutesFromClock,
+  sleepDurationMinutes,
+  TRAINING_TIMES,
+} from '@/features/onboarding/domain/dailyRoutine';
 import { ALLERGENS, DIETS, normalizeAllergens } from '@/features/nutrition/domain/dietary';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSyncStore } from '@/features/sync/state/syncStore';
@@ -26,7 +36,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 const MINUTES = [30, 45, 60, 75, 90];
-const TOTAL_STEPS = 6;
+const TOTAL_STEPS = 7;
 
 /**
  * Onboarding (FITGYMNESS_MASTER §5.1). Local-first: works without an account.
@@ -59,6 +69,12 @@ function OnboardingScreen() {
   const [birthError, setBirthError] = useState<string | null>(null);
   const [underage, setUnderage] = useState(false);
   const [prefs, setPrefs] = useState<TrainingPreferences>(profile.preferences);
+  const [bedText, setBedText] = useState(clockFromMinutes(profile.preferences.bedtimeMinutes));
+  const [wakeText, setWakeText] = useState(clockFromMinutes(profile.preferences.wakeMinutes));
+  const bedParsed = minutesFromClock(bedText);
+  const wakeParsed = minutesFromClock(wakeText);
+  const [showTimeErrors, setShowTimeErrors] = useState(false);
+  const sleepMinutes = sleepDurationMinutes(typeof bedParsed === 'number' ? bedParsed : null, typeof wakeParsed === 'number' ? wakeParsed : null);
   const accountsConfigured = useAuthStore((s) => s.configured);
   const signedIn = useAuthStore((s) => !!s.session);
   const syncStatus = useSyncStore((s) => s.status);
@@ -80,13 +96,15 @@ function OnboardingScreen() {
     }
     if (step < lastStep) return setStep(step + 1);
     // Finish
+    if (bedParsed === 'invalid' || wakeParsed === 'invalid') return setShowTimeErrors(true);
+    const finalPrefs: TrainingPreferences = { ...prefs, bedtimeMinutes: bedParsed, wakeMinutes: wakeParsed };
     if (editing) {
-      profile.updatePreferences(prefs);
+      profile.updatePreferences(finalPrefs);
       router.back();
       return;
     }
     setDisplayName(name);
-    profile.completeOnboarding({ birthDate: birthIso as string, preferences: prefs });
+    profile.completeOnboarding({ birthDate: birthIso as string, preferences: finalPrefs });
     router.replace('/');
   };
 
@@ -307,6 +325,103 @@ function OnboardingScreen() {
                 {t('onboarding.allergensNote')}
               </AppText>
             </Field>
+          </View>
+        ) : null}
+
+        {step === 6 ? (
+          <View style={{ gap: spacing.lg }}>
+            <AppText variant="title" accessibilityRole="header">
+              {t('onboarding.dayTitle')}
+            </AppText>
+            <AppText variant="body" tone="secondary">
+              {t('onboarding.dayIntro')}
+            </AppText>
+            <Field label={t('onboarding.household')}>
+              <ChipGroup>
+                {HOUSEHOLD_OPTIONS.map((n) => (
+                  <Chip
+                    key={n}
+                    label={n === HOUSEHOLD_OPTIONS[HOUSEHOLD_OPTIONS.length - 1] ? `${n}+` : String(n)}
+                    accessibilityLabel={n === HOUSEHOLD_OPTIONS[HOUSEHOLD_OPTIONS.length - 1] ? t('onboarding.householdMore', { count: n }) : t('onboarding.householdCount', { count: n })}
+                    selected={prefs.householdSize === n}
+                    onPress={() => setPrefs({ ...prefs, householdSize: prefs.householdSize === n ? null : n })}
+                  />
+                ))}
+              </ChipGroup>
+            </Field>
+            <Field label={t('onboarding.cookingTime')}>
+              <ChipGroup>
+                {COOKING_MINUTE_OPTIONS.map((m) => (
+                  <Chip
+                    key={m}
+                    label={m === 60 ? t('onboarding.cookingMore', { minutes: m }) : t('onboarding.cookingUpTo', { minutes: m })}
+                    selected={prefs.cookingMinutes === m}
+                    onPress={() => setPrefs({ ...prefs, cookingMinutes: prefs.cookingMinutes === m ? null : m })}
+                  />
+                ))}
+              </ChipGroup>
+            </Field>
+            <Field label={t('onboarding.foodBudget')}>
+              <ChipGroup>
+                {FOOD_BUDGETS.map((b) => (
+                  <Chip key={b} label={t(`onboarding.budgets.${b}`)} selected={prefs.foodBudget === b} onPress={() => setPrefs({ ...prefs, foodBudget: prefs.foodBudget === b ? null : b })} />
+                ))}
+              </ChipGroup>
+            </Field>
+            <Field label={t('onboarding.mealsPerDay')}>
+              <ChipGroup>
+                {MEALS_PER_DAY_OPTIONS.map((n) => (
+                  <Chip
+                    key={n}
+                    label={String(n)}
+                    accessibilityLabel={t('onboarding.mealsCount', { count: n })}
+                    selected={prefs.mealsPerDay === n}
+                    onPress={() => setPrefs({ ...prefs, mealsPerDay: prefs.mealsPerDay === n ? null : n })}
+                  />
+                ))}
+              </ChipGroup>
+            </Field>
+            <Field label={t('onboarding.trainingTime')}>
+              <ChipGroup>
+                {TRAINING_TIMES.map((x) => (
+                  <Chip key={x} label={t(`onboarding.trainingTimes.${x}`)} selected={prefs.trainingTime === x} onPress={() => setPrefs({ ...prefs, trainingTime: prefs.trainingTime === x ? null : x })} />
+                ))}
+              </ChipGroup>
+            </Field>
+            <Field label={t('onboarding.sleep')}>
+              <View style={{ flexDirection: 'row', gap: spacing.md }}>
+                <View style={{ flex: 1 }}>
+                  <TextField
+                    label={t('onboarding.bedtime')}
+                    value={bedText}
+                    onChangeText={setBedText}
+                    placeholder="23:30"
+                    keyboardType="numbers-and-punctuation"
+                    maxLength={5}
+                    error={showTimeErrors && bedParsed === 'invalid' ? t('onboarding.timeInvalid') : undefined}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TextField
+                    label={t('onboarding.wakeTime')}
+                    value={wakeText}
+                    onChangeText={setWakeText}
+                    placeholder="07:00"
+                    keyboardType="numbers-and-punctuation"
+                    maxLength={5}
+                    error={showTimeErrors && wakeParsed === 'invalid' ? t('onboarding.timeInvalid') : undefined}
+                  />
+                </View>
+              </View>
+              {sleepMinutes != null ? (
+                <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite">
+                  {t('onboarding.sleepDuration', { hours: Math.floor(sleepMinutes / 60), minutes: sleepMinutes % 60 })}
+                </AppText>
+              ) : null}
+            </Field>
+            <AppText variant="caption" tone="secondary">
+              {t('onboarding.dayNote')}
+            </AppText>
             {!editing ? (
               <AppText variant="caption" tone="secondary">
                 {t('onboarding.wellbeingNote')}

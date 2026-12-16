@@ -1,5 +1,5 @@
 import { normalizeAllergens, normalizeDiet } from '@/features/nutrition/domain/dietary';
-import { EXPERIENCE_LEVELS, FITNESS_GOALS, normalizeEquipment, normalizeExerciseIds, TRAINING_LOCATIONS, type TrainingPreferences } from '@/features/onboarding/domain/profile';
+import { EXPERIENCE_LEVELS, FITNESS_GOALS, normalizeDailyRoutine, normalizeEquipment, normalizeExerciseIds, TRAINING_LOCATIONS, type TrainingPreferences } from '@/features/onboarding/domain/profile';
 
 /**
  * Decides whether the server copy of the profile should replace the local one.
@@ -38,6 +38,13 @@ export interface RemotePreferencesRow {
   avoided_exercises?: string[] | null;
   diet?: string | null;
   allergens?: string[] | null;
+  household_size?: number | null;
+  cooking_minutes?: number | null;
+  food_budget?: string | null;
+  meals_per_day?: number | null;
+  training_time?: string | null;
+  bedtime_minutes?: number | null;
+  wake_minutes?: number | null;
   limitations: string | null;
 }
 
@@ -57,5 +64,14 @@ export function preferencesFromRemote(row: RemotePreferencesRow): TrainingPrefer
     limitations: (row.limitations ?? '').slice(0, 1000),
     diet: normalizeDiet(row.diet),
     allergens: normalizeAllergens(row.allergens),
+    ...normalizeDailyRoutine({
+      householdSize: row.household_size,
+      cookingMinutes: row.cooking_minutes,
+      foodBudget: row.food_budget,
+      mealsPerDay: row.meals_per_day,
+      trainingTime: row.training_time,
+      bedtimeMinutes: row.bedtime_minutes,
+      wakeMinutes: row.wake_minutes,
+    }),
   };
 }

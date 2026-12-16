@@ -41,5 +41,6 @@ from (values ('workout_exercises', 'superset_id'), ('routine_exercises', 'supers
              ('workout_sets', 'side'), ('custom_exercises', 'unilateral'),
              ('routines', 'weekdays'), ('routines', 'folder'),
              ('training_preferences', 'avoided_exercises'), ('training_preferences', 'diet'),
-             ('training_preferences', 'allergens')) as cols(t, c)
+             ('training_preferences', 'allergens'), ('training_preferences', 'food_budget'),
+             ('training_preferences', 'bedtime_minutes'), ('training_preferences', 'wake_minutes')) as cols(t, c)
 order by 1;

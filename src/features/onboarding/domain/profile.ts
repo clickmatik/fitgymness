@@ -2,6 +2,16 @@
 
 import { EQUIPMENT, type Equipment } from '@/features/exercises/domain/types';
 import { normalizeAllergens, normalizeDiet, type Allergen, type Diet } from '@/features/nutrition/domain/dietary';
+import {
+  normalizeClockMinutes,
+  normalizeCookingMinutes,
+  normalizeFoodBudget,
+  normalizeHouseholdSize,
+  normalizeMealsPerDay,
+  normalizeTrainingTime,
+  type FoodBudget,
+  type TrainingTime,
+} from './dailyRoutine';
 
 export const FITNESS_GOALS = ['strength', 'muscle', 'endurance', 'health', 'weight_management', 'mobility'] as const;
 export type FitnessGoal = (typeof FITNESS_GOALS)[number];
@@ -61,6 +71,21 @@ export function toggleAvoided(list: readonly string[], exerciseId: string): stri
   return normalizeExerciseIds([...current, exerciseId]);
 }
 
+type DailyRoutineFields = Pick<TrainingPreferences, 'householdSize' | 'cookingMinutes' | 'foodBudget' | 'mealsPerDay' | 'trainingTime' | 'bedtimeMinutes' | 'wakeMinutes'>;
+
+/** Keeps only valid "your day" values (anything else becomes null). */
+export function normalizeDailyRoutine(v: Partial<Record<keyof DailyRoutineFields, unknown>>): DailyRoutineFields {
+  return {
+    householdSize: normalizeHouseholdSize(v.householdSize),
+    cookingMinutes: normalizeCookingMinutes(v.cookingMinutes),
+    foodBudget: normalizeFoodBudget(v.foodBudget),
+    mealsPerDay: normalizeMealsPerDay(v.mealsPerDay),
+    trainingTime: normalizeTrainingTime(v.trainingTime),
+    bedtimeMinutes: normalizeClockMinutes(v.bedtimeMinutes),
+    wakeMinutes: normalizeClockMinutes(v.wakeMinutes),
+  };
+}
+
 export const MINIMUM_AGE = 18;
 
 export interface TrainingPreferences {
@@ -81,6 +106,15 @@ export interface TrainingPreferences {
   diet: Diet | null;
   /** EU-regulated allergens / intolerances the user declared (health data: local unless cloud consent). */
   allergens: Allergen[];
+  /** "Your day" (all optional, null = not said); see dailyRoutine.ts. */
+  householdSize: number | null;
+  cookingMinutes: number | null;
+  foodBudget: FoodBudget | null;
+  mealsPerDay: number | null;
+  trainingTime: TrainingTime | null;
+  /** Minutes after midnight. */
+  bedtimeMinutes: number | null;
+  wakeMinutes: number | null;
 }
 
 export const EMPTY_PREFERENCES: TrainingPreferences = {
@@ -94,6 +128,13 @@ export const EMPTY_PREFERENCES: TrainingPreferences = {
   limitations: '',
   diet: null,
   allergens: [],
+  householdSize: null,
+  cookingMinutes: null,
+  foodBudget: null,
+  mealsPerDay: null,
+  trainingTime: null,
+  bedtimeMinutes: null,
+  wakeMinutes: null,
 };
 
 /** Fills fields added after a profile was stored (older app versions). */
@@ -105,6 +146,7 @@ export function withPreferenceDefaults(stored: Partial<TrainingPreferences> | nu
     avoidedExercises: normalizeExerciseIds(stored?.avoidedExercises),
     diet: normalizeDiet(stored?.diet),
     allergens: normalizeAllergens(stored?.allergens),
+    ...normalizeDailyRoutine(stored ?? {}),
   };
 }
 
