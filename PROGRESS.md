@@ -791,3 +791,13 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** on a phone; sync against the hosted project (needs the migration).
 - **Hosted:** `20261216000007_habits.sql` applied (run 49855373339, founder approved): `habits` and `habit_logs` ok (RLS, 4 policies, 2 triggers each), columns `habits.paused` and `habit_logs.log_date` ok, no MISSING rows; only advisor is the known `delete_my_account`.
 - **Pending:** founder review of the suggestion texts; habit reminders (Planned).
+
+## Session 37 — 2026-12-16 — Sleep log
+- **Decision:** a night is keyed by the local date you woke up; it stores the times as typed (minutes after midnight) and an optional feeling 1–5. It is presented as *time in bed you report*, never as measured sleep, with no scores and no judgement; averages only use logged nights. Reference: AASM/SRS 2015 consensus (7 h or more for adults) plus "talk to a health professional" — pending professional review. Accepted range 30 min–16 h (catches typos). Two offline devices may both log a night: the most recently updated entry wins on read, deleting removes all. Synced under the existing cloud consent.
+- **Implemented:**
+  - `src/features/sleep/domain/sleep.ts` (validation, duration across midnight, summary, latest per night), `data/sleepRepository.ts`, `state/sleepStore.ts` (+ `useSleepNights`), `components/format.ts`.
+  - SQLite migration 15 `sleep_logs`; sync table. Server `supabase/migrations/20261216000008_sleep_logs.sql` (owner-only RLS, no anon, triggers, cascade). RLS test 9s, cascade, schema check.
+  - Route `/sleep` (night picker up to today, form prefilled from the entry or from "Tu día", quality chips, save/update/delete, last 7 nights with averages, reference note). Home card "Sueño de anoche"; Progress entry. JSON export `sleepLog` + summary/texts.
+- **Tested:** `npm run check` 406 pass; lint 0; `test:db` ALL PASSED (9s); `test:api` 4/4 (sleep round-trip, deleted night stays deleted); schema check ok; web `e2e-sleep` (prefill, validation, save/update, previous night, averages, future blocked, delete, Home card): 0 errors, no external requests; regressions `e2e-home` (script updated), `e2e-habits`, `e2e-water`, `e2e-day`, `e2e-export2`: 0 errors.
+- **Not tested:** on a phone; sync against the hosted project (needs the migration).
+- **Pending:** hosted migration `20261216000008_sleep_logs.sql` (founder approval); professional review of the reference text.

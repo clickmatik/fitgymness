@@ -42,6 +42,11 @@ function rows(): ExportRows {
       { habit_id: 'hb1', log_date: '2026-12-14' },
       { habit_id: 'hb1', log_date: '2026-12-15' }, // same day checked on another device
     ],
+    sleepLogs: [
+      { id: 's2', night_date: '2026-12-15', bed_minutes: 1410, wake_minutes: 420, quality: 4, created_at: T, updated_at: '2026-12-15T09:00:00.000Z' },
+      { id: 's1', night_date: '2026-12-15', bed_minutes: 1380, wake_minutes: 400, quality: null, created_at: T, updated_at: '2026-12-15T08:00:00.000Z' }, // older copy of the same night
+      { id: 's0', night_date: '2026-12-14', bed_minutes: 30, wake_minutes: 480, quality: null, created_at: T, updated_at: T },
+    ],
   };
 }
 
@@ -127,9 +132,13 @@ describe('buildExport', () => {
 
 describe('summarizeExport / serializeExport', () => {
   it('counts what was exported', () => {
-    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, serverRecords: 'unavailable' });
     expect(buildExport(input()).habits).toEqual([
       { id: 'hb1', name: 'Leer', icon: 'book-outline', plannedWeekdays: ['monday', 'wednesday'], paused: false, createdAt: T, updatedAt: T, doneDates: ['2026-12-14', '2026-12-15'] },
+    ]);
+    expect(buildExport(input()).sleepLog).toEqual([
+      { id: 's0', date: '2026-12-14', bedtime: '00:30', wakeTime: '08:00', durationMinutes: 450, quality: null, createdAt: T, updatedAt: T },
+      { id: 's2', date: '2026-12-15', bedtime: '23:30', wakeTime: '07:00', durationMinutes: 450, quality: 4, createdAt: T, updatedAt: '2026-12-15T09:00:00.000Z' },
     ]);
     expect(buildExport(input()).waterLog).toEqual([
       { id: 'w1', date: '2026-12-15', amountMl: 250, createdAt: '2026-12-15T08:00:00.000Z', updatedAt: T },
@@ -146,7 +155,7 @@ describe('summarizeExport / serializeExport', () => {
 
   it('handles an empty device', () => {
     const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [], customExercises: [] };
-    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, serverRecords: 'unavailable' });
   });
 });
 

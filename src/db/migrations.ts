@@ -276,6 +276,23 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_habit_logs_day ON habit_logs (log_date, habit_id);
   CREATE INDEX IF NOT EXISTS idx_habit_logs_sync ON habit_logs (sync_status, updated_at);
   `,
+  // 15 — sleep log: one night per wake-up date (two offline devices may both log one; readers keep
+  // the latest). Times are minutes after midnight on the local clock.
+  `
+  CREATE TABLE IF NOT EXISTS sleep_logs (
+    id TEXT PRIMARY KEY NOT NULL,
+    night_date TEXT NOT NULL CHECK (night_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    bed_minutes INTEGER NOT NULL CHECK (bed_minutes BETWEEN 0 AND 1439),
+    wake_minutes INTEGER NOT NULL CHECK (wake_minutes BETWEEN 0 AND 1439),
+    quality INTEGER CHECK (quality IS NULL OR quality BETWEEN 1 AND 5),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_sleep_logs_night ON sleep_logs (night_date);
+  CREATE INDEX IF NOT EXISTS idx_sleep_logs_sync ON sleep_logs (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

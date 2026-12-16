@@ -18,6 +18,7 @@ import { deleteNutritionGoals, fetchNutritionGoals, recordBodyMetricsConsent, up
 import { goalsFromRemote, type GoalsSnapshot } from '@/features/nutrition/domain/goalsSync';
 import { fetchServerRecords } from '@/features/privacy/data/serverRecords';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
+import { SleepRepository } from '@/features/sleep/data/sleepRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
 import { createTestDb } from '@/test/nodeSqlite';
 
@@ -91,7 +92,7 @@ async function device() {
     newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
     nowIso: () => new Date((clock += 1000)).toISOString(),
   };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), habits: new HabitRepository(db, deps), deps };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), habits: new HabitRepository(db, deps), sleep: new SleepRepository(db, deps), deps };
 }
 
 const d = API_URL ? describe : describe.skip;
@@ -137,9 +138,12 @@ d('sync against PostgREST + RLS', () => {
     await a.habits.setDone(habitId, '2026-12-14', true);
     await a.habits.setDone(habitId, '2026-12-15', true);
     await a.habits.setDone(habitId, '2026-12-15', false);
+    await a.sleep.save('2026-12-15', { bedMinutes: 1410, wakeMinutes: 420, quality: 4 });
+    await a.sleep.save('2026-12-14', { bedMinutes: 30, wakeMinutes: 480, quality: null });
+    await a.sleep.remove('2026-12-14');
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 20, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 22, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -148,7 +152,8 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(20);
+    expect(res.applied).toBe(22);
+    expect((await b.sleep.listBetween('2026-12-01', '2026-12-31')).map((l) => [l.date, l.bedMinutes, l.wakeMinutes, l.quality])).toEqual([['2026-12-15', 1410, 420, 4]]);
     expect(await b.habits.list()).toEqual([{ id: habitId, name: 'Estirar', icon: 'body-outline', weekdays: 0b0010101, paused: false, position: 0 }]);
     expect(await b.habits.doneBetween('2026-12-14', '2026-12-20')).toEqual(new Map([[habitId, new Set(['2026-12-14'])]]));
     expect((await b.water.listDay('2026-12-15')).map((l) => [l.id, l.amountMl])).toEqual([[glassId, 250]]); // the deleted drink stays deleted

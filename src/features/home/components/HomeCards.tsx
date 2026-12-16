@@ -7,6 +7,9 @@ import { AppText, Button, Card, Icon, type IconName } from '@/components/ui';
 import { HabitDayList } from '@/features/habits/components/HabitDayList';
 import { useHabitDay } from '@/features/habits/state/useHabitDay';
 import { WaterCard } from '@/features/hydration/components/WaterCard';
+import { formatSleepDuration } from '@/features/sleep/components/format';
+import { durationOf } from '@/features/sleep/domain/sleep';
+import { useSleepNights } from '@/features/sleep/state/sleepStore';
 import { DayTotalsCard } from '@/features/nutrition/components/DayTotalsCard';
 import { localDateKey, mealForTime } from '@/features/nutrition/domain/dates';
 import { sumNutrients } from '@/features/nutrition/domain/nutrients';
@@ -187,6 +190,44 @@ export function HabitsTodayCard() {
           <HabitDayList day={day} />
           <Button label={t('home.openHabits')} icon="checkbox-outline" variant="ghost" onPress={() => router.push('/habits')} />
         </>
+      )}
+    </View>
+  );
+}
+
+/** Last night as the user logged it (time in bed and how it felt), or a prompt to log it. */
+export function SleepCard() {
+  const { t } = useTranslation();
+  const { spacing } = useTheme();
+  const today = localDateKey(new Date());
+  const night = useSleepNights(today, 1);
+  const log = night.logs[0] ?? null;
+  const open = () => router.push({ pathname: '/sleep', params: { date: today } });
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <CardTitle>{t('home.sleepLastNight')}</CardTitle>
+      {night.error ? (
+        <AppText variant="caption" tone="danger">
+          {t('home.loadError')}
+        </AppText>
+      ) : !night.loaded && !log ? null : (
+        <Card style={{ gap: spacing.md }}>
+          {log ? (
+            <View accessible>
+              <AppText variant="metric" tabular>
+                {formatSleepDuration(durationOf(log), t)}
+              </AppText>
+              <AppText variant="caption" tone="secondary">
+                {log.quality ? t('home.sleepInBedQuality', { quality: t(`sleep.quality.${log.quality}`) }) : t('home.sleepInBed')}
+              </AppText>
+            </View>
+          ) : (
+            <AppText variant="body" tone="secondary">
+              {t('home.sleepEmpty')}
+            </AppText>
+          )}
+          <Button label={log ? t('home.sleepEdit') : t('home.sleepLog')} icon="moon-outline" variant={log ? 'ghost' : 'secondary'} onPress={open} />
+        </Card>
       )}
     </View>
   );

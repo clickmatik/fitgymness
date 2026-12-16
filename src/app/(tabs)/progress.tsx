@@ -74,6 +74,7 @@ export default function ProgressScreen() {
       <View>
         <FeatureRow icon="checkbox-outline" title={t('habits.title')} description={t('progress.habitsDesc')} onPress={() => router.push('/habits')} />
         <FeatureRow icon="water-outline" title={t('hydration.title')} description={t('progress.waterDesc')} onPress={() => router.push('/hydration')} />
+        <FeatureRow icon="moon-outline" title={t('sleep.title')} description={t('progress.sleepDesc')} onPress={() => router.push('/sleep')} />
       </View>
 
       <View style={{ marginTop: spacing.xl }}>

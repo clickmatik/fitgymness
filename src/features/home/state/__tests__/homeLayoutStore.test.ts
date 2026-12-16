@@ -14,7 +14,7 @@ describe('homeLayoutStore', () => {
     const s = useHomeLayoutStore.getState();
     s.move('week', -1);
     s.setHidden('quickLog', true);
-    expect(useHomeLayoutStore.getState().layout).toEqual({ order: ['workout', 'nutrition', 'water', 'habits', 'week', 'quickLog', 'lastWorkout'], hidden: ['quickLog'] });
+    expect(useHomeLayoutStore.getState().layout).toEqual({ order: ['workout', 'nutrition', 'water', 'habits', 'sleep', 'week', 'quickLog', 'lastWorkout'], hidden: ['quickLog'] });
     expect(JSON.parse(mockMem.get('fitgymness.home') as string).state).toEqual({ layout: useHomeLayoutStore.getState().layout });
     useHomeLayoutStore.getState().reset();
     expect(useHomeLayoutStore.getState().layout.hidden).toEqual([]);
@@ -23,6 +23,6 @@ describe('homeLayoutStore', () => {
   it('repairs a stored layout on rehydrate', async () => {
     mockMem.set('fitgymness.home', JSON.stringify({ state: { layout: { order: ['lastWorkout', 'bogus'], hidden: ['bogus', 'lastWorkout'] } }, version: 1 }));
     await useHomeLayoutStore.persist.rehydrate();
-    expect(useHomeLayoutStore.getState().layout).toEqual({ order: ['workout', 'nutrition', 'water', 'habits', 'quickLog', 'week', 'lastWorkout'], hidden: ['lastWorkout'] });
+    expect(useHomeLayoutStore.getState().layout).toEqual({ order: ['workout', 'nutrition', 'water', 'habits', 'sleep', 'quickLog', 'week', 'lastWorkout'], hidden: ['lastWorkout'] });
   });
 });

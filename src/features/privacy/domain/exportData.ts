@@ -8,6 +8,8 @@
  */
 
 import { customExerciseId } from '@/features/exercises/domain/customExercises';
+import { clockFromMinutes, sleepDurationMinutes } from '@/features/onboarding/domain/dailyRoutine';
+import { latestPerNight } from '@/features/sleep/domain/sleep';
 import { normalizeWeekdays, weekdaysOf } from '@/features/routines/domain/weekdays';
 
 export const EXPORT_FORMAT = 'fitgymness-export';
@@ -132,6 +134,16 @@ export interface HabitLogRow {
   log_date: string;
 }
 
+export interface SleepRow {
+  id: string;
+  night_date: string;
+  bed_minutes: number;
+  wake_minutes: number;
+  quality: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ExportRows {
   sessions: SessionRow[];
   workoutExercises: WorkoutExerciseRow[];
@@ -145,6 +157,7 @@ export interface ExportRows {
   waterLogs?: WaterRow[];
   habits?: HabitRow[];
   habitLogs?: HabitLogRow[];
+  sleepLogs?: SleepRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -287,6 +300,8 @@ export interface FitgymnessExport {
   waterLog: { id: string; date: string; amountMl: number; createdAt: string; updatedAt: string }[];
   /** Custom habits with the days they were done (local dates, once each). */
   habits: { id: string; name: string; icon: string; plannedWeekdays: ExportWeekday[]; paused: boolean; createdAt: string; updatedAt: string; doneDates: string[] }[];
+  /** One entry per night (date you woke up, local). Times as typed, minutes after midnight; quality 1–5 or null. */
+  sleepLog: { id: string; date: string; bedtime: string; wakeTime: string; durationMinutes: number; quality: number | null; createdAt: string; updatedAt: string }[];
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
@@ -440,6 +455,19 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       doneDates: [...(doneByHabit.get(h.id) ?? [])].sort(),
     }));
 
+  const sleepLog = latestPerNight((rows.sleepLogs ?? []).map((r) => ({ ...r, date: r.night_date, updatedAt: r.updated_at })))
+    .reverse()
+    .map((r) => ({
+      id: r.id,
+      date: r.night_date,
+      bedtime: clockFromMinutes(r.bed_minutes),
+      wakeTime: clockFromMinutes(r.wake_minutes),
+      durationMinutes: sleepDurationMinutes(r.bed_minutes, r.wake_minutes) ?? 0,
+      quality: r.quality,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -458,6 +486,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     customExercises,
     waterLog,
     habits,
+    sleepLog,
   };
 }
 
@@ -479,6 +508,7 @@ export interface ExportSummary {
   diaryEntries: number;
   waterLogs: number;
   habits: number;
+  sleepNights: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
 }
@@ -491,6 +521,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     diaryEntries: data.nutritionDiary.length,
     waterLogs: data.waterLog.length,
     habits: data.habits.length,
+    sleepNights: data.sleepLog.length,
     serverRecords: data.serverRecords.status,
   };
 }

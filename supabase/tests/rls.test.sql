@@ -798,6 +798,58 @@ update public.habits set name = 'Viejo', updated_at = '2000-01-01' where id = 'a
 commit;
 select pg_temp.check((select name from public.habits where id = 'aaaaaaaa-0000-0000-0000-000000000070') = 'Caminar', 'stale habit update ignored');
 
+-- 9s. Sleep log: owner-only, value checks, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.sleep_logs (id, night_date, bed_minutes, wake_minutes, quality, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000080', '2026-12-16', 1410, 420, 4, now(), now());
+commit;
+select pg_temp.check((select user_id from public.sleep_logs where id = 'aaaaaaaa-0000-0000-0000-000000000080') = :alice::uuid, 'sleep log owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.sleep_logs) = 0, 'bob cannot see alice sleep');
+update public.sleep_logs set quality = 1, updated_at = now() + interval '1 day';
+delete from public.sleep_logs;
+commit;
+select pg_temp.check((select quality from public.sleep_logs where id = 'aaaaaaaa-0000-0000-0000-000000000080') = 4, 'bob cannot change or delete alice sleep');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.sleep_logs (id, user_id, night_date, bed_minutes, wake_minutes, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', '2026-12-16', 0, 420, now(), now());
+    raise exception 'FAILED: bob wrote a sleep log for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - sleep log for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.sleep_logs;
+    raise exception 'FAILED: anon could read sleep_logs';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read sleep_logs';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.sleep_logs set bed_minutes = 1440;
+    raise exception 'FAILED: bedtime 24:00 accepted';
+  exception when check_violation then
+    raise notice 'ok - bedtime out of range rejected';
+  end;
+  begin
+    update public.sleep_logs set quality = 0;
+    raise exception 'FAILED: quality 0 accepted';
+  exception when check_violation then
+    raise notice 'ok - quality out of range rejected';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.sleep_logs set quality = 1, updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-000000000080';
+commit;
+select pg_temp.check((select quality from public.sleep_logs where id = 'aaaaaaaa-0000-0000-0000-000000000080') = 4, 'stale sleep update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -820,6 +872,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.exercise_favorites) = 0 and (select count(*) from public.custom_exercises) = 0
   and (select count(*) from public.nutrition_goals) = 0 and (select count(*) from public.water_logs) = 0
   and (select count(*) from public.habits) = 0 and (select count(*) from public.habit_logs) = 0
+  and (select count(*) from public.sleep_logs) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;
