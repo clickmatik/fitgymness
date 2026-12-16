@@ -684,5 +684,6 @@ The founder asked to continue with work that does not need the phone. No schema 
   - "Quitar carpeta" → no headers, 4 routines still listed;
   - 0 errors, 0 external requests.
   - Regressions `e2e-weekplan.js` and `e2e-superset-routine.js`: pass.
-- **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval). Until then, a push from this version stops at the first pending routine row (rows stay pending; nothing is lost).
+- **Not tested:** on a phone.
+- 2026-12-16: server migration `20261216000001_routine_folders.sql` applied after founder approval (workflow run 49820525349, success). Schema check: `col:routines.folder` ok, no MISSING rows; advisors: only the expected `delete_my_account` warning.
 
