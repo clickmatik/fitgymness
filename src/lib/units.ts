@@ -21,11 +21,25 @@ export function toKg(value: number, unit: WeightUnit): number {
   return unit === 'kg' ? value : lbToKg(value);
 }
 
-/** Rounds for display: 0.5 step for kg-ish precision, max 1 decimal, no trailing zeros. */
-export function formatWeight(kg: number, unit: WeightUnit): string {
-  const value = fromKg(kg, unit);
-  const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+function roundForDisplay(kg: number, unit: WeightUnit): number {
+  const rounded = Math.round(fromKg(kg, unit) * 10) / 10;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/**
+ * Weight for display in the user's unit and language: max 1 decimal, no trailing
+ * zeros, locale decimal separator and grouping ("82,5" and "12.800" in Spanish).
+ * Without a language: plain JS format ("82.5"), for logs and machine output.
+ */
+export function formatWeight(kg: number, unit: WeightUnit, language?: string): string {
+  const value = roundForDisplay(kg, unit);
+  if (!language) return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(value);
+}
+
+/** Weight for an editable field: locale decimal separator, never grouping ("1280,5"), so it parses back. */
+export function formatWeightInput(kg: number, unit: WeightUnit, language: string): string {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 1, useGrouping: false }).format(roundForDisplay(kg, unit));
 }
 
 /**

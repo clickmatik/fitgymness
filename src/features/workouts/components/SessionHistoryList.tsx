@@ -50,7 +50,7 @@ export function SessionHistoryList({ sessions, emptyText }: { sessions: SessionS
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <AppText variant="bodyStrong" tabular>
-              {formatWeight(s.volumeKg, unit)} {unit}
+              {formatWeight(s.volumeKg, unit, i18n.language)} {unit}
             </AppText>
             <AppText variant="caption" tone="secondary" tabular>
               {s.endedAt ? formatDuration(secondsBetween(s.startedAt, s.endedAt)) : ''}

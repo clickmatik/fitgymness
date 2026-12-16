@@ -62,7 +62,7 @@ function StatsBody({ stats }: { stats: TrainingStats }) {
   const weekFmt = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' });
   const value = (w: TrainingStats['weeks'][number]) => (metric === 'workouts' ? w.workouts : w.volumeKg);
   const series = stats.weeks.map((w) => ({ sessionId: w.weekStart, date: w.weekStart, value: value(w) }));
-  const formatValue = (v: number) => (metric === 'workouts' ? String(v) : `${formatWeight(v, unit)} ${unit}`);
+  const formatValue = (v: number) => (metric === 'workouts' ? String(v) : `${formatWeight(v, unit, i18n.language)} ${unit}`);
   const dateOf = (key: string) => {
     const [y, m, d] = key.split('-').map(Number);
     return weekFmt.format(new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1));
@@ -78,7 +78,7 @@ function StatsBody({ stats }: { stats: TrainingStats }) {
         <View style={{ flexDirection: 'row', gap: spacing.lg }}>
           <Stat label={t('progress.workoutsLogged')} value={String(stats.workouts)} />
           <Stat label={t('progress.setsLogged')} value={String(stats.sets)} />
-          <Stat label={t('progress.totalVolume')} value={formatWeight(stats.volumeKg, unit)} unit={unit} />
+          <Stat label={t('progress.totalVolume')} value={formatWeight(stats.volumeKg, unit, i18n.language)} unit={unit} />
         </View>
         <View style={{ flexDirection: 'row', gap: spacing.lg }}>
           <Stat label={t('stats.totalTime')} value={hours(stats.totalSeconds)} />

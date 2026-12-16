@@ -64,7 +64,7 @@ export default function WorkoutSummaryScreen() {
       {session ? (
         <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
           <Stat label={t('gym.duration')} value={session.endedAt ? formatDuration(secondsBetween(session.startedAt, session.endedAt)) : '—'} />
-          <Stat label={t('gym.volume')} value={formatWeight(sessionVolumeKg(session), unit)} unit={unit} />
+          <Stat label={t('gym.volume')} value={formatWeight(sessionVolumeKg(session), unit, i18n.language)} unit={unit} />
           <Stat label={t('workout.setsDone')} value={String(completedSetCount(session))} />
         </Card>
       ) : null}

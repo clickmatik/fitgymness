@@ -37,7 +37,7 @@ export default function ExerciseProgressScreen() {
   const summary = summarizeProgress(points, metric);
   const dateFmt = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' });
   const isWeight = metric === 'e1rm' || metric === 'topWeight' || metric === 'volume';
-  const num = (v: number) => (metric === 'duration' ? formatDuration(v) : isWeight ? formatWeight(v, unit) : String(v));
+  const num = (v: number) => (metric === 'duration' ? formatDuration(v) : isWeight ? formatWeight(v, unit, i18n.language) : String(v));
   const statUnit = isWeight ? unit : undefined;
   const fmt = (v: number) => (statUnit ? `${num(v)} ${statUnit}` : num(v));
   const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '');
@@ -149,7 +149,7 @@ export default function ExerciseProgressScreen() {
                 const f = recordFormat({ type: b.type, weightKg: b.weightKg });
                 const detail =
                   b.type === 'estimated_1rm' && b.weightKg != null && b.reps != null
-                    ? t('records.e1rmFrom', { weight: `${formatWeight(b.weightKg, unit)} ${unit}`, reps: t('records.reps', { count: b.reps }) })
+                    ? t('records.e1rmFrom', { weight: `${formatWeight(b.weightKg, unit, i18n.language)} ${unit}`, reps: t('records.reps', { count: b.reps }) })
                     : b.type === 'max_weight' && b.reps != null
                       ? t('records.reps', { count: b.reps })
                       : null;

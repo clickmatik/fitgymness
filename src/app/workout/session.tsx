@@ -129,7 +129,7 @@ export default function PastWorkoutScreen() {
 
       <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
         <Stat label={t('gym.duration')} value={session.endedAt ? formatDuration(secondsBetween(session.startedAt, session.endedAt)) : '—'} />
-        <Stat label={t('gym.volume')} value={formatWeight(sessionVolumeKg(session), unit)} unit={unit} />
+        <Stat label={t('gym.volume')} value={formatWeight(sessionVolumeKg(session), unit, i18n.language)} unit={unit} />
         <Stat label={t('workout.setsDone')} value={String(completedSetCount(session))} />
       </Card>
 
@@ -231,14 +231,14 @@ function ReadOnlyExercise({
   notes: string;
   superset: { label: string; position: number; size: number } | null;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
   const done = sets.filter((s) => s.completed);
   const notDone = sets.length - done.length;
 
   const describe = (s: WorkoutSet): string => {
     const parts: string[] = [];
-    if (tracking === 'weight_reps') parts.push(`${s.weightKg != null ? formatWeight(s.weightKg, unit) : '—'} ${unit} × ${s.reps ?? '—'}`);
+    if (tracking === 'weight_reps') parts.push(`${s.weightKg != null ? formatWeight(s.weightKg, unit, i18n.language) : '—'} ${unit} × ${s.reps ?? '—'}`);
     else if (tracking === 'bodyweight_reps') parts.push(t('records.reps', { count: s.reps ?? 0 }));
     if (tracking === 'distance_duration' && s.distanceMeters != null) parts.push(`${s.distanceMeters} m`);
     if ((tracking === 'duration' || tracking === 'distance_duration') && s.durationSeconds != null) parts.push(formatDuration(s.durationSeconds));

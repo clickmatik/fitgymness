@@ -1,4 +1,4 @@
-import { formatWeight, fromKg, kgToLb, lbToKg, parseDecimalInput, toKg } from '../units';
+import { formatWeight, formatWeightInput, fromKg, kgToLb, lbToKg, parseDecimalInput, toKg } from '../units';
 
 describe('units', () => {
   it('converts kg <-> lb with the exact factor', () => {
@@ -28,3 +28,26 @@ describe('units', () => {
     expect(parseDecimalInput('1.2.3')).toBeNull();
   });
 });
+
+describe('localized weights', () => {
+  it('uses the language decimal separator and grouping for display', () => {
+    expect(formatWeight(82.5, 'kg', 'es')).toBe('82,5');
+    expect(formatWeight(82.5, 'kg', 'en')).toBe('82.5');
+    expect(formatWeight(100, 'kg', 'es')).toBe('100');
+    expect(formatWeight(12800, 'kg', 'es')).toBe('12.800');
+    expect(formatWeight(12800, 'kg', 'en')).toBe('12,800');
+    expect(formatWeight(toKg(135.5, 'lb'), 'lb', 'es')).toBe('135,5');
+    expect(formatWeight(-0.01, 'kg', 'es')).toBe('0');
+  });
+
+  it('never groups input values, so they parse back to the same number', () => {
+    for (const kg of [82.5, 1280.5, 12800, 0]) {
+      const es = formatWeightInput(kg, 'kg', 'es');
+      expect(es).not.toMatch(/\./);
+      expect(parseDecimalInput(es)).toBe(kg);
+      expect(parseDecimalInput(formatWeightInput(kg, 'kg', 'en'))).toBe(kg);
+    }
+    expect(formatWeightInput(1280.5, 'kg', 'es')).toBe('1280,5');
+  });
+});
+

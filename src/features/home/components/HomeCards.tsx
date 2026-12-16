@@ -246,7 +246,7 @@ export function LastWorkoutCard() {
     last.endedAt ? formatDuration(secondsBetween(last.startedAt, last.endedAt)) : null,
     t('home.exercises', { count: last.exerciseCount }),
     t('home.sets', { count: last.setCount }),
-    !wellbeingMode && last.volumeKg > 0 ? `${formatWeight(last.volumeKg, unit)} ${unit}` : null,
+    !wellbeingMode && last.volumeKg > 0 ? `${formatWeight(last.volumeKg, unit, i18n.language)} ${unit}` : null,
   ].filter(Boolean);
   return (
     <Card style={{ gap: spacing.xs }}>

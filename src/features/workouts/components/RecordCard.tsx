@@ -10,14 +10,14 @@ import type { PersonalRecord } from '../domain/calculations';
 
 /** How a record's values read for its type (weights in the user's unit, times as m:ss, reps as reps). */
 export function useRecordFormat(unit: WeightUnit) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (record: Pick<PersonalRecord, 'type' | 'weightKg'>) => {
     const isWeight = record.type === 'max_weight' || record.type === 'estimated_1rm';
-    const value = (v: number) => (isWeight ? `${formatWeight(v, unit)} ${unit}` : record.type === 'max_duration' ? formatDuration(v) : t('records.reps', { count: v }));
-    const delta = (d: number) => (isWeight ? `+${formatWeight(d, unit)} ${unit}` : record.type === 'max_duration' ? `+${d} s` : `+${t('records.reps', { count: d })}`);
+    const value = (v: number) => (isWeight ? `${formatWeight(v, unit, i18n.language)} ${unit}` : record.type === 'max_duration' ? formatDuration(v) : t('records.reps', { count: v }));
+    const delta = (d: number) => (isWeight ? `+${formatWeight(d, unit, i18n.language)} ${unit}` : record.type === 'max_duration' ? `+${d} s` : `+${t('records.reps', { count: d })}`);
     const label =
       record.type === 'reps_at_weight'
-        ? t('summary.recordTypes.reps_at_weight', { weight: `${formatWeight(record.weightKg ?? 0, unit)} ${unit}` })
+        ? t('summary.recordTypes.reps_at_weight', { weight: `${formatWeight(record.weightKg ?? 0, unit, i18n.language)} ${unit}` })
         : t(`summary.recordTypes.${record.type}`);
     return { value, delta, label };
   };

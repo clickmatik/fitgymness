@@ -105,7 +105,7 @@ export default function ActiveWorkoutScreen() {
       <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 140, gap: spacing.lg }} keyboardShouldPersistTaps="handled">
         <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
           <Stat label={t('workout.elapsed')} value={formatDuration(elapsed)} />
-          <Stat label={t('workout.volume')} value={formatWeight(sessionVolumeKg(active), unit)} unit={unit} />
+          <Stat label={t('workout.volume')} value={formatWeight(sessionVolumeKg(active), unit, i18n.language)} unit={unit} />
           <Stat label={t('workout.setsDone')} value={String(completedSetCount(active))} />
         </Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>

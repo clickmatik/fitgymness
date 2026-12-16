@@ -6,7 +6,7 @@ import { AppText, Icon, IconButton } from '@/components/ui';
 import type { TrackingType } from '@/features/exercises/domain/types';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useHaptics } from '@/lib/haptics';
-import { formatWeight, parseDecimalInput, toKg } from '@/lib/units';
+import { formatWeight, formatWeightInput, parseDecimalInput, toKg } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
 
@@ -36,7 +36,7 @@ export interface SetRowProps {
  * clobbered) and persist each valid value immediately.
  */
 export function SetRow({ set, index, workingIndex, tracking, unilateral = false, previous, onChange, onRemove, onCompleted }: SetRowProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing, radii } = useTheme();
   const unit = useSettingsStore((s) => s.weightUnit);
   const effortScale = useSettingsStore((s) => s.effortScale);
@@ -52,7 +52,7 @@ export function SetRow({ set, index, workingIndex, tracking, unilateral = false,
 
   const previousLabel = (() => {
     if (!previous) return '—';
-    if (tracking === 'weight_reps' && previous.weightKg != null) return `${formatWeight(previous.weightKg, unit)}×${previous.reps ?? 0}`;
+    if (tracking === 'weight_reps' && previous.weightKg != null) return `${formatWeight(previous.weightKg, unit, i18n.language)}×${previous.reps ?? 0}`;
     if (showReps && previous.reps != null) return `${previous.reps}`;
     if (previous.durationSeconds != null) return `${previous.durationSeconds}s`;
     return '—';
@@ -95,7 +95,7 @@ export function SetRow({ set, index, workingIndex, tracking, unilateral = false,
       {showWeight ? (
         <NumberCell
           label={`${t('workout.weight')} (${unit}), ${t('workout.set')} ${n}`}
-          value={set.weightKg == null ? '' : formatWeight(set.weightKg, unit)}
+          value={set.weightKg == null ? '' : formatWeightInput(set.weightKg, unit, i18n.language)}
           decimal
           onCommit={(v) => onChange({ weightKg: v == null ? null : toKg(v, unit) })}
         />

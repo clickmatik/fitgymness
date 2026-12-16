@@ -22,7 +22,7 @@ import { ageOn } from '@/features/onboarding/domain/profile';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { confirmAsync } from '@/lib/dialogs';
-import { formatWeight, parseDecimalInput, toKg } from '@/lib/units';
+import { formatWeightInput, parseDecimalInput, toKg } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function NutritionCalculatorScreen() {
@@ -35,7 +35,7 @@ export default function NutritionCalculatorScreen() {
   const { inputs, screening, targets, setInputs, setScreening, setTargets, clearAll } = useNutritionGoalsStore();
 
   const [heightText, setHeightText] = useState(inputs.heightCm != null ? String(inputs.heightCm) : '');
-  const [weightText, setWeightText] = useState(inputs.weightKg != null ? formatWeight(inputs.weightKg, unit).replace('.', ',') : '');
+  const [weightText, setWeightText] = useState(inputs.weightKg != null ? formatWeightInput(inputs.weightKg, unit, i18n.language) : '');
   const [saved, setSaved] = useState(false);
 
   const age = birthDate ? ageOn(birthDate, new Date()) : null;
