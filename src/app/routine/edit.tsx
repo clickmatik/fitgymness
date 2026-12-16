@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, Share, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, StackScreen, TextField } from '@/components/ui';
@@ -8,6 +8,7 @@ import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { RoutineExerciseEditor } from '@/features/routines/components/RoutineExerciseEditor';
 import { FolderPicker } from '@/features/routines/components/FolderPicker';
+import { buildShareMessage } from '@/features/routines/components/shareRoutine';
 import { WeekdayPicker } from '@/features/routines/components/WeekdayPicker';
 import { folderNames, resolveFolderName } from '@/features/routines/domain/folders';
 import { supersetLabel, supersetPosition } from '@/features/workouts/domain/supersets';
@@ -36,6 +37,21 @@ export default function RoutineEditScreen() {
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Shown when the system share sheet is not available (e.g. some browsers): the text to copy.
+  const [shareFallback, setShareFallback] = useState<{ message: string; excluded: number } | null>(null);
+  const [shareExcluded, setShareExcluded] = useState(0);
+
+  const onShare = async () => {
+    const { message, excluded } = buildShareMessage(draft, { t, language: i18n.language, lookup: getExercise });
+    setShareExcluded(excluded);
+    const canShare = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+    if (!canShare) return setShareFallback({ message, excluded });
+    try {
+      await Share.share({ message, title: draft.name });
+    } catch {
+      setShareFallback({ message, excluded });
+    }
+  };
 
   // Existing folders come from the routine list; load it if this screen was opened directly.
   useEffect(() => {
@@ -183,6 +199,32 @@ export default function RoutineEditScreen() {
               {t('routines.prefillNote')}
             </AppText>
           </View>
+
+          {draft.exercises.length > 0 ? (
+            <View style={{ gap: spacing.sm }}>
+              <Button label={t('routineShare.share')} variant="secondary" icon="share-outline" onPress={() => void onShare()} />
+              {shareExcluded > 0 && !shareFallback ? (
+                <AppText variant="caption" tone="secondary">
+                  {t('routineShare.customExcluded', { count: shareExcluded })}
+                </AppText>
+              ) : null}
+              {shareFallback ? (
+                <Card style={{ gap: spacing.sm }}>
+                  <AppText variant="caption" tone="secondary">
+                    {t('routineShare.copyBelow')}
+                  </AppText>
+                  <AppText variant="caption" selectable accessibilityLabel={t('routineShare.textLabel')}>
+                    {shareFallback.message}
+                  </AppText>
+                  {shareFallback.excluded > 0 ? (
+                    <AppText variant="caption" tone="secondary">
+                      {t('routineShare.customExcluded', { count: shareFallback.excluded })}
+                    </AppText>
+                  ) : null}
+                </Card>
+              ) : null}
+            </View>
+          ) : null}
 
           {draft.id ? <Button label={t('routines.delete')} variant="danger" icon="trash-outline" onPress={() => void onDelete()} /> : null}
         </>

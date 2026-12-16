@@ -56,6 +56,7 @@ export function RoutineList({
           variant="secondary"
           onPress={() => router.push("/routine/edit")}
         />
+        <MoreRoutineActions />
       </Card>
     );
   }
@@ -208,6 +209,29 @@ export function RoutineList({
         icon="add"
         variant="ghost"
         onPress={() => router.push("/routine/edit")}
+      />
+      <MoreRoutineActions />
+    </View>
+  );
+}
+
+/** Start from a program template or import a routine someone shared. */
+function MoreRoutineActions() {
+  const { t } = useTranslation();
+  const { spacing } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+      <Button
+        label={t("routineTemplates.open")}
+        icon="albums-outline"
+        variant="ghost"
+        onPress={() => router.push("/routine/templates")}
+      />
+      <Button
+        label={t("routineShare.importOpen")}
+        icon="download-outline"
+        variant="ghost"
+        onPress={() => router.push("/routine/import")}
       />
     </View>
   );

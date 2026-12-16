@@ -28,6 +28,8 @@ interface RoutineListState {
   refresh: () => Promise<void>;
   get: (id: string) => Promise<Routine | null>;
   save: (draft: RoutineDraft) => Promise<string | null>;
+  /** Saves several new routines (e.g. a program template); returns how many were saved. */
+  saveMany: (drafts: RoutineDraft[]) => Promise<number>;
   remove: (id: string) => Promise<void>;
   /** Renames a folder on all its routines ('' = take them out of it); false on a database error. */
   renameFolder: (from: string, to: string) => Promise<boolean>;
@@ -60,6 +62,21 @@ export const useRoutineStore = create<RoutineListState>()((set, get) => ({
       set({ error: true });
       return null;
     }
+  },
+
+  saveMany: async (drafts) => {
+    let saved = 0;
+    try {
+      const repo = await getRoutineRepository();
+      for (const draft of drafts) {
+        await repo.save(draft);
+        saved++;
+      }
+    } catch {
+      set({ error: true });
+    }
+    await get().refresh();
+    return saved;
   },
 
   renameFolder: async (from, to) => {

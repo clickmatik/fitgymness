@@ -739,3 +739,16 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** on a phone.
 - **Pending:** hosted migration (founder approval). Until applied, signed-in sync from this build stops at the profile upload and retries; nothing is lost.
 - 2026-12-16: server migration `20261216000004_daily_routine.sql` applied after founder approval (workflow run 49835200708, success). Schema check: `food_budget`, `bedtime_minutes`, `wake_minutes` ok, no MISSING rows; advisors: only the expected `delete_my_account` warning.
+
+## Session 33 — 2026-12-16 — Program templates and routine sharing
+- **No migration:** both features use the existing routines, folders and weekdays.
+- **Implemented:**
+  - `src/content/programTemplates.ts` (TEMPORARY, original, **not reviewed by a qualified coach** — the screen says so): full body 3 days, upper/lower 4 days, push/pull/legs, at home with dumbbells. Only library exercises; rest values limited to the editor's options.
+  - `src/features/routines/domain/templates.ts`: `instantiateTemplate` (one routine per day, new folder with a unique name, optional weekday plan, avoided exercises swapped for an alternative of the same tracking type that fits the user's equipment when possible, unknown ids dropped), `templateEquipment`, `fitsEquipment`, `uniqueFolderName`.
+  - `src/app/routine/templates.tsx`: program cards (days, level, needed equipment, fits / does not fit your equipment), expandable day list with avoided exercises tagged, "Asignar los días de la semana", create → result screen with swaps. `routineStore.saveMany`.
+  - Sharing: `src/lib/base64url.ts` (pure, RFC 4648 vectors tested) and `src/features/routines/domain/shareCode.ts` — code `FGR1.` + base64url(UTF-8 JSON) with exercises, sets, reps, rest, supersets and notes; never weights, history or personal data. The user's custom exercises are left out (counted and shown). Import treats the code as untrusted: found anywhere in pasted text, size and count capped, control characters stripped, values clamped to editor limits, unknown exercises skipped and reported, lone superset members unlinked.
+  - Routine editor: "Compartir rutina" → system share sheet with a readable list + code; where the share sheet is unavailable (some browsers) the text is shown to copy. `src/app/routine/import.tsx`: paste, live preview, errors, import → opens the new routine.
+  - Gym list: "Plantillas" and "Importar" buttons. i18n ES/EN.
+- **Tested:** `npm run check` (368 pass, 3 skipped); lint; web E2E `e2e-templates.js` (4 templates listed, avoided tag in preview, "Torso / pierna" creates 4 routines in their folder with weekdays, back squat swapped for goblet squat, share text + code, "not found" error, import round-trip opens the editor with the routine), 0 errors, 0 external requests; regressions `e2e-folders`, `e2e-weekplan`, `e2e-superset-routine`, `e2e-routines` (stale selector fixed in the script, app unchanged), `e2e-avoid`, `e2e-equipment`: 0 errors.
+- **Not tested:** the native share sheet (needs a phone); on a phone in general.
+- **Founder action:** have a qualified coach review the templates before launch.

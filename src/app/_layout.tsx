@@ -91,6 +91,8 @@ function RootNavigator() {
         <Stack.Screen name="workout/exercises" options={{ title: t('library.title'), presentation: 'modal' }} />
         <Stack.Screen name="routine/edit" options={{ title: t('routines.newTitle') }} />
         <Stack.Screen name="routine/folder" options={{ title: t('routineFolders.title') }} />
+        <Stack.Screen name="routine/templates" options={{ title: t('routineTemplates.title') }} />
+        <Stack.Screen name="routine/import" options={{ title: t('routineShare.importTitle') }} />
         <Stack.Screen name="workout/summary" options={{ title: t('summary.title'), presentation: 'fullScreenModal', gestureEnabled: false, headerBackVisible: false }} />
       </Stack>
     </NavigationThemeProvider>
