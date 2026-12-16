@@ -144,6 +144,26 @@ export interface SleepRow {
   updated_at: string;
 }
 
+export interface SavedMealRow {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SavedMealItemRow {
+  saved_meal_id: string;
+  position: number;
+  name: string;
+  amount_g: number | null;
+  kcal: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  source: string;
+  external_id: string | null;
+}
+
 export interface ExportRows {
   sessions: SessionRow[];
   workoutExercises: WorkoutExerciseRow[];
@@ -158,6 +178,8 @@ export interface ExportRows {
   habits?: HabitRow[];
   habitLogs?: HabitLogRow[];
   sleepLogs?: SleepRow[];
+  savedMeals?: SavedMealRow[];
+  savedMealItems?: SavedMealItemRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -302,6 +324,14 @@ export interface FitgymnessExport {
   habits: { id: string; name: string; icon: string; plannedWeekdays: ExportWeekday[]; paused: boolean; createdAt: string; updatedAt: string; doneDates: string[] }[];
   /** One entry per night (date you woke up, local). Times as typed, minutes after midnight; quality 1–5 or null. */
   sleepLog: { id: string; date: string; bedtime: string; wakeTime: string; durationMinutes: number; quality: number | null; createdAt: string; updatedAt: string }[];
+  /** Saved meals and their foods (copies, with the source of their values). Null values were not entered. */
+  savedMeals: {
+    id: string;
+    name: string;
+    createdAt: string;
+    updatedAt: string;
+    foods: { name: string; amountG: number | null; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null; source: string; externalId: string | null }[];
+  }[];
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
@@ -468,6 +498,19 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       updatedAt: r.updated_at,
     }));
 
+  const itemsByMeal = groupBy(rows.savedMealItems ?? [], (i) => i.saved_meal_id);
+  const savedMeals = [...(rows.savedMeals ?? [])]
+    .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id))
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      createdAt: m.created_at,
+      updatedAt: m.updated_at,
+      foods: [...(itemsByMeal.get(m.id) ?? [])]
+        .sort((a, b) => a.position - b.position)
+        .map((i) => ({ name: i.name, amountG: i.amount_g, kcal: i.kcal, proteinG: i.protein_g, carbsG: i.carbs_g, fatG: i.fat_g, source: i.source, externalId: i.external_id })),
+    }));
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -487,6 +530,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     waterLog,
     habits,
     sleepLog,
+    savedMeals,
   };
 }
 
@@ -509,6 +553,7 @@ export interface ExportSummary {
   waterLogs: number;
   habits: number;
   sleepNights: number;
+  savedMeals: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
 }
@@ -522,6 +567,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     waterLogs: data.waterLog.length,
     habits: data.habits.length,
     sleepNights: data.sleepLog.length,
+    savedMeals: data.savedMeals.length,
     serverRecords: data.serverRecords.status,
   };
 }

@@ -18,6 +18,7 @@ import { deleteNutritionGoals, fetchNutritionGoals, recordBodyMetricsConsent, up
 import { goalsFromRemote, type GoalsSnapshot } from '@/features/nutrition/domain/goalsSync';
 import { fetchServerRecords } from '@/features/privacy/data/serverRecords';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
+import { SavedMealRepository } from '@/features/nutrition/data/savedMealRepository';
 import { SleepRepository } from '@/features/sleep/data/sleepRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
 import { createTestDb } from '@/test/nodeSqlite';
@@ -92,7 +93,7 @@ async function device() {
     newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
     nowIso: () => new Date((clock += 1000)).toISOString(),
   };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), habits: new HabitRepository(db, deps), sleep: new SleepRepository(db, deps), deps };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), habits: new HabitRepository(db, deps), sleep: new SleepRepository(db, deps), saved: new SavedMealRepository(db, deps), deps };
 }
 
 const d = API_URL ? describe : describe.skip;
@@ -141,9 +142,15 @@ d('sync against PostgREST + RLS', () => {
     await a.sleep.save('2026-12-15', { bedMinutes: 1410, wakeMinutes: 420, quality: 4 });
     await a.sleep.save('2026-12-14', { bedMinutes: 30, wakeMinutes: 480, quality: null });
     await a.sleep.remove('2026-12-14');
+    await a.saved.create('Desayuno', [
+      { name: 'Avena', amountG: 60, kcal: 233.4, proteinG: 8.1, carbsG: 35.8, fatG: 4.2, source: 'ciqual', externalId: '9310' },
+      { name: 'Café', amountG: null, kcal: null, proteinG: null, carbsG: null, fatG: null, source: 'manual', externalId: null },
+    ]);
+    const gone = await a.saved.create('Borrada', [{ name: 'Pan', amountG: 40, kcal: 100, proteinG: null, carbsG: null, fatG: null, source: 'manual', externalId: null }]);
+    await a.saved.remove(gone);
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 22, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 27, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -152,7 +159,10 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(22);
+    expect(res.applied).toBe(27);
+    expect((await b.saved.list()).map((m) => [m.name, m.items.map((i) => [i.name, i.kcal, i.source, i.externalId])])).toEqual([
+      ['Desayuno', [['Avena', 233.4, 'ciqual', '9310'], ['Café', null, 'manual', null]]],
+    ]);
     expect((await b.sleep.listBetween('2026-12-01', '2026-12-31')).map((l) => [l.date, l.bedMinutes, l.wakeMinutes, l.quality])).toEqual([['2026-12-15', 1410, 420, 4]]);
     expect(await b.habits.list()).toEqual([{ id: habitId, name: 'Estirar', icon: 'body-outline', weekdays: 0b0010101, paused: false, position: 0 }]);
     expect(await b.habits.doneBetween('2026-12-14', '2026-12-20')).toEqual(new Map([[habitId, new Set(['2026-12-14'])]]));

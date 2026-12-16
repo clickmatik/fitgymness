@@ -23,12 +23,15 @@ export function MealSection({
   hideNumbers,
   onAdd,
   onOpen,
+  onSave,
 }: {
   meal: MealType;
   entries: DiaryEntry[];
   hideNumbers: boolean;
   onAdd: () => void;
   onOpen: (id: string) => void;
+  /** Save this meal's foods as a saved meal (shown when the meal has foods). */
+  onSave?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -90,6 +93,9 @@ export function MealSection({
         })
       )}
       <Button label={t('nutrition.addTo', { meal: title })} icon="add" variant="ghost" onPress={onAdd} />
+      {onSave && entries.length > 0 ? (
+        <Button label={t('savedMeals.saveFrom')} accessibilityLabel={t('savedMeals.saveFromA11y', { meal: title })} icon="bookmark-outline" variant="ghost" onPress={onSave} />
+      ) : null}
     </Card>
   );
 }

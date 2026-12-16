@@ -293,6 +293,39 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_sleep_logs_night ON sleep_logs (night_date);
   CREATE INDEX IF NOT EXISTS idx_sleep_logs_sync ON sleep_logs (sync_status, updated_at);
   `,
+  // 16 — saved meals: a named group of foods (copied from diary entries) to log again in one go.
+  // Items are copies, so later diary edits never change a saved meal.
+  `
+  CREATE TABLE IF NOT EXISTS saved_meals (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_saved_meals_sync ON saved_meals (sync_status, updated_at);
+
+  CREATE TABLE IF NOT EXISTS saved_meal_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    saved_meal_id TEXT NOT NULL REFERENCES saved_meals(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+    amount_g REAL CHECK (amount_g IS NULL OR (amount_g > 0 AND amount_g <= 5000)),
+    kcal REAL CHECK (kcal IS NULL OR (kcal >= 0 AND kcal <= 10000)),
+    protein_g REAL CHECK (protein_g IS NULL OR (protein_g >= 0 AND protein_g <= 1000)),
+    carbs_g REAL CHECK (carbs_g IS NULL OR (carbs_g >= 0 AND carbs_g <= 1000)),
+    fat_g REAL CHECK (fat_g IS NULL OR (fat_g >= 0 AND fat_g <= 1000)),
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','open_food_facts','ciqual')),
+    external_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_saved_meal_items_meal ON saved_meal_items (saved_meal_id, position);
+  CREATE INDEX IF NOT EXISTS idx_saved_meal_items_sync ON saved_meal_items (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

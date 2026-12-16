@@ -1,6 +1,6 @@
 import type { Db } from '@/db/types';
 
-import type { CustomExerciseRow, DiaryRow, HabitLogRow, HabitRow, SleepRow, WaterRow, ExportRows, FavoriteRow, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
+import type { SavedMealItemRow, SavedMealRow, CustomExerciseRow, DiaryRow, HabitLogRow, HabitRow, SleepRow, WaterRow, ExportRows, FavoriteRow, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
 
 /** Reads every non-deleted personal record stored on this device, for the data export. */
 export class ExportRepository {
@@ -8,7 +8,7 @@ export class ExportRepository {
 
   async readAll(): Promise<ExportRows> {
     const db = this.db;
-    const [sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs] = await Promise.all([
+    const [sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems] = await Promise.all([
       db.getAllAsync<SessionRow>(
         `SELECT id, name, status, started_at, ended_at, notes, routine_id, created_at, updated_at
            FROM workout_sessions WHERE deleted_at IS NULL`,
@@ -44,7 +44,12 @@ export class ExportRepository {
       db.getAllAsync<HabitRow>(`SELECT id, name, icon, weekdays, paused, position, created_at, updated_at FROM habits WHERE deleted_at IS NULL`, []),
       db.getAllAsync<HabitLogRow>(`SELECT habit_id, log_date FROM habit_logs WHERE deleted_at IS NULL`, []),
       db.getAllAsync<SleepRow>(`SELECT id, night_date, bed_minutes, wake_minutes, quality, created_at, updated_at FROM sleep_logs WHERE deleted_at IS NULL`, []),
+      db.getAllAsync<SavedMealRow>(`SELECT id, name, created_at, updated_at FROM saved_meals WHERE deleted_at IS NULL`, []),
+      db.getAllAsync<SavedMealItemRow>(
+        `SELECT saved_meal_id, position, name, amount_g, kcal, protein_g, carbs_g, fat_g, source, external_id FROM saved_meal_items WHERE deleted_at IS NULL`,
+        [],
+      ),
     ]);
-    return { sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs };
+    return { sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems };
   }
 }

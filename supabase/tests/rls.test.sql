@@ -850,6 +850,76 @@ update public.sleep_logs set quality = 1, updated_at = '2000-01-01' where id = '
 commit;
 select pg_temp.check((select quality from public.sleep_logs where id = 'aaaaaaaa-0000-0000-0000-000000000080') = 4, 'stale sleep update ignored');
 
+-- 9t. Saved meals: owner-only, items only in own meals, source rules, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.saved_meals (id, name, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000090', 'Desayuno habitual', now(), now());
+insert into public.saved_meal_items (id, saved_meal_id, position, name, amount_g, kcal, source, external_id, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000091', 'aaaaaaaa-0000-0000-0000-000000000090', 0, 'Avena', 60, 233, 'ciqual', '9310', now(), now());
+commit;
+select pg_temp.check((select user_id from public.saved_meal_items where id = 'aaaaaaaa-0000-0000-0000-000000000091') = :alice::uuid, 'saved meal item owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.saved_meals) = 0 and (select count(*) from public.saved_meal_items) = 0, 'bob cannot see alice saved meals');
+update public.saved_meals set name = 'Hacked', updated_at = now() + interval '1 day';
+update public.saved_meal_items set kcal = 1, updated_at = now() + interval '1 day';
+delete from public.saved_meal_items;
+delete from public.saved_meals;
+commit;
+select pg_temp.check((select name from public.saved_meals where id = 'aaaaaaaa-0000-0000-0000-000000000090') = 'Desayuno habitual'
+  and (select kcal from public.saved_meal_items where id = 'aaaaaaaa-0000-0000-0000-000000000091') = 233, 'bob cannot change or delete alice saved meals');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.saved_meal_items (id, saved_meal_id, name, created_at, updated_at)
+      values (gen_random_uuid(), 'aaaaaaaa-0000-0000-0000-000000000090', 'Intruso', now(), now());
+    raise exception 'FAILED: bob added an item to alice saved meal';
+  exception when foreign_key_violation then
+    raise notice 'ok - bob cannot add items to a saved meal he does not own';
+  end;
+  begin
+    insert into public.saved_meals (id, user_id, name, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'Spoof', now(), now());
+    raise exception 'FAILED: bob created a saved meal for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - saved meal for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.saved_meals;
+    raise exception 'FAILED: anon could read saved_meals';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read saved_meals';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.saved_meals set name = '';
+    raise exception 'FAILED: empty saved meal name accepted';
+  exception when check_violation then
+    raise notice 'ok - empty saved meal name rejected';
+  end;
+  begin
+    update public.saved_meal_items set source = 'manual';
+    raise exception 'FAILED: manual item with external id accepted';
+  exception when check_violation then
+    raise notice 'ok - saved meal item source rules enforced';
+  end;
+  begin
+    update public.saved_meal_items set kcal = -1;
+    raise exception 'FAILED: negative kcal accepted';
+  exception when check_violation then
+    raise notice 'ok - negative kcal rejected';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.saved_meals set name = 'Viejo', updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-000000000090';
+commit;
+select pg_temp.check((select name from public.saved_meals where id = 'aaaaaaaa-0000-0000-0000-000000000090') = 'Desayuno habitual', 'stale saved meal update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -873,6 +943,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.nutrition_goals) = 0 and (select count(*) from public.water_logs) = 0
   and (select count(*) from public.habits) = 0 and (select count(*) from public.habit_logs) = 0
   and (select count(*) from public.sleep_logs) = 0
+  and (select count(*) from public.saved_meals) = 0 and (select count(*) from public.saved_meal_items) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

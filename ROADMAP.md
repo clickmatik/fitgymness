@@ -87,6 +87,10 @@ _Last updated: 2026-12-16 (session 37)._
 
 ## Phase 3 — Nutrition ecosystem
 
+| Feature | Status | Pri | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| Saved meals — save the foods of a diary meal under a name (copies with their source and values), log a saved meal into any meal of the shown day in one go, delete; Nutrition tab row + "Guardar como comida" in each meal with foods; synced; in the JSON export | Tested locally (domain, repository, sync push/pull, RLS 9t, PostgREST API, schema check, web E2E; not tested on a phone). Server migration `20261216000009_saved_meals.sql` **pending founder approval to apply**. | P1 | diary | Unknown values stay unknown; Open Food Facts / Ciqual attribution kept; editing the diary never changes a saved meal. |
+
 Recipe library · ingredient search · custom recipes · weekly meal planning · smart shopping list · budget-aware planning · pantry · substitutions · batch cooking · cook with what you have — **all Planned** (P1–P2). Depends on food DB, diary and pricing policy (estimates only).
 
 ## Phase 4 — Progress & personal victory

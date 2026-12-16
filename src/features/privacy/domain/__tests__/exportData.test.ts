@@ -47,6 +47,11 @@ function rows(): ExportRows {
       { id: 's1', night_date: '2026-12-15', bed_minutes: 1380, wake_minutes: 400, quality: null, created_at: T, updated_at: '2026-12-15T08:00:00.000Z' }, // older copy of the same night
       { id: 's0', night_date: '2026-12-14', bed_minutes: 30, wake_minutes: 480, quality: null, created_at: T, updated_at: T },
     ],
+    savedMeals: [{ id: 'sm1', name: 'Desayuno habitual', created_at: T, updated_at: T }],
+    savedMealItems: [
+      { saved_meal_id: 'sm1', position: 1, name: 'Café', amount_g: null, kcal: null, protein_g: null, carbs_g: null, fat_g: null, source: 'manual', external_id: null },
+      { saved_meal_id: 'sm1', position: 0, name: 'Avena', amount_g: 60, kcal: 233, protein_g: 8, carbs_g: 36, fat_g: 4, source: 'ciqual', external_id: '9310' },
+    ],
   };
 }
 
@@ -132,9 +137,21 @@ describe('buildExport', () => {
 
 describe('summarizeExport / serializeExport', () => {
   it('counts what was exported', () => {
-    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, savedMeals: 1, serverRecords: 'unavailable' });
     expect(buildExport(input()).habits).toEqual([
       { id: 'hb1', name: 'Leer', icon: 'book-outline', plannedWeekdays: ['monday', 'wednesday'], paused: false, createdAt: T, updatedAt: T, doneDates: ['2026-12-14', '2026-12-15'] },
+    ]);
+    expect(buildExport(input()).savedMeals).toEqual([
+      {
+        id: 'sm1',
+        name: 'Desayuno habitual',
+        createdAt: T,
+        updatedAt: T,
+        foods: [
+          { name: 'Avena', amountG: 60, kcal: 233, proteinG: 8, carbsG: 36, fatG: 4, source: 'ciqual', externalId: '9310' },
+          { name: 'Café', amountG: null, kcal: null, proteinG: null, carbsG: null, fatG: null, source: 'manual', externalId: null },
+        ],
+      },
     ]);
     expect(buildExport(input()).sleepLog).toEqual([
       { id: 's0', date: '2026-12-14', bedtime: '00:30', wakeTime: '08:00', durationMinutes: 450, quality: null, createdAt: T, updatedAt: T },
@@ -155,7 +172,7 @@ describe('summarizeExport / serializeExport', () => {
 
   it('handles an empty device', () => {
     const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [], customExercises: [] };
-    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, savedMeals: 0, serverRecords: 'unavailable' });
   });
 });
 

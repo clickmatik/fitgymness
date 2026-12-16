@@ -59,7 +59,7 @@ export default function NutritionScreen() {
           </AppText>
         ) : null}
         {MEAL_TYPES.map((meal) => (
-          <MealSection key={meal} meal={meal} entries={byMeal[meal]} hideNumbers={wellbeingMode} onAdd={() => add(meal)} onOpen={open} />
+          <MealSection key={meal} meal={meal} entries={byMeal[meal]} hideNumbers={wellbeingMode} onAdd={() => add(meal)} onOpen={open} onSave={() => router.push({ pathname: '/saved-meal-new', params: { meal } })} />
         ))}
         <AppText variant="caption" tone="secondary">
           {t('nutrition.diaryBody')}
@@ -71,6 +71,12 @@ export default function NutritionScreen() {
 
       <SectionHeader title={t('nutrition.logMethods')} />
       <View>
+        <FeatureRow
+          icon="bookmark-outline"
+          title={t('savedMeals.title')}
+          description={t('savedMeals.rowDesc')}
+          onPress={() => router.push({ pathname: '/saved-meals', params: { date, meal: mealForTime(new Date()) } })}
+        />
         <FeatureRow
           icon="leaf-outline"
           title={t('nutrition.basicFoods.open')}
