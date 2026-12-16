@@ -586,5 +586,6 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - `npm run test:api` (PostgREST): 2/2, the round trip now carries `weekdays`.
 - Schema check SQL against a local database with all migrations: 5 column rows `ok` (including `routines.weekdays`).
 - Web E2E (scratchpad `e2e-weekplan.js`, Madrid time, Tuesday): no section without routines → planning hint with an unplanned routine → "Pierna" planned on Tuesday (chip checked) → Gym row "Hoy, martes: Pierna, planificada", Monday "sin rutina planificada", caption "Días: mar" → Home "Hoy toca: Pierna" above free workout and a "Brazos" shortcut → workout done → Home "Hoy ya has hecho lo planificado", Gym "Hecha" → unplanning Tuesday brings the hint back; 0 console errors, 0 external requests. Fixed during E2E: day chips needed `aria-checked` on web.
-- **Not tested:** on a phone. **Not applied:** the server migration (needs the founder's approval). Until it is applied, a push from this version stops at the first pending routine row (rows stay pending on the device; nothing is lost).
+- **Not tested:** on a phone.
+- 2026-12-16: server migration `20261215000009_routine_weekdays.sql` applied after founder approval (workflow run 49795625960, success). Schema check: `col:routines.weekdays` ok, no MISSING rows; advisors: only the expected `delete_my_account` warning.
 
