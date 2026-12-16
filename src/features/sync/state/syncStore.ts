@@ -8,7 +8,10 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 import { useCustomExercisesStore } from '@/features/exercises/state/customExercisesStore';
 import { useFavoritesStore } from '@/features/exercises/state/favoritesStore';
+import { fetchNutritionGoals, upsertNutritionGoals } from '@/features/nutrition/data/goalsRemote';
+import { goalsFromRemote } from '@/features/nutrition/domain/goalsSync';
 import { useDiaryStore } from '@/features/nutrition/state/diaryStore';
+import { useNutritionGoalsStore } from '@/features/nutrition/state/nutritionGoalsStore';
 import { useRoutineStore } from '@/features/routines/state/routineStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 
@@ -122,6 +125,25 @@ async function pullProfile(userId: string): Promise<void> {
   }
 }
 
+/** Calculator data: only with the separate body-measurements consent. Push, then pull if newer. */
+async function syncNutritionGoals(userId: string): Promise<void> {
+  if (!supabase) return;
+  const local = useNutritionGoalsStore.getState();
+  if (!local.syncConsentAt) return;
+  const dirtyAt = local.dirtyAt;
+  if (dirtyAt) {
+    await upsertNutritionGoals(supabase, userId, { inputs: local.inputs, screening: local.screening, targets: local.targets }, dirtyAt);
+    useNutritionGoalsStore.getState().clearDirty(dirtyAt);
+    useNutritionGoalsStore.getState().setRemoteAt(dirtyAt);
+  }
+  const row = await fetchNutritionGoals(supabase, userId);
+  const now = useNutritionGoalsStore.getState();
+  if (!now.syncConsentAt || !row) return;
+  if (shouldApplyRemoteProfile({ remoteUpdatedAt: row.updated_at, localDirtyAt: now.dirtyAt, lastRemoteAt: now.remoteAt })) {
+    now.applyRemote(goalsFromRemote(row), new Date(Date.parse(row.updated_at)).toISOString());
+  }
+}
+
 /** Records the cloud-storage consent server-side (append-only audit trail). */
 export async function recordCloudConsent(): Promise<void> {
   if (!supabase) return;
@@ -173,6 +195,7 @@ export const useSyncStore = create<SyncState>()((set) => ({
         await pushPending(db, createSupabaseSink(supabase));
         const pulled = await pullChanges(db, createSupabaseSource(supabase));
         await pullProfile(userId as string);
+        await syncNutritionGoals(userId as string);
         const now = new Date().toISOString();
         await setMeta(db, META_LAST_PUSH, now);
         await setMeta(db, META_LAST_PULL, now);

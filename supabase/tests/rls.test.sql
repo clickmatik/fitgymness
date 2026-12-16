@@ -592,6 +592,81 @@ begin
   end loop;
 end $$;
 
+-- 9p. Nutrition goals (health data): separate consent type, owner-only, consistent targets
+begin;
+select pg_temp.as_user(:alice);
+insert into public.consents (consent_type, granted, document_version) values ('body_metrics_sync', true, 'draft-2026-12');
+insert into public.nutrition_goals (user_id, sex, height_cm, weight_kg, activity, goal, pace, screening, target_kcal, target_protein_g, target_carbs_g, target_fat_g, target_method, targets_set_at)
+  values (:alice, 'female', 165.5, 61.25, 'moderate', 'maintain', 'gentle', 'clear', 2000, 110, 240, 70, 'mifflin_st_jeor', now());
+commit;
+select pg_temp.check((select weight_kg = 61.25 and target_kcal = 2000 from public.nutrition_goals where user_id = :alice), 'alice stores her calculator data');
+select pg_temp.check((select count(*) from public.consents where user_id = :alice and consent_type = 'body_metrics_sync') = 1, 'body_metrics_sync consent accepted');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.nutrition_goals) = 0, 'bob cannot see alice body data');
+update public.nutrition_goals set weight_kg = 100, updated_at = now() + interval '1 day' where user_id = :alice;
+delete from public.nutrition_goals where user_id = :alice;
+commit;
+select pg_temp.check((select weight_kg from public.nutrition_goals where user_id = :alice) = 61.25, 'bob cannot change or delete alice body data');
+do $$
+begin
+  begin
+    perform set_config('role', 'anon', true);
+    perform count(*) from public.nutrition_goals;
+    raise exception 'FAILED: anon could read nutrition_goals';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read nutrition_goals';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.nutrition_goals set target_protein_g = null;
+    raise exception 'FAILED: partial targets accepted';
+  exception when check_violation then
+    raise notice 'ok - partial targets rejected';
+  end;
+  begin
+    update public.nutrition_goals set screening = 'referred';
+    raise exception 'FAILED: referral with targets accepted';
+  exception when check_violation then
+    raise notice 'ok - referral with targets rejected';
+  end;
+  begin
+    update public.nutrition_goals set weight_kg = 20;
+    raise exception 'FAILED: implausible weight accepted';
+  exception when check_violation then
+    raise notice 'ok - implausible weight rejected';
+  end;
+  begin
+    update public.nutrition_goals set target_kcal = 500;
+    raise exception 'FAILED: kcal below 800 accepted';
+  exception when check_violation then
+    raise notice 'ok - kcal below 800 rejected';
+  end;
+  begin
+    insert into public.consents (user_id, consent_type, granted, document_version) values ((select id from auth.users limit 1), 'tracking_everything', true, 'x');
+    raise exception 'FAILED: unknown consent type accepted';
+  exception when check_violation then
+    raise notice 'ok - unknown consent type rejected';
+  end;
+end $$;
+-- Stale writes are ignored (an older device cannot overwrite a newer copy).
+begin;
+select pg_temp.as_user(:alice);
+update public.nutrition_goals set weight_kg = 70, updated_at = now() - interval '1 day' where user_id = :alice;
+commit;
+select pg_temp.check((select weight_kg from public.nutrition_goals where user_id = :alice) = 61.25, 'stale calculator update ignored');
+-- Withdrawing the consent: the owner can delete her copy.
+begin;
+select pg_temp.as_user(:alice);
+delete from public.nutrition_goals where user_id = :alice;
+commit;
+select pg_temp.check((select count(*) from public.nutrition_goals where user_id = :alice) = 0, 'alice can delete her body data');
+-- Re-insert so the account-deletion cascade below also covers this table.
+begin;
+select pg_temp.as_user(:alice);
+insert into public.nutrition_goals (user_id, goal, pace) values (:alice, 'maintain', 'gentle');
+commit;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -612,6 +687,7 @@ select pg_temp.check((select count(*) from auth.users) = 1, 'only alice account 
 select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (select count(*) from public.workout_sets) = 0
   and (select count(*) from public.consents) = 0 and (select count(*) from public.routines) = 0 and (select count(*) from public.diary_entries) = 0
   and (select count(*) from public.exercise_favorites) = 0 and (select count(*) from public.custom_exercises) = 0
+  and (select count(*) from public.nutrition_goals) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

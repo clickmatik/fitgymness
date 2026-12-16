@@ -12,6 +12,8 @@ import { CustomExercisesRepository } from '@/features/exercises/data/customExerc
 import { FavoritesRepository } from '@/features/exercises/data/favoritesRepository';
 import { customExerciseId } from '@/features/exercises/domain/customExercises';
 import { DiaryRepository } from '@/features/nutrition/data/diaryRepository';
+import { deleteNutritionGoals, fetchNutritionGoals, recordBodyMetricsConsent, upsertNutritionGoals } from '@/features/nutrition/data/goalsRemote';
+import { goalsFromRemote, type GoalsSnapshot } from '@/features/nutrition/domain/goalsSync';
 import { fetchServerRecords } from '@/features/privacy/data/serverRecords';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
@@ -205,5 +207,32 @@ d('sync against PostgREST + RLS', () => {
     const offline = await fetchServerRecords({ from: () => { throw new Error('network down'); } } as unknown as Parameters<typeof fetchServerRecords>[0], null);
     expect(offline).toEqual({ status: 'unavailable' });
   });
-});
 
+  it('syncs calculator data with its own consent, owner-only, newest copy wins, deletable', async () => {
+    const alice = clientFor(ALICE);
+    const bob = clientFor(BOB);
+    const snap: GoalsSnapshot = {
+      inputs: { sex: 'female', heightCm: 165.5, weightKg: 61.25, activity: 'moderate', goal: 'lose', pace: 'gentle' },
+      screening: 'clear',
+      targets: { kcal: 1850, proteinG: 120, carbsG: 190, fatG: 62, method: 'manual', setAt: '2026-12-16T10:00:00.000Z' },
+    };
+    await recordBodyMetricsConsent(alice, true);
+    await upsertNutritionGoals(alice, ALICE, snap, '2026-12-16T10:00:00.000Z');
+    const row = await fetchNutritionGoals(alice, ALICE);
+    expect(row).not.toBeNull();
+    expect(goalsFromRemote(row!)).toEqual(snap);
+    // Other users see and change nothing.
+    expect(await fetchNutritionGoals(bob, ALICE)).toBeNull();
+    await deleteNutritionGoals(bob, ALICE);
+    await expect(upsertNutritionGoals(bob, ALICE, snap, '2030-01-01T00:00:00.000Z')).rejects.toThrow();
+    // An older copy (another device) does not overwrite the newer one.
+    await upsertNutritionGoals(alice, ALICE, { ...snap, inputs: { ...snap.inputs, weightKg: 80 } }, '2026-12-15T10:00:00.000Z');
+    expect(goalsFromRemote((await fetchNutritionGoals(alice, ALICE))!).inputs.weightKg).toBe(61.25);
+    // Withdrawal: the owner deletes the copy and the audit trail records it.
+    await deleteNutritionGoals(alice, ALICE);
+    await recordBodyMetricsConsent(alice, false);
+    expect(await fetchNutritionGoals(alice, ALICE)).toBeNull();
+    const consents = await alice.from('consents').select('consent_type, granted').eq('consent_type', 'body_metrics_sync').order('created_at');
+    expect(consents.data).toEqual([{ consent_type: 'body_metrics_sync', granted: true }, { consent_type: 'body_metrics_sync', granted: false }]);
+  });
+});

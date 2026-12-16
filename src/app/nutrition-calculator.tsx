@@ -6,6 +6,7 @@ import { AppText, Button, Card, SegmentedControl, Stat, StackScreen, TextField }
 import { ActivityPicker } from '@/features/nutrition/components/ActivityPicker';
 import { formatAmount } from '@/features/nutrition/components/format';
 import { ScreeningCard } from '@/features/nutrition/components/ScreeningCard';
+import { GoalsSyncCard } from '@/features/nutrition/components/GoalsSyncCard';
 import { TargetsEditor } from '@/features/nutrition/components/TargetsEditor';
 import {
   ACTIVITY_FACTORS,
@@ -244,8 +245,9 @@ export default function NutritionCalculatorScreen() {
 
           {targets ? <TargetsEditor key={targets.setAt} targets={targets} onSave={(v) => setTargets({ ...v, method: 'manual' })} /> : null}
 
+          <GoalsSyncCard />
           <AppText variant="caption" tone="secondary">
-            {t('nutrition.calc.disclaimer')} {t('nutrition.calc.localOnly')}
+            {t('nutrition.calc.disclaimer')}
           </AppText>
           <Button label={t('nutrition.calc.reviewAnswers')} variant="ghost" onPress={() => setScreening(null)} />
           {targets || inputs.sex || inputs.heightCm ? <Button label={t('nutrition.calc.clearData')} variant="danger" icon="trash-outline" onPress={() => void onClear()} /> : null}
