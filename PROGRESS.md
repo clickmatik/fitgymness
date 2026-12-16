@@ -614,3 +614,34 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
   2. close and reopen the app: still signed in;
   3. sign out and sign in again.
 
+## Session 27 — 2026-12-16 — Polish slices (no phone needed)
+
+The founder asked to continue with work that does not need the phone. No schema or server change in this session.
+
+### Completed
+- **Weights in the user's language:** `formatWeight(kg, unit, language)` uses Intl (82,5 kg and 12.800 kg in Spanish). Editable fields use `formatWeightInput` without grouping, so a value always parses back (1280,5). All display sites pass the UI language. The calculator weight field no longer patches the separator by hand.
+- **Last note as a hint:** while logging, each exercise shows "Nota anterior (14 dic): …". The note is the most recent non-empty note from a completed workout, never from the current one (`getPreviousNote`, store `previousNotes`). It is not shown when editing a past workout.
+- **Edit date, start time and duration of a finished workout:**
+  - Pure validation in `sessionTimes.ts`: 24-hour time (`18:30` or `18.30`); duration 1–720 minutes, or empty for unknown; never in the future, including the end time; DST-gap times rejected.
+  - Repository `setSessionTimes` moves the set completion times by the same offset, in one transaction, and only for completed workouts.
+  - Editor in the past-workout edit mode: day back/forward (forward blocked at today), start and duration fields, and a "Guardar fecha y hora" button. "Listo" also saves and stays open on an error.
+- **Export includes server records:** when signed in, the JSON export adds `serverRecords` with the consent history (type, granted, document version, time; RLS returns only the caller's rows) and the account creation date.
+  - Offline, timeout or server error: `"status": "unavailable"`, with a warning on screen telling the user to export again online. The history is never shown as empty.
+  - Signed out: `"notSignedIn"`. CSV exports are unchanged.
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 316 passed, 3 skipped (the third skipped test is the new API test, which runs only under `test:api`). New: localized weights 2, previous note 1, session times 8, set-times repository 1, export server records 1.
+- `npm run test:api` (PostgREST + RLS): 3/3. New: consent history returns only the caller's rows, timestamps normalized, a failing client gives "unavailable".
+- Web E2E:
+  - `e2e-records.js`: records read "82,5 kg", "101,3 kg", "+2,5 kg".
+  - `e2e-stats.js`: pass.
+  - `e2e-prevnote.js`: the note from the first workout shows in the second; the weight field shows "82,5".
+  - `e2e-times.js` (Madrid):
+    - save disabled until there is a change; next day disabled today;
+    - future and bad-time errors shown;
+    - moved to Monday 18:30 for 75 min → header, duration 1:15:00 and history row updated.
+  - `e2e-export2.js`: signed out → `serverRecords: notSignedIn`.
+  - Regressions `e2e-superset.js`, `e2e-unilateral.js`, `e2e-past.js`, `e2e-weekplan.js`: pass. 0 console errors and 0 external requests in all.
+  - Fixed during E2E: the time field was invisible inside a card (same background); the editor no longer uses a card.
+- **Not tested:** on a phone. The signed-in export path was tested against PostgREST only, not the hosted project.
+
