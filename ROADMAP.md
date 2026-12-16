@@ -67,7 +67,7 @@ _Last updated: 2026-12-15 (session 5)._
 | Account deletion (server data) | Implemented (RPC tested in RLS suite; UI not run against real project) | P0 | auth | GDPR erasure end-to-end. |
 | Data export (device → JSON file, plus CSV tables for workout sets and the nutrition diary: share sheet on mobile, download on web) | Implemented (domain + repository unit tests, web E2E for JSON and both CSVs; not yet run on a device). Server-only records (consent audit rows) not included yet. | P0 | auth | Download of all personal data. |
 | Consent management (cloud storage consent recorded) | Implemented (final legal texts pending) | P0 | legal review | Versioned, auditable. |
-| Session storage hardening (encrypted at rest) | Planned | P1 | — | Tokens not stored in plaintext. |
+| Session storage hardening (encrypted at rest) | Implemented — logic unit-tested (real AES-GCM in Node); on-device check pending (iPhone) | P1 | — | Tokens not stored in plaintext. AES-256-GCM (expo-crypto), key in Keychain/Keystore (expo-secure-store, this device only). Web keeps plain localStorage (no secure key store). |
 | Sentry (privacy-scrubbed) | Planned | P1 | founder approval | No PII in events. |
 
 ## Phase 2 — Intelligence

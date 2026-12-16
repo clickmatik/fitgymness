@@ -1,7 +1,7 @@
-import 'expo-sqlite/localStorage/install';
-
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
+
+import { sessionStorage } from './sessionStorage';
 
 /**
  * Supabase client, or null when the project is not configured.
@@ -10,8 +10,8 @@ import { AppState, Platform } from 'react-native';
  * both are designed to be public and every table is protected by Row Level
  * Security (supabase/migrations). Secrets never belong in EXPO_PUBLIC_* vars.
  *
- * Sessions are persisted with expo-sqlite's localStorage (app sandbox), as in
- * Supabase's Expo guide. Hardening (encrypted at rest) is tracked in ROADMAP.
+ * Sessions are persisted encrypted at rest on iOS/Android (see sessionStorage.ts:
+ * AES-256-GCM, key in the Keychain / Keystore).
  */
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
 const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '';
@@ -21,7 +21,7 @@ export const isSupabaseConfigured = url.startsWith('http') && key.length > 20;
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(url, key, {
       auth: {
-        storage: localStorage,
+        storage: sessionStorage,
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,

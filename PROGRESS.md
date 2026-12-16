@@ -589,3 +589,28 @@ See `supabase/README.md` → "Managing the hosted project from GitHub Actions" (
 - **Not tested:** on a phone.
 - 2026-12-16: server migration `20261215000009_routine_weekdays.sql` applied after founder approval (workflow run 49795625960, success). Schema check: `col:routines.weekdays` ok, no MISSING rows; advisors: only the expected `delete_my_account` warning.
 
+## Session 26 — 2026-12-16 — Encrypted session storage
+
+### Context
+- Founder ran the app on the iPhone with Expo Go. First attempt: white screen with no "iOS Bundling" line in the terminal (the Expo login prompt interrupted the first request; local-network permission and `--tunnel` given as fallbacks). After retrying it works.
+
+### Completed
+- `src/lib/encryptedStorage.ts` (pure, dependencies injected): the Supabase session is encrypted with AES-256-GCM before it reaches expo-sqlite localStorage. The value is bound to its storage name (GCM additional data). One key per install, shared by concurrent callers, with a retry after a keychain error.
+  - Plaintext sessions from older versions are migrated in place, so the update does not sign the user out.
+  - Undecryptable values are deleted and treated as "no session": this covers a key lost on a new phone, tampering and a swapped name.
+  - If encryption fails, nothing is written in plaintext (fail closed; the session stays in memory).
+  - Own UTF-8 encode/decode, so it does not depend on TextEncoder.
+- `src/lib/sessionStorage.ts`:
+  - iOS/Android use `expo-crypto` AES (`AESEncryptionKey`, `aesEncryptAsync`/`aesDecryptAsync`, combined IV+ciphertext+tag) with the key in `expo-secure-store` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: not in backups, not moved to another device).
+  - Web keeps plain localStorage (no secure key store in browsers; the web build is a development aid).
+- Dependency: `expo-secure-store ~58.0.4` (SDK version, in Expo Go). Config plugin with `faceIDPermission: false` (no biometrics used, so no Face ID permission). Android backup/extraction rules from the plugin keep the store out of backups (checked with `expo config --type introspect`).
+
+### Test results (executed this session)
+- `npm run check`: typecheck, lint, jest — 303 passed, 2 skipped (new: encrypted storage 6, UTF-8 1).
+  - The tests use Node's real AES-GCM and cover: round trip with no token text in storage, a single key, plaintext migration, swapped name / tampered / lost key → null and deleted, fail closed, keychain retry, and UTF-8 parity with TextEncoder.
+- iOS bundle export: OK. Web E2E `e2e-weekplan.js` (adjusted to Wednesday): all checks pass, 0 errors.
+- **Not tested:** on a device. Founder check on the iPhone:
+  1. after updating, the user is still signed in (plaintext migration);
+  2. close and reopen the app: still signed in;
+  3. sign out and sign in again.
+
