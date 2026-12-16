@@ -302,3 +302,34 @@ describe('WorkoutRepository', () => {
     db.close();
   });
 });
+
+describe('previous exercise note', () => {
+  it('returns the latest non-empty note from a completed workout, never the current one', async () => {
+    const { db, repo, advance } = setup();
+    await migrate(db);
+    expect(await repo.getPreviousNote('barbell_bench_press')).toBeNull();
+
+    const s1 = await repo.startSession('Day 1');
+    const we1 = await repo.addExercise(s1.id, 'barbell_bench_press');
+    await repo.setExerciseNotes(we1, '  Agarre medio  ');
+    await repo.finishSession(s1.id);
+    advance(86_400_000);
+
+    const s2 = await repo.startSession('Day 2');
+    const we2 = await repo.addExercise(s2.id, 'barbell_bench_press');
+    await repo.setExerciseNotes(we2, '   ');
+    await repo.finishSession(s2.id);
+    advance(86_400_000);
+
+    const s3 = await repo.startSession('Day 3');
+    const we3 = await repo.addExercise(s3.id, 'barbell_bench_press');
+    await repo.setExerciseNotes(we3, 'Nota de hoy');
+
+    const note = await repo.getPreviousNote('barbell_bench_press', s3.id);
+    expect(note?.notes).toBe('Agarre medio'); // blank note on day 2 skipped, current workout excluded
+    expect(note?.startedAt).toBe((await repo.getSession(s1.id))?.startedAt);
+    expect(await repo.getPreviousNote('barbell_row', s3.id)).toBeNull();
+    db.close();
+  });
+});
+

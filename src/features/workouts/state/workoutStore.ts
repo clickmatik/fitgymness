@@ -46,6 +46,8 @@ interface WorkoutState {
   active: WorkoutSession | null;
   /** Previous-session sets per exercise id, for the "previous" column. */
   previous: Record<string, WorkoutSet[]>;
+  /** Latest note written for each exercise in an earlier workout (null = none), keyed by exercise id. */
+  previousNotes: Record<string, { notes: string; startedAt: string } | null>;
   history: SessionSummaryRow[];
   weekDates: string[];
   /** Completed workouts since this week's Monday (or 7 days ago, whichever is earlier), for the weekly plan. */
@@ -98,6 +100,14 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
     set({ previous: { ...get().previous, ...Object.fromEntries(entries) } });
   }
 
+  async function loadPreviousNotes(exerciseIds: string[], excludeSessionId: string): Promise<void> {
+    const repo = await getWorkoutRepository();
+    const missing = [...new Set(exerciseIds)].filter((id) => !(id in get().previousNotes));
+    if (missing.length === 0) return;
+    const entries = await Promise.all(missing.map(async (id) => [id, await repo.getPreviousNote(id, excludeSessionId)] as const));
+    set({ previousNotes: { ...get().previousNotes, ...Object.fromEntries(entries) } });
+  }
+
   async function loadTargets(routineId: string | null): Promise<void> {
     if (!routineId) return set({ targets: {} });
     const routine = await (await getRoutineRepository()).get(routineId);
@@ -123,6 +133,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
     error: null,
     active: null,
     previous: {},
+    previousNotes: {},
     history: [],
     weekDates: [],
     weekSessions: [],
@@ -136,6 +147,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
         set({ active, ready: true, error: null });
         if (active) {
           await loadPrevious(active.exercises.map((e) => e.exerciseId), active.id);
+          await loadPreviousNotes(active.exercises.map((e) => e.exerciseId), active.id);
           await loadTargets(active.routineId).catch(() => undefined);
         }
         await get().refreshHistory();
@@ -163,7 +175,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
     start: (name) =>
       mutate(async (repo) => {
         await repo.startSession(name);
-        set({ previous: {}, lastFinished: null, targets: {} });
+        set({ previous: {}, previousNotes: {}, lastFinished: null, targets: {} });
       }),
 
     startFromRoutine: (routineId) =>
@@ -183,7 +195,8 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
               await repo.addSet(wexId, planned);
             }
           }
-          set({ previous, lastFinished: null });
+          set({ previous, previousNotes: {}, lastFinished: null });
+          await loadPreviousNotes(routine.exercises.map((e) => e.exerciseId), session.id);
           await loadTargets(routine.id);
           await reloadActive();
           return true;
@@ -204,7 +217,10 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
         await repo.addSet(wexId, first ? { weightKg: first.weightKg, reps: first.reps, durationSeconds: first.durationSeconds, distanceMeters: first.distanceMeters, side: first.side } : {});
       });
       const active = get().active;
-      if (active) await loadPrevious([exerciseId], active.id);
+      if (active) {
+        await loadPrevious([exerciseId], active.id);
+        await loadPreviousNotes([exerciseId], active.id);
+      }
     },
 
     removeExercise: (id) => mutate((repo) => repo.removeExercise(id)),
@@ -245,7 +261,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
           }
           await repo.finishSession(active.id);
           const result: FinishedWorkout = { sessionId: active.id, records };
-          set({ active: null, previous: {}, targets: {}, lastFinished: result });
+          set({ active: null, previous: {}, previousNotes: {}, targets: {}, lastFinished: result });
           await get().refreshHistory();
           return result;
         } catch (e) {
@@ -261,7 +277,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
         try {
           const repo = await getWorkoutRepository();
           await repo.discardSession(active.id);
-          set({ active: null, previous: {}, targets: {} });
+          set({ active: null, previous: {}, previousNotes: {}, targets: {} });
         } catch (e) {
           set({ error: errorMessage(e) });
         }

@@ -235,6 +235,7 @@ const en = {
     unlink: 'Remove from superset',
   },
   exerciseNotes: {
+    previous: 'Last note ({{date}}): {{note}}',
     add: 'Add note',
     label: 'Note for {{name}}',
     placeholder: 'E.g. seat at 4, close grip…',

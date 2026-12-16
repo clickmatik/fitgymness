@@ -587,6 +587,19 @@ export class WorkoutRepository {
     return rows.map(mapSet);
   }
 
+  /** Most recent non-empty note for an exercise in a completed workout (shown as a hint while logging). */
+  async getPreviousNote(exerciseId: string, excludeSessionId?: string): Promise<{ notes: string; startedAt: string } | null> {
+    const row = await this.db.getFirstAsync<{ notes: string; started_at: string }>(
+      `SELECT we.notes, s.started_at FROM workout_exercises we
+       JOIN workout_sessions s ON s.id = we.session_id
+       WHERE we.exercise_id = ? AND s.status = 'completed' AND s.id != ?
+         AND s.deleted_at IS NULL AND we.deleted_at IS NULL AND trim(we.notes) != ''
+       ORDER BY s.started_at DESC, we.position ASC LIMIT 1`,
+      [exerciseId, excludeSessionId ?? ''],
+    );
+    return row ? { notes: row.notes.trim(), startedAt: row.started_at } : null;
+  }
+
   // ---------- helpers ----------
 
   private async touch(table: string, id: string, assignments: string, params: SqlValue[]): Promise<void> {

@@ -32,11 +32,12 @@ export function ExerciseBlock({
   /** Writes for a finished workout. Omitted → the active workout (with previous sets and routine targets). */
   actions?: ExerciseBlockActions;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const getExercise = useExerciseLookup();
   const { colors, spacing, radii, typography } = useTheme();
   const meta = getExercise(workoutExercise.exerciseId);
   const activePrevious = useWorkoutStore((s) => s.previous[workoutExercise.exerciseId]);
+  const activePreviousNote = useWorkoutStore((s) => s.previousNotes[workoutExercise.exerciseId]);
   const activeTarget = useWorkoutStore((s) => s.targets[workoutExercise.exerciseId]);
   const activeAddSet = useWorkoutStore((s) => s.addSet);
   const activeUpdateSet = useWorkoutStore((s) => s.updateSet);
@@ -59,6 +60,7 @@ export function ExerciseBlock({
   const [notes, setNotes] = useState(workoutExercise.notes);
   const [notesOpen, setNotesOpen] = useState(workoutExercise.notes.length > 0);
   const previous = actions ? undefined : activePrevious;
+  const previousNote = actions ? null : (activePreviousNote ?? null);
   const target = actions ? undefined : activeTarget;
   const tracking = meta?.tracking ?? 'weight_reps';
   const balance = sideBalance(workoutExercise.sets);
@@ -145,6 +147,18 @@ export function ExerciseBlock({
         </View>
       ) : null}
       <Button label={t('workout.addSet')} icon="add" variant="ghost" onPress={() => void addSet(workoutExercise.id)} />
+
+      {previousNote ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs, paddingHorizontal: spacing.xs }}>
+          <Icon name="document-text-outline" size={14} color={colors.textSecondary} />
+          <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>
+            {t('exerciseNotes.previous', {
+              date: new Date(previousNote.startedAt).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' }),
+              note: previousNote.notes,
+            })}
+          </AppText>
+        </View>
+      ) : null}
 
       {notesOpen ? (
         <TextInput

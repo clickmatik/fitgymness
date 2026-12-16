@@ -237,6 +237,7 @@ const es: TranslationShape = {
     unlink: 'Quitar de la superserie',
   },
   exerciseNotes: {
+    previous: 'Nota anterior ({{date}}): {{note}}',
     add: 'Añadir nota',
     label: 'Nota de {{name}}',
     placeholder: 'Ej.: asiento en 4, agarre estrecho…',
