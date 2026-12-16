@@ -93,7 +93,7 @@ Recipe library · ingredient search · custom recipes · weekly meal planning ·
 
 | Feature | Status | Pri | Depends on | Acceptance criteria |
 |---|---|---|---|---|
-| Hydration — water log (quick add 250/330/500 ml, custom amount, undo, per-day list, delete, optional daily goal, last 7 days; Home card + Nutrition tab card; synced; in the JSON export) | Tested locally (domain, repository, sync push/pull, RLS 9q, PostgREST API, schema check, web E2E; not tested on a phone). Server migration `20261216000006_water_logs.sql` **pending founder approval**. EFSA reference text pending professional review. Reminders: Planned. | P1 | — | Real logs only; no goal unless the user sets one; days without logs never shown as failures. |
+| Hydration — water log (quick add 250/330/500 ml, custom amount, undo, per-day list, delete, optional daily goal, last 7 days; Home card + Nutrition tab card; synced; in the JSON export) | Tested locally (domain, repository, sync push/pull, RLS 9q, PostgREST API, schema check, web E2E; not tested on a phone). Server migration `20261216000006_water_logs.sql` applied 2026-12-16 (run 49847236607). EFSA reference text pending professional review. Reminders: Planned. | P1 | — | Real logs only; no goal unless the user sets one; days without logs never shown as failures. |
 
 Advanced statistics · muscle heatmap · **Power Level / Power XP ledger** · PR animations · Victory achievements · habits · water reminders · recovery · weekly reports · shareable cards — **all Planned**. Power XP depends on stored PRs + founder approval of thresholds/names.
 

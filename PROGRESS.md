@@ -776,4 +776,5 @@ The founder asked to continue with work that does not need the phone. No schema 
   - JSON export `waterLog` + summary count; export screen texts updated (also fixed the stale "calculator only on this device" note after Session 34).
 - **Tested:** `npm run check` 387 pass; lint 0; `test:db` ALL PASSED (9q, 10 new checks); `test:api` 4/4 (water logs round-trip incl. a deleted drink); schema check `water_logs` ok (4 policies, 2 triggers) + columns; web `e2e-water` (quick add, undo, goal presets and custom goal, validation errors, goal reached, delete, other day, Nutrition tab, Home cards list): 0 errors, no external requests; regressions `e2e-home` (script updated for the extra card), `e2e-diary`, `e2e-export2`, `e2e-day`, `e2e-calc`: 0 errors.
 - **Not tested:** on a phone; sync against the hosted project (needs the migration).
-- **Pending:** hosted migration `20261216000006_water_logs.sql` (founder approval); professional review of the EFSA reference text; water reminders (Planned).
+- **Hosted:** `20261216000006_water_logs.sql` applied (run 49847236607, founder approved): `water_logs` ok (RLS, 4 policies, 2 triggers), columns `water_logs.amount_ml` and `training_preferences.water_goal_ml` ok, no MISSING rows; only advisor is the known `delete_my_account`.
+- **Pending:** professional review of the EFSA reference text; water reminders (Planned).
