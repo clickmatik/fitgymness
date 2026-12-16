@@ -326,6 +326,24 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_saved_meal_items_meal ON saved_meal_items (saved_meal_id, position);
   CREATE INDEX IF NOT EXISTS idx_saved_meal_items_sync ON saved_meal_items (sync_status, updated_at);
   `,
+  // 17 — custom foods: the user's own foods with values per 100 g, to log again by grams.
+  `
+  CREATE TABLE IF NOT EXISTS custom_foods (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    brand TEXT CHECK (brand IS NULL OR length(brand) BETWEEN 1 AND 60),
+    kcal_100g REAL CHECK (kcal_100g IS NULL OR (kcal_100g >= 0 AND kcal_100g <= 900)),
+    protein_100g REAL CHECK (protein_100g IS NULL OR (protein_100g >= 0 AND protein_100g <= 100)),
+    carbs_100g REAL CHECK (carbs_100g IS NULL OR (carbs_100g >= 0 AND carbs_100g <= 100)),
+    fat_100g REAL CHECK (fat_100g IS NULL OR (fat_100g >= 0 AND fat_100g <= 100)),
+    serving_g REAL CHECK (serving_g IS NULL OR (serving_g > 0 AND serving_g <= 2000)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_custom_foods_sync ON custom_foods (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

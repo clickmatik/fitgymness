@@ -164,6 +164,19 @@ export interface SavedMealItemRow {
   external_id: string | null;
 }
 
+export interface CustomFoodRow {
+  id: string;
+  name: string;
+  brand: string | null;
+  kcal_100g: number | null;
+  protein_100g: number | null;
+  carbs_100g: number | null;
+  fat_100g: number | null;
+  serving_g: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ExportRows {
   sessions: SessionRow[];
   workoutExercises: WorkoutExerciseRow[];
@@ -180,6 +193,7 @@ export interface ExportRows {
   sleepLogs?: SleepRow[];
   savedMeals?: SavedMealRow[];
   savedMealItems?: SavedMealItemRow[];
+  customFoods?: CustomFoodRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -331,6 +345,16 @@ export interface FitgymnessExport {
     createdAt: string;
     updatedAt: string;
     foods: { name: string; amountG: number | null; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null; source: string; externalId: string | null }[];
+  }[];
+  /** "Mis alimentos": values per 100 g as you entered them (null = not entered); usual serving in grams. */
+  customFoods: {
+    id: string;
+    name: string;
+    brand: string | null;
+    per100g: { kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null };
+    servingG: number | null;
+    createdAt: string;
+    updatedAt: string;
   }[];
 }
 
@@ -511,6 +535,18 @@ export function buildExport(input: ExportInput): FitgymnessExport {
         .map((i) => ({ name: i.name, amountG: i.amount_g, kcal: i.kcal, proteinG: i.protein_g, carbsG: i.carbs_g, fatG: i.fat_g, source: i.source, externalId: i.external_id })),
     }));
 
+  const customFoods = [...(rows.customFoods ?? [])]
+    .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id))
+    .map((f) => ({
+      id: f.id,
+      name: f.name,
+      brand: f.brand,
+      per100g: { kcal: f.kcal_100g, proteinG: f.protein_100g, carbsG: f.carbs_100g, fatG: f.fat_100g },
+      servingG: f.serving_g,
+      createdAt: f.created_at,
+      updatedAt: f.updated_at,
+    }));
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -531,6 +567,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     habits,
     sleepLog,
     savedMeals,
+    customFoods,
   };
 }
 
@@ -554,6 +591,7 @@ export interface ExportSummary {
   habits: number;
   sleepNights: number;
   savedMeals: number;
+  customFoods: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
 }
@@ -568,6 +606,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     habits: data.habits.length,
     sleepNights: data.sleepLog.length,
     savedMeals: data.savedMeals.length,
+    customFoods: data.customFoods.length,
     serverRecords: data.serverRecords.status,
   };
 }

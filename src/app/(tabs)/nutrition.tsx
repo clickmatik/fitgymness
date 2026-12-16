@@ -74,6 +74,12 @@ export default function NutritionScreen() {
       <SectionHeader title={t('nutrition.logMethods')} />
       <View>
         <FeatureRow
+          icon="create-outline"
+          title={t('customFoods.title')}
+          description={t('customFoods.rowDesc')}
+          onPress={() => router.push({ pathname: '/custom-foods', params: { date, meal: mealForTime(new Date()) } })}
+        />
+        <FeatureRow
           icon="bookmark-outline"
           title={t('savedMeals.title')}
           description={t('savedMeals.rowDesc')}

@@ -89,6 +89,8 @@ function RootNavigator() {
         <Stack.Screen name="week-summary" options={{ title: t('weekSummary.title') }} />
         <Stack.Screen name="reminders" options={{ title: t('reminders.title') }} />
         <Stack.Screen name="saved-meals" options={{ title: t('savedMeals.title') }} />
+        <Stack.Screen name="custom-foods" options={{ title: t('customFoods.title') }} />
+        <Stack.Screen name="custom-food-edit" options={{ title: t('customFoods.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="copy-meal" options={{ title: t('copyMeal.title'), presentation: 'modal' }} />
         <Stack.Screen name="saved-meal-new" options={{ title: t('savedMeals.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="habit-edit" options={{ title: t('habits.newTitle'), presentation: 'modal' }} />

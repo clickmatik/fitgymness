@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { lookupOpenFoodFacts, searchOpenFoodFacts, type FoodLookupResult, type FoodSearchError, type FoodSearchResult } from '../data/openFoodFacts';
 import { LOOKUP_LIMIT, normalizeBarcode } from '../domain/barcode';
 import type { CiqualFood } from '../domain/basicFoods';
+import type { CustomFood } from '../domain/customFoods';
 import { checkThrottle, normalizeQuery, type FoodProduct } from '../domain/foodSearch';
 
 /** First market is Spain: prefer products sold there (OFF `cc`). */
@@ -24,7 +25,7 @@ export type BarcodeLookupStatus =
   | { kind: 'throttled'; retryInSeconds: number };
 
 /** A food chosen in a picker screen, handed to the entry form. */
-export type PickedFood = { kind: 'off'; product: FoodProduct } | { kind: 'ciqual'; food: CiqualFood };
+export type PickedFood = { kind: 'off'; product: FoodProduct } | { kind: 'ciqual'; food: CiqualFood } | { kind: 'custom'; food: CustomFood };
 
 interface FoodSearchState {
   status: FoodSearchStatus;
@@ -38,6 +39,7 @@ interface FoodSearchState {
   resetLookup: () => void;
   choose: (product: FoodProduct) => void;
   chooseBasic: (food: CiqualFood) => void;
+  chooseCustom: (food: CustomFood) => void;
   reset: () => void;
 }
 
@@ -132,5 +134,6 @@ export const useFoodSearchStore = create<FoodSearchState>()((set) => ({
 
   choose: (product) => set((s) => ({ pick: { item: { kind: 'off', product }, nonce: (s.pick?.nonce ?? 0) + 1 } })),
   chooseBasic: (food) => set((s) => ({ pick: { item: { kind: 'ciqual', food }, nonce: (s.pick?.nonce ?? 0) + 1 } })),
+  chooseCustom: (food) => set((s) => ({ pick: { item: { kind: 'custom', food }, nonce: (s.pick?.nonce ?? 0) + 1 } })),
   reset: () => set({ status: { kind: 'idle' }, lastQuery: null }),
 }));

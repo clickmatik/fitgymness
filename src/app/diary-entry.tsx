@@ -8,6 +8,7 @@ import { entrySummary } from '@/features/nutrition/components/MealSection';
 import { formatAmount } from '@/features/nutrition/components/format';
 import { isDateKey, localDateKey } from '@/features/nutrition/domain/dates';
 import { CIQUAL_URL, formFromBasicFood, hasBelowLimitValues } from '@/features/nutrition/domain/basicFoods';
+import { formFromCustomFood } from '@/features/nutrition/domain/customFoods';
 import { formFromProduct, numberText, originFor, validateEntryForm, type EntryFormField, type EntryFormInput, type SourceBaseline, type ValueBasis } from '@/features/nutrition/domain/entryForm';
 import { offProductUrl } from '@/features/nutrition/domain/foodSearch';
 import type { ProductDietaryInfo } from '@/features/nutrition/domain/dietary';
@@ -59,17 +60,23 @@ export default function DiaryEntryScreen() {
   const [dietary, setDietary] = useState<ProductDietaryInfo | null | undefined>(undefined);
   // A Ciqual food with "traces" or "< x" values (counted as 0).
   const [belowLimit, setBelowLimit] = useState(false);
+  // Picked from "Mis alimentos": the user's own values (a manual entry), kept even in wellbeing mode.
+  const [fromCustom, setFromCustom] = useState(false);
   const pick = useFoodSearchStore((s) => s.pick);
   // Picks made before this screen opened are not applied, unless the search screen opened it with one.
   const [appliedNonce, setAppliedNonce] = useState(() => (params.fromSearch === '1' ? 0 : (useFoodSearchStore.getState().pick?.nonce ?? 0)));
   if (pick && pick.nonce !== appliedNonce) {
     setAppliedNonce(pick.nonce);
     const item = pick.item;
-    const next = item.kind === 'off' ? formFromProduct(item.product, form.meal) : formFromBasicFood(item.food, form.meal, i18n.language);
+    const next =
+      item.kind === 'off' ? formFromProduct(item.product, form.meal) : item.kind === 'ciqual' ? formFromBasicFood(item.food, form.meal, i18n.language) : formFromCustomFood(item.food, form.meal);
     setForm(next);
-    setBaseline(item.kind === 'off' ? { source: 'open_food_facts', externalId: item.product.code, form: next } : { source: 'ciqual', externalId: item.food.code, form: next });
+    setBaseline(
+      item.kind === 'off' ? { source: 'open_food_facts', externalId: item.product.code, form: next } : item.kind === 'ciqual' ? { source: 'ciqual', externalId: item.food.code, form: next } : null,
+    );
+    setFromCustom(item.kind === 'custom');
     setNeedsCheck(item.kind === 'off' && item.product.needsCheck);
-    setDietary(item.kind === 'off' ? item.product.dietary : null);
+    setDietary(item.kind === 'off' ? item.product.dietary : item.kind === 'ciqual' ? null : undefined);
     setBelowLimit(item.kind === 'ciqual' && hasBelowLimitValues(item.food));
     setErrors({});
   }
@@ -113,7 +120,7 @@ export default function DiaryEntryScreen() {
   const fromCiqual = origin.source === 'ciqual';
   const fromSource = origin.source !== 'manual';
   // In wellbeing mode numbers are neither shown nor asked for; published values are kept silently.
-  const effective: EntryFormInput = wellbeingMode && !fromSource ? { ...form, basis: 'serving', kcal: '', protein: '', carbs: '', fat: '' } : form;
+  const effective: EntryFormInput = wellbeingMode && !fromSource && !fromCustom ? { ...form, basis: 'serving', kcal: '', protein: '', carbs: '', fat: '' } : form;
   const preview = validateEntryForm(effective);
   const scaledLine = !wellbeingMode && form.basis === 'per100g' && preview.ok ? entrySummary(preview.value, t, i18n.language) : '';
   const implied = preview.ok ? kcalFromMacros(preview.value) : null;
@@ -156,6 +163,7 @@ export default function DiaryEntryScreen() {
     const next = { ...formFromEntry(e), meal: form.meal };
     setForm(next);
     setBaseline(baselineFor(e, next));
+    setFromCustom(false);
     setNeedsCheck(false);
     setBelowLimit(false);
   };
@@ -166,6 +174,16 @@ export default function DiaryEntryScreen() {
       <StackScreen>
         {!loaded ? null : (
           <View style={{ gap: spacing.lg }}>
+            {!id ? (
+              <Button
+                label={t('customFoods.title')}
+                variant="secondary"
+                icon="create-outline"
+                fullWidth
+                accessibilityHint={t('customFoods.openHint')}
+                onPress={() => router.push('/custom-foods')}
+              />
+            ) : null}
             {!id ? (
               <Button
                 label={t('nutrition.basicFoods.open')}

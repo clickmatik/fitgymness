@@ -52,6 +52,7 @@ function rows(): ExportRows {
       { saved_meal_id: 'sm1', position: 1, name: 'Café', amount_g: null, kcal: null, protein_g: null, carbs_g: null, fat_g: null, source: 'manual', external_id: null },
       { saved_meal_id: 'sm1', position: 0, name: 'Avena', amount_g: 60, kcal: 233, protein_g: 8, carbs_g: 36, fat_g: 4, source: 'ciqual', external_id: '9310' },
     ],
+    customFoods: [{ id: 'cf1', name: 'Granola casera', brand: null, kcal_100g: 450, protein_100g: 12.5, carbs_100g: null, fat_100g: null, serving_g: 40, created_at: T, updated_at: T }],
   };
 }
 
@@ -137,9 +138,12 @@ describe('buildExport', () => {
 
 describe('summarizeExport / serializeExport', () => {
   it('counts what was exported', () => {
-    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, savedMeals: 1, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, savedMeals: 1, customFoods: 1, serverRecords: 'unavailable' });
     expect(buildExport(input()).habits).toEqual([
       { id: 'hb1', name: 'Leer', icon: 'book-outline', plannedWeekdays: ['monday', 'wednesday'], paused: false, createdAt: T, updatedAt: T, doneDates: ['2026-12-14', '2026-12-15'] },
+    ]);
+    expect(buildExport(input()).customFoods).toEqual([
+      { id: 'cf1', name: 'Granola casera', brand: null, per100g: { kcal: 450, proteinG: 12.5, carbsG: null, fatG: null }, servingG: 40, createdAt: T, updatedAt: T },
     ]);
     expect(buildExport(input()).savedMeals).toEqual([
       {
@@ -172,7 +176,7 @@ describe('summarizeExport / serializeExport', () => {
 
   it('handles an empty device', () => {
     const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [], customExercises: [] };
-    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, savedMeals: 0, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, savedMeals: 0, customFoods: 0, serverRecords: 'unavailable' });
   });
 });
 

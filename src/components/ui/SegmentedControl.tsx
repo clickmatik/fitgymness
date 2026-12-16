@@ -30,6 +30,7 @@ export function SegmentedControl<T extends string>({
             key={s.value}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
+            aria-checked={selected}
             accessibilityLabel={s.label}
             onPress={() => onChange(s.value)}
             style={{ flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md - 3, backgroundColor: selected ? colors.surface : 'transparent' }}

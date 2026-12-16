@@ -18,6 +18,7 @@ import { deleteNutritionGoals, fetchNutritionGoals, recordBodyMetricsConsent, up
 import { goalsFromRemote, type GoalsSnapshot } from '@/features/nutrition/domain/goalsSync';
 import { fetchServerRecords } from '@/features/privacy/data/serverRecords';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
+import { CustomFoodRepository } from '@/features/nutrition/data/customFoodRepository';
 import { SavedMealRepository } from '@/features/nutrition/data/savedMealRepository';
 import { SleepRepository } from '@/features/sleep/data/sleepRepository';
 import { WorkoutRepository } from '@/features/workouts/data/workoutRepository';
@@ -93,7 +94,7 @@ async function device() {
     newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
     nowIso: () => new Date((clock += 1000)).toISOString(),
   };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), habits: new HabitRepository(db, deps), sleep: new SleepRepository(db, deps), saved: new SavedMealRepository(db, deps), deps };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), habits: new HabitRepository(db, deps), sleep: new SleepRepository(db, deps), saved: new SavedMealRepository(db, deps), foods: new CustomFoodRepository(db, deps), deps };
 }
 
 const d = API_URL ? describe : describe.skip;
@@ -148,9 +149,10 @@ d('sync against PostgREST + RLS', () => {
     ]);
     const gone = await a.saved.create('Borrada', [{ name: 'Pan', amountG: 40, kcal: 100, proteinG: null, carbsG: null, fatG: null, source: 'manual', externalId: null }]);
     await a.saved.remove(gone);
+    await a.foods.save(null, { name: 'Granola casera', brand: 'Mía', per100g: { kcal: 450, proteinG: 12.5, carbsG: 60, fatG: null }, servingG: 40 });
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 27, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 28, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -159,7 +161,8 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(27);
+    expect(res.applied).toBe(28);
+    expect(await b.foods.list()).toMatchObject([{ name: 'Granola casera', brand: 'Mía', per100g: { kcal: 450, proteinG: 12.5, carbsG: 60, fatG: null }, servingG: 40 }]);
     expect((await b.saved.list()).map((m) => [m.name, m.items.map((i) => [i.name, i.kcal, i.source, i.externalId])])).toEqual([
       ['Desayuno', [['Avena', 233.4, 'ciqual', '9310'], ['Café', null, 'manual', null]]],
     ]);

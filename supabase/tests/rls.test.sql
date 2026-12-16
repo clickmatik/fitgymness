@@ -920,6 +920,58 @@ update public.saved_meals set name = 'Viejo', updated_at = '2000-01-01' where id
 commit;
 select pg_temp.check((select name from public.saved_meals where id = 'aaaaaaaa-0000-0000-0000-000000000090') = 'Desayuno habitual', 'stale saved meal update ignored');
 
+-- 9u. Custom foods: owner-only, value checks, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.custom_foods (id, name, kcal_100g, protein_100g, serving_g, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-0000000000a0', 'Granola casera', 450, 12.5, 40, now(), now());
+commit;
+select pg_temp.check((select user_id from public.custom_foods where id = 'aaaaaaaa-0000-0000-0000-0000000000a0') = :alice::uuid, 'custom food owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.custom_foods) = 0, 'bob cannot see alice custom foods');
+update public.custom_foods set name = 'Hacked', updated_at = now() + interval '1 day';
+delete from public.custom_foods;
+commit;
+select pg_temp.check((select name from public.custom_foods where id = 'aaaaaaaa-0000-0000-0000-0000000000a0') = 'Granola casera', 'bob cannot change or delete alice custom foods');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.custom_foods (id, user_id, name, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'Spoof', now(), now());
+    raise exception 'FAILED: bob created a custom food for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - custom food for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.custom_foods;
+    raise exception 'FAILED: anon could read custom_foods';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read custom_foods';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.custom_foods set kcal_100g = 901;
+    raise exception 'FAILED: kcal over 900 per 100 g accepted';
+  exception when check_violation then
+    raise notice 'ok - custom food kcal per 100 g limited';
+  end;
+  begin
+    update public.custom_foods set serving_g = 0;
+    raise exception 'FAILED: zero serving accepted';
+  exception when check_violation then
+    raise notice 'ok - custom food zero serving rejected';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.custom_foods set name = 'Viejo', updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-0000000000a0';
+commit;
+select pg_temp.check((select name from public.custom_foods where id = 'aaaaaaaa-0000-0000-0000-0000000000a0') = 'Granola casera', 'stale custom food update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -944,6 +996,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.habits) = 0 and (select count(*) from public.habit_logs) = 0
   and (select count(*) from public.sleep_logs) = 0
   and (select count(*) from public.saved_meals) = 0 and (select count(*) from public.saved_meal_items) = 0
+  and (select count(*) from public.custom_foods) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;
