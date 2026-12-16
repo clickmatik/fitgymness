@@ -13,7 +13,7 @@ import { parseOffProduct, parseOffSearch, type FoodProduct } from '../domain/foo
  */
 const SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl';
 const PRODUCT_URL = 'https://world.openfoodfacts.org/api/v3/product/';
-const FIELDS = 'code,product_name,product_name_es,product_name_en,brands,quantity,serving_size,serving_quantity,serving_quantity_unit,nutriments';
+const FIELDS = 'code,product_name,product_name_es,product_name_en,brands,quantity,serving_size,serving_quantity,serving_quantity_unit,nutriments,allergens_tags,traces_tags,ingredients_analysis_tags';
 const TIMEOUT_MS = 10_000;
 
 /** OFF asks every app to identify itself as `AppName/Version (contact email)`; unidentified traffic can be refused. */

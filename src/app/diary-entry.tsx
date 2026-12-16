@@ -10,6 +10,8 @@ import { isDateKey, localDateKey } from '@/features/nutrition/domain/dates';
 import { CIQUAL_URL, formFromBasicFood, hasBelowLimitValues } from '@/features/nutrition/domain/basicFoods';
 import { formFromProduct, numberText, originFor, validateEntryForm, type EntryFormField, type EntryFormInput, type SourceBaseline, type ValueBasis } from '@/features/nutrition/domain/entryForm';
 import { offProductUrl } from '@/features/nutrition/domain/foodSearch';
+import type { ProductDietaryInfo } from '@/features/nutrition/domain/dietary';
+import { DietaryNotice } from '@/features/nutrition/components/DietaryNotice';
 import { kcalFromMacros, kcalLooksInconsistent } from '@/features/nutrition/domain/nutrients';
 import { MEAL_TYPES, type DiaryEntry, type MealType } from '@/features/nutrition/domain/types';
 import { useDiaryStore } from '@/features/nutrition/state/diaryStore';
@@ -53,6 +55,8 @@ export default function DiaryEntryScreen() {
   // Set when the values came from a published source (Open Food Facts product or Ciqual basic food).
   const [baseline, setBaseline] = useState<SourceBaseline | null>(null);
   const [needsCheck, setNeedsCheck] = useState(false);
+  // Allergen / diet data of the food picked in this visit; null = generic food (no data); undefined = none picked.
+  const [dietary, setDietary] = useState<ProductDietaryInfo | null | undefined>(undefined);
   // A Ciqual food with "traces" or "< x" values (counted as 0).
   const [belowLimit, setBelowLimit] = useState(false);
   const pick = useFoodSearchStore((s) => s.pick);
@@ -65,6 +69,7 @@ export default function DiaryEntryScreen() {
     setForm(next);
     setBaseline(item.kind === 'off' ? { source: 'open_food_facts', externalId: item.product.code, form: next } : { source: 'ciqual', externalId: item.food.code, form: next });
     setNeedsCheck(item.kind === 'off' && item.product.needsCheck);
+    setDietary(item.kind === 'off' ? item.product.dietary : null);
     setBelowLimit(item.kind === 'ciqual' && hasBelowLimitValues(item.food));
     setErrors({});
   }
@@ -222,6 +227,7 @@ export default function DiaryEntryScreen() {
               autoFocus={!id}
               error={err('name')}
             />
+            {dietary !== undefined && baseline ? <DietaryNotice info={dietary} /> : null}
 
             <View style={{ gap: spacing.sm }}>
               <AppText variant="caption" tone="secondary" style={{ fontWeight: '700' }}>

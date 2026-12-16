@@ -65,6 +65,8 @@ async function pushProfile(userId: string): Promise<void> {
       equipment: p.equipment,
       avoided_exercises: p.avoidedExercises,
       limitations: p.limitations,
+      diet: p.diet,
+      allergens: p.allergens,
       updated_at: dirtyAt,
     },
     { onConflict: 'user_id' },
@@ -91,7 +93,7 @@ async function pullProfile(userId: string): Promise<void> {
   if (!profile || !shouldApplyRemoteProfile({ remoteUpdatedAt: profile.updated_at, localDirtyAt: local.profileDirtyAt, lastRemoteAt: local.profileRemoteAt })) return;
   const { data: prefs, error: pErr } = await supabase
     .from('training_preferences')
-    .select('goals, experience, weekly_days, session_minutes, location, equipment, avoided_exercises, limitations')
+    .select('goals, experience, weekly_days, session_minutes, location, equipment, avoided_exercises, limitations, diet, allergens')
     .eq('user_id', userId)
     .maybeSingle<RemotePreferencesRow>();
   if (pErr) throw new Error(`training_preferences: ${pErr.code ?? 'error'}`);

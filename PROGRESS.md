@@ -712,3 +712,15 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not done yet:** hosted migration (needs founder approval). Until it is applied, a signed-in sync from this build stops at the profile upload (unknown column) and retries later; local data stays pending, nothing is lost. Apply before using sync with this build.
 - **Not tested:** on a phone.
 - 2026-12-16: server migration `20261216000002_avoided_exercises.sql` applied after founder approval (workflow run 49825830857, success). Schema check: `col:training_preferences.avoided_exercises` ok, no MISSING rows; advisors: only the expected `delete_my_account` warning.
+
+## Session 31 — 2026-12-16 — Onboarding v2 part 3: diet and allergies
+- **Implemented:**
+  - `src/features/nutrition/domain/dietary.ts`: the 14 EU-regulated allergens (Reg. 1169/2011 Annex II) mapped to OFF taxonomy ids (checked against `taxonomies/food/allergens.txt`), diets (omnivore / vegetarian / vegan / pescatarian), `parseDietaryInfo` (OFF `allergens_tags`, `traces_tags`, `ingredients_analysis_tags`), `checkDietary`, `hasDietaryWarning`.
+  - OFF requests now ask for those three fields; `FoodProduct.dietary`.
+  - `TrainingPreferences.diet` + `allergens` (profile store v4), synced (`training_preferences.diet`, `allergens`), only with cloud consent like all sync.
+  - Onboarding step 6 "Alimentación" (also in preferences edit): diet chips, allergen chips, note that warnings are a help, not a guarantee.
+  - `DietaryNotice`: search rows show "Contiene / Puede contener / No es vegano según OFF" for the user's own allergens/diet only (also in the a11y label); the diary entry shows the same under the food name plus "Revisa siempre la etiqueta"; when OFF declares nothing it says so without calling the product safe; Ciqual (generic) foods say they have no allergen data. Pescatarian/omnivore never produce warnings (OFF has no data to judge them). Shown in wellbeing mode too (safety, not numbers).
+  - Server: `supabase/migrations/20261216000003_diet_allergens.sql` (diet check, allergens subset check); RLS test 9n; schema check columns.
+- **Tested:** `npm run check` (347 pass, 3 skipped); lint; `test:db` ALL PASSED (9n); `test:api` 3/3; schema check ok; web E2E `e2e-diet.js` with a **test fixture** OFF response (not real data): onboarding step, search warnings, entry warnings, "nothing declared" note, generic-food note; 0 errors. E2E scripts updated for the extra onboarding step; regressions `e2e-foodsearch` (real OFF search, 20 results, parsed with the new fields), `e2e-barcode`, `e2e-basicfoods`, `e2e-diary`, `e2e-equipment`, `e2e-avoid`, `e2e-weekplan`, `e2e-export2`: 0 errors.
+- **Not tested:** real OFF responses with allergen fields in the app (fields verified against OFF taxonomy only); on a phone.
+- **Pending:** hosted migration (founder approval). Until applied, signed-in sync from this build stops at the profile upload and retries; nothing is lost.

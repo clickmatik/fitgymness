@@ -27,12 +27,20 @@ describe('shouldApplyRemoteProfile', () => {
     expect(preferencesFromRemote({ ...base, avoided_exercises: [' squat ', '', 'squat', 'x'.repeat(81), 'bench-press'] }).avoidedExercises).toEqual(['squat', 'bench-press']);
     expect(preferencesFromRemote(base).avoidedExercises).toEqual([]);
   });
+  it('sanitizes diet and allergens and tolerates servers without the fields', () => {
+    const base = { goals: [], experience: null, weekly_days: null, session_minutes: null, location: null, limitations: '' };
+    const p = preferencesFromRemote({ ...base, diet: 'vegan', allergens: ['milk', 'kiwi', 'gluten'] });
+    expect(p.diet).toBe('vegan');
+    expect(p.allergens).toEqual(['gluten', 'milk']);
+    expect(preferencesFromRemote({ ...base, diet: 'carnivore' }).diet).toBeNull();
+    expect(preferencesFromRemote(base).allergens).toEqual([]);
+  });
 });
 
 describe('preferencesFromRemote', () => {
   it('maps and sanitizes server values', () => {
     expect(
       preferencesFromRemote({ goals: ['strength', 'flying'], experience: 'advanced', weekly_days: 9, session_minutes: 60, location: 'gym', limitations: null }),
-    ).toEqual({ goals: ['strength'], experience: 'advanced', weeklyDays: null, sessionMinutes: 60, location: 'gym', equipment: [], avoidedExercises: [], limitations: '' });
+    ).toEqual({ goals: ['strength'], experience: 'advanced', weeklyDays: null, sessionMinutes: 60, location: 'gym', equipment: [], avoidedExercises: [], limitations: '', diet: null, allergens: [] });
   });
 });

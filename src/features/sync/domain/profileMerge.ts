@@ -1,3 +1,4 @@
+import { normalizeAllergens, normalizeDiet } from '@/features/nutrition/domain/dietary';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, normalizeEquipment, normalizeExerciseIds, TRAINING_LOCATIONS, type TrainingPreferences } from '@/features/onboarding/domain/profile';
 
 /**
@@ -35,6 +36,8 @@ export interface RemotePreferencesRow {
   location: string | null;
   equipment?: string[] | null;
   avoided_exercises?: string[] | null;
+  diet?: string | null;
+  allergens?: string[] | null;
   limitations: string | null;
 }
 
@@ -52,5 +55,7 @@ export function preferencesFromRemote(row: RemotePreferencesRow): TrainingPrefer
     equipment: normalizeEquipment(row.equipment),
     avoidedExercises: normalizeExerciseIds(row.avoided_exercises),
     limitations: (row.limitations ?? '').slice(0, 1000),
+    diet: normalizeDiet(row.diet),
+    allergens: normalizeAllergens(row.allergens),
   };
 }

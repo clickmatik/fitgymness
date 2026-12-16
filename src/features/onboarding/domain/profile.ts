@@ -1,6 +1,7 @@
 /** Onboarding / profile domain (FITGYMNESS_MASTER §5.1). Pure functions only. */
 
 import { EQUIPMENT, type Equipment } from '@/features/exercises/domain/types';
+import { normalizeAllergens, normalizeDiet, type Allergen, type Diet } from '@/features/nutrition/domain/dietary';
 
 export const FITNESS_GOALS = ['strength', 'muscle', 'endurance', 'health', 'weight_management', 'mobility'] as const;
 export type FitnessGoal = (typeof FITNESS_GOALS)[number];
@@ -76,6 +77,10 @@ export interface TrainingPreferences {
    */
   avoidedExercises: string[];
   limitations: string;
+  /** Eating pattern the user follows; null = not said. */
+  diet: Diet | null;
+  /** EU-regulated allergens / intolerances the user declared (health data: local unless cloud consent). */
+  allergens: Allergen[];
 }
 
 export const EMPTY_PREFERENCES: TrainingPreferences = {
@@ -87,6 +92,8 @@ export const EMPTY_PREFERENCES: TrainingPreferences = {
   equipment: [],
   avoidedExercises: [],
   limitations: '',
+  diet: null,
+  allergens: [],
 };
 
 /** Fills fields added after a profile was stored (older app versions). */
@@ -96,6 +103,8 @@ export function withPreferenceDefaults(stored: Partial<TrainingPreferences> | nu
     ...(stored ?? {}),
     equipment: normalizeEquipment(stored?.equipment),
     avoidedExercises: normalizeExerciseIds(stored?.avoidedExercises),
+    diet: normalizeDiet(stored?.diet),
+    allergens: normalizeAllergens(stored?.allergens),
   };
 }
 

@@ -10,6 +10,7 @@ import { useFoodSearchStore } from '@/features/nutrition/state/foodSearchStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
+import { DietaryNotice, useDietaryWarnings } from '@/features/nutrition/components/DietaryNotice';
 
 const OFF_HOME = 'https://world.openfoodfacts.org';
 
@@ -105,7 +106,8 @@ function ResultRow({ product, hideNumbers, onPress }: { product: FoodProduct; hi
   const details = [product.brand, product.quantity].filter(Boolean).join(' · ');
   const numbers = hideNumbers ? '' : entrySummary(product.per100g, t, i18n.language);
   const numbersLine = numbers ? t('nutrition.foodSearch.per100', { summary: numbers }) : '';
-  const label = [product.name, details, numbersLine, product.needsCheck && !hideNumbers ? t('nutrition.foodSearch.needsCheckShort') : ''].filter(Boolean).join('. ');
+  const { lines: dietaryLines } = useDietaryWarnings(product.dietary);
+  const label = [product.name, ...dietaryLines, details, numbersLine, product.needsCheck && !hideNumbers ? t('nutrition.foodSearch.needsCheckShort') : ''].filter(Boolean).join('. ');
   return (
     <Pressable
       accessibilityRole="button"
@@ -125,6 +127,7 @@ function ResultRow({ product, hideNumbers, onPress }: { product: FoodProduct; hi
           {product.name}
         </AppText>
       </View>
+      <DietaryNotice info={product.dietary} compact />
       {product.needsCheck && !hideNumbers ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
           <Icon name="alert-circle-outline" size={16} color={colors.warning} />

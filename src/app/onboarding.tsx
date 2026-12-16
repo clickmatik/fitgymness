@@ -17,6 +17,7 @@ import {
   type TrainingPreferences,
 } from '@/features/onboarding/domain/profile';
 import { useAuthStore } from '@/features/auth/state/authStore';
+import { ALLERGENS, DIETS, normalizeAllergens } from '@/features/nutrition/domain/dietary';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSyncStore } from '@/features/sync/state/syncStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -25,7 +26,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 const MINUTES = [30, 45, 60, 75, 90];
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 /**
  * Onboarding (FITGYMNESS_MASTER §5.1). Local-first: works without an account.
@@ -274,6 +275,38 @@ function OnboardingScreen() {
               maxLength={1000}
               style={{ minHeight: 88, paddingTop: spacing.md, textAlignVertical: 'top' }}
             />
+          </View>
+        ) : null}
+
+        {step === 5 ? (
+          <View style={{ gap: spacing.lg }}>
+            <AppText variant="title" accessibilityRole="header">
+              {t('onboarding.foodTitle')}
+            </AppText>
+            <Field label={t('onboarding.diet')}>
+              <ChipGroup>
+                {DIETS.map((d) => (
+                  <Chip key={d} label={t(`diets.${d}`)} selected={prefs.diet === d} onPress={() => setPrefs({ ...prefs, diet: prefs.diet === d ? null : d })} />
+                ))}
+              </ChipGroup>
+            </Field>
+            <Field label={t('onboarding.allergens')}>
+              <ChipGroup>
+                {ALLERGENS.map((a) => (
+                  <Chip
+                    key={a}
+                    label={t(`allergens.${a}`)}
+                    selected={prefs.allergens.includes(a)}
+                    onPress={() =>
+                      setPrefs({ ...prefs, allergens: normalizeAllergens(prefs.allergens.includes(a) ? prefs.allergens.filter((x) => x !== a) : [...prefs.allergens, a]) })
+                    }
+                  />
+                ))}
+              </ChipGroup>
+              <AppText variant="caption" tone="secondary">
+                {t('onboarding.allergensNote')}
+              </AppText>
+            </Field>
             {!editing ? (
               <AppText variant="caption" tone="secondary">
                 {t('onboarding.wellbeingNote')}

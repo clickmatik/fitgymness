@@ -534,6 +534,35 @@ begin
   end;
 end $$;
 
+-- 9n. Diet and allergens on training preferences: allowed values only, owner-only
+select pg_temp.check((select column_default from information_schema.columns where table_schema = 'public' and table_name = 'training_preferences' and column_name = 'allergens') = '''{}''::text[]', 'allergens defaults to empty');
+begin;
+select pg_temp.as_user(:alice);
+update public.training_preferences set diet = 'vegan', allergens = array['milk', 'nuts'], updated_at = now() + interval '70 days' where user_id = :alice;
+commit;
+select pg_temp.check((select diet = 'vegan' and allergens = array['milk', 'nuts'] from public.training_preferences where user_id = :alice), 'alice stores diet and allergens');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.training_preferences where allergens <> '{}') = 0, 'bob cannot see alice allergens');
+update public.training_preferences set allergens = '{}', updated_at = now() + interval '80 days' where user_id = :alice;
+commit;
+select pg_temp.check((select cardinality(allergens) from public.training_preferences where user_id = :alice) = 2, 'bob cannot change alice allergens');
+do $$
+begin
+  begin
+    update public.training_preferences set allergens = array['milk', 'kiwi'];
+    raise exception 'FAILED: unknown allergen accepted';
+  exception when check_violation then
+    raise notice 'ok - unknown allergen rejected';
+  end;
+  begin
+    update public.training_preferences set diet = 'keto';
+    raise exception 'FAILED: unknown diet accepted';
+  exception when check_violation then
+    raise notice 'ok - unknown diet rejected';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

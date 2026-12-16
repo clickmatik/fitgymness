@@ -14,6 +14,8 @@ describe('parseOffSearch (real Open Food Facts response)', () => {
       per100g: { kcal: 89, proteinG: 19.5, carbsG: 0.9, fatG: 1.3 },
       servingG: 100,
       needsCheck: false,
+      // This recorded response predates the allergen fields: nothing declared.
+      dietary: { allergens: [], traces: [], vegan: null, vegetarian: null },
     });
   });
 

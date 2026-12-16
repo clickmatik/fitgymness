@@ -6,6 +6,7 @@
  * out-of-range numbers are dropped (null = unknown), and inconsistent energy
  * is flagged so the user checks the label.
  */
+import { parseDietaryInfo, type ProductDietaryInfo } from './dietary';
 import { kcalLooksInconsistent } from './nutrients';
 import type { Nutrients } from './types';
 
@@ -24,6 +25,8 @@ export interface FoodProduct {
   servingG: number | null;
   /** True when the published values disagree with each other (kcal vs kJ, energy vs macros, macros over 100 g). */
   needsCheck: boolean;
+  /** Allergens, traces and vegan/vegetarian analysis as declared by OFF (may be incomplete). */
+  dietary: ProductDietaryInfo;
 }
 
 const KJ_PER_KCAL = 4.184;
@@ -122,6 +125,7 @@ export function parseOffProduct(raw: unknown, language: string): FoodProduct | n
     servingG: servingGrams(p),
     // Macros can't exceed 100 g per 100 g; energy must roughly match the macros.
     needsCheck: macroGrams > 100.5 || energyMismatch || kcalLooksInconsistent(per100g),
+    dietary: parseDietaryInfo(p),
   };
 }
 
