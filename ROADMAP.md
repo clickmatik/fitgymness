@@ -90,6 +90,7 @@ _Last updated: 2026-12-16 (session 37)._
 | Feature | Status | Pri | Depends on | Acceptance criteria |
 |---|---|---|---|---|
 | Saved meals — save the foods of a diary meal under a name (copies with their source and values), log a saved meal into any meal of the shown day in one go, delete; Nutrition tab row + "Guardar como comida" in each meal with foods; synced; in the JSON export | Tested locally (domain, repository, sync push/pull, RLS 9t, PostgREST API, schema check, web E2E; not tested on a phone). Server migration `20261216000009_saved_meals.sql` applied 2026-12-16 (run 49900338242). | P1 | diary | Unknown values stay unknown; Open Food Facts / Ciqual attribution kept; editing the diary never changes a saved meal. |
+| Copy a meal from another day — from each diary meal: pick a source day and meal, untick foods, copy them (same values and source) into the meal of the day shown | Tested locally (domain test, web E2E; not tested on a phone). No migration: copies are ordinary diary entries. | P1 | diary | Unknown values stay unknown; nothing is copied without an explicit tap; copying into the same meal is allowed but explained. |
 
 Recipe library · ingredient search · custom recipes · weekly meal planning · smart shopping list · budget-aware planning · pantry · substitutions · batch cooking · cook with what you have — **all Planned** (P1–P2). Depends on food DB, diary and pricing policy (estimates only).
 

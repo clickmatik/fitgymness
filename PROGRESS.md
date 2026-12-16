@@ -835,3 +835,10 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** on a phone; sync against the hosted project from the app.
 - **Hosted:** `20261216000009_saved_meals.sql` applied (run 49900338242, founder approved): `saved_meals` and `saved_meal_items` ok (RLS, 4 policies, 2 triggers each), column `saved_meal_items.external_id` ok, no MISSING rows; only advisor is the known `delete_my_account`.
 - **Next action:** founder chooses the next slice.
+
+## Session 41 — 2026-12-16 — Copy a meal from another day
+- **Decision:** copying creates ordinary diary entries (same values, grams and source/attribution; unknown stays unknown), so no new table or migration. Source defaults to the same meal of the previous day; every food starts ticked and can be unticked.
+- **Implemented:** `src/features/nutrition/domain/copyMeal.ts` (`entriesToCopy`, reusing the saved-meal copy rules); `diaryStore.addMany`; `state/useDiaryDay.ts`; modal route `/copy-meal` (day switcher, source meal chips, food checkboxes, "Copiar N alimentos a {comida}", empty and same-meal notes); "Copiar" button next to "Guardar como comida" in every diary meal. i18n ES/EN `copyMeal.*`.
+- **Tested:** `npm run check` 428 pass (4 skipped); lint 0; typecheck 0. Web E2E `e2e-copy` (dark + light: log yesterday's breakfast, copy one of two foods into today, empty source meal, selection resets when the source changes, grams kept): 0 errors, no external requests. Regressions `e2e-saved`, `e2e-diary`, `e2e-basicfoods`, `e2e-home`: 0 errors.
+- **Not tested:** on a phone.
+- **Next action:** founder chooses the next slice.

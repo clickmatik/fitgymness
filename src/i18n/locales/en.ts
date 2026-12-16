@@ -565,6 +565,18 @@ const en = {
     cardio_machine: 'Cardio machine',
     none: 'None',
   },
+  copyMeal: {
+    title: 'Copy from another day',
+    open: 'Copy',
+    openA11y: 'Copy foods from another day to {{meal}}',
+    intro: 'Choose the day and meal to copy from. They will be added to {{meal}} of the day you are viewing, with the same values.',
+    fromMealA11y: 'Copy from {{meal}}',
+    empty: 'There are no foods in that meal. Try another day or meal.',
+    sameMeal: 'This is the meal you are viewing: they will be added again.',
+    copy_one: 'Copy {{count}} food to {{meal}}',
+    copy_other: 'Copy {{count}} foods to {{meal}}',
+    failedTitle: 'Could not copy',
+  },
   savedMeals: {
     title: 'Saved meals',
     newTitle: 'Save meal',

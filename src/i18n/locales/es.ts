@@ -567,6 +567,18 @@ const es: TranslationShape = {
     cardio_machine: 'Máquina de cardio',
     none: 'Ninguno',
   },
+  copyMeal: {
+    title: 'Copiar de otro día',
+    open: 'Copiar',
+    openA11y: 'Copiar alimentos de otro día a {{meal}}',
+    intro: 'Elige el día y la comida de donde copiar. Se añadirán a {{meal}} del día que estás viendo, con los mismos valores.',
+    fromMealA11y: 'Copiar desde {{meal}}',
+    empty: 'No hay alimentos en esa comida. Prueba con otro día u otra comida.',
+    sameMeal: 'Es la misma comida que estás viendo: se añadirán otra vez.',
+    copy_one: 'Copiar {{count}} alimento a {{meal}}',
+    copy_other: 'Copiar {{count}} alimentos a {{meal}}',
+    failedTitle: 'No se pudo copiar',
+  },
   savedMeals: {
     title: 'Comidas guardadas',
     newTitle: 'Guardar comida',

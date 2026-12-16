@@ -32,6 +32,8 @@ interface DiaryState {
   /** Adds (id null) or updates an entry on `date`. Returns false on a database error. */
   save: (id: string | null, date: string, entry: ValidEntry, origin?: EntryOrigin) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
+  /** Adds the given entries to `date`. Returns false on a database error. */
+  addMany: (date: string, rows: readonly { entry: ValidEntry; origin: EntryOrigin }[]) => Promise<boolean>;
 }
 
 export const useDiaryStore = create<DiaryState>()((set, get) => ({
@@ -68,6 +70,18 @@ export const useDiaryStore = create<DiaryState>()((set, get) => ({
       const repo = await getDiaryRepository();
       if (id) await repo.update(id, entry, origin);
       else await repo.add(date, entry, origin);
+      await get().refresh();
+      return true;
+    } catch {
+      set({ error: true });
+      return false;
+    }
+  },
+
+  addMany: async (date, rows) => {
+    try {
+      const repo = await getDiaryRepository();
+      for (const r of rows) await repo.add(date, r.entry, r.origin);
       await get().refresh();
       return true;
     } catch {

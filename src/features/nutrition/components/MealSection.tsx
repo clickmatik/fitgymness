@@ -24,6 +24,7 @@ export function MealSection({
   onAdd,
   onOpen,
   onSave,
+  onCopy,
 }: {
   meal: MealType;
   entries: DiaryEntry[];
@@ -32,6 +33,8 @@ export function MealSection({
   onOpen: (id: string) => void;
   /** Save this meal's foods as a saved meal (shown when the meal has foods). */
   onSave?: () => void;
+  /** Copy foods from a meal of another day into this one. */
+  onCopy?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -93,8 +96,13 @@ export function MealSection({
         })
       )}
       <Button label={t('nutrition.addTo', { meal: title })} icon="add" variant="ghost" onPress={onAdd} />
-      {onSave && entries.length > 0 ? (
-        <Button label={t('savedMeals.saveFrom')} accessibilityLabel={t('savedMeals.saveFromA11y', { meal: title })} icon="bookmark-outline" variant="ghost" onPress={onSave} />
+      {onCopy || (onSave && entries.length > 0) ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm }}>
+          {onCopy ? <Button label={t('copyMeal.open')} accessibilityLabel={t('copyMeal.openA11y', { meal: title })} icon="copy-outline" variant="ghost" onPress={onCopy} /> : null}
+          {onSave && entries.length > 0 ? (
+            <Button label={t('savedMeals.saveFrom')} accessibilityLabel={t('savedMeals.saveFromA11y', { meal: title })} icon="bookmark-outline" variant="ghost" onPress={onSave} />
+          ) : null}
+        </View>
       ) : null}
     </Card>
   );
