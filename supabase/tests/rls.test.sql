@@ -667,6 +667,67 @@ select pg_temp.as_user(:alice);
 insert into public.nutrition_goals (user_id, goal, pace) values (:alice, 'maintain', 'gentle');
 commit;
 
+-- 9q. Water logs: owner-only, amount limits, stale updates ignored; water goal limits
+begin;
+select pg_temp.as_user(:alice);
+insert into public.water_logs (id, log_date, amount_ml, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000060', '2026-12-16', 250, now(), now());
+update public.training_preferences set water_goal_ml = 2000 where user_id = :alice;
+commit;
+select pg_temp.check((select user_id from public.water_logs where id = 'aaaaaaaa-0000-0000-0000-000000000060') = :alice::uuid, 'water log owned by alice');
+select pg_temp.check((select water_goal_ml from public.training_preferences where user_id = :alice) = 2000, 'alice stores a water goal');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.water_logs) = 0, 'bob cannot see alice water logs');
+update public.water_logs set amount_ml = 3000, updated_at = now() + interval '1 day';
+delete from public.water_logs;
+commit;
+select pg_temp.check((select amount_ml from public.water_logs where id = 'aaaaaaaa-0000-0000-0000-000000000060') = 250, 'bob cannot change or delete alice water logs');
+do $$
+begin
+  begin
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+    insert into public.water_logs (id, user_id, log_date, amount_ml, created_at, updated_at)
+      values ('bbbbbbbb-0000-0000-0000-000000000062', '11111111-1111-1111-1111-111111111111', '2026-12-16', 250, now(), now());
+    raise exception 'FAILED: inserted a water log for another user';
+  exception when insufficient_privilege then
+    raise notice 'ok - cannot insert water logs for another user';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    perform set_config('role', 'anon', true);
+    perform count(*) from public.water_logs;
+    raise exception 'FAILED: anon could read water_logs';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read water_logs';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.water_logs set amount_ml = 0;
+    raise exception 'FAILED: zero water amount accepted';
+  exception when check_violation then
+    raise notice 'ok - zero water amount rejected';
+  end;
+  begin
+    update public.water_logs set amount_ml = 3001;
+    raise exception 'FAILED: water amount above 3000 accepted';
+  exception when check_violation then
+    raise notice 'ok - water amount above 3000 rejected';
+  end;
+  begin
+    update public.training_preferences set water_goal_ml = 100;
+    raise exception 'FAILED: water goal below 500 accepted';
+  exception when check_violation then
+    raise notice 'ok - water goal below 500 rejected';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.water_logs set amount_ml = 500, updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-000000000060';
+commit;
+select pg_temp.check((select amount_ml from public.water_logs where id = 'aaaaaaaa-0000-0000-0000-000000000060') = 250, 'stale water update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -687,7 +748,7 @@ select pg_temp.check((select count(*) from auth.users) = 1, 'only alice account 
 select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (select count(*) from public.workout_sets) = 0
   and (select count(*) from public.consents) = 0 and (select count(*) from public.routines) = 0 and (select count(*) from public.diary_entries) = 0
   and (select count(*) from public.exercise_favorites) = 0 and (select count(*) from public.custom_exercises) = 0
-  and (select count(*) from public.nutrition_goals) = 0
+  and (select count(*) from public.nutrition_goals) = 0 and (select count(*) from public.water_logs) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

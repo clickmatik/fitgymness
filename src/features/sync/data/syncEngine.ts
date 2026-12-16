@@ -5,13 +5,13 @@ export interface RemoteSink {
   upsert(table: SyncTable, rows: Record<string, unknown>[]): Promise<void>;
 }
 
-export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets' | 'diary_entries' | 'exercise_favorites' | 'custom_exercises';
+export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets' | 'diary_entries' | 'exercise_favorites' | 'custom_exercises' | 'water_logs';
 
 /** Parents before children so composite foreign keys always resolve on the server. */
 export const SYNC_ORDER: readonly SyncTable[] = [
   'custom_exercises',
   'routines', 'routine_exercises', 'workout_sessions', 'workout_exercises', 'workout_sets', 'diary_entries',
-  'exercise_favorites',
+  'exercise_favorites', 'water_logs',
 ];
 
 export const COLUMNS: Record<SyncTable, readonly string[]> = {
@@ -31,6 +31,7 @@ export const COLUMNS: Record<SyncTable, readonly string[]> = {
     'created_at', 'updated_at', 'deleted_at',
   ],
   exercise_favorites: ['id', 'exercise_id', 'created_at', 'updated_at', 'deleted_at'],
+  water_logs: ['id', 'log_date', 'amount_ml', 'created_at', 'updated_at', 'deleted_at'],
   custom_exercises: ['id', 'name', 'primary_muscle', 'equipment', 'movement', 'tracking', 'unilateral', 'created_at', 'updated_at', 'deleted_at'],
 };
 

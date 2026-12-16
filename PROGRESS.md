@@ -764,3 +764,16 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** turning the switch on/off against the real hosted project in the app (needs sign-in on a device after the migration); on a phone.
 - **Pending:** legal review of the consent text.
 - **Hosted:** `20261216000005_nutrition_goals.sql` applied (run 49842797250, founder approved): `nutrition_goals` ok (RLS, 4 policies, 2 triggers), `consents` ok, no MISSING rows; only advisor is the known `delete_my_account`.
+
+## Session 35 — 2026-12-16 — Hydration (water log)
+- **Decision:** one row per drink (not one daily total) so two devices logging offline add up instead of overwriting each other, and undo/delete are ordinary soft deletes. The daily goal is optional, chosen by the user (presets 1.5/2/2.5/3 L or a typed value) and synced with the training preferences; no goal is set by default. The EFSA 2010 adequate-intake figures are shown as a general reference with a "follow your health professional" note; the text is pending professional review. Water logs sync under the existing cloud consent, like the diary.
+- **Implemented:**
+  - `src/features/hydration/domain/hydration.ts` (limits 10–3000 ml per drink, goal 500–6000 ml, parsing/validation, totals, progress, 7-day series), `data/waterRepository.ts`, `state/hydrationStore.ts`, `state/useWater.ts`, `components/WaterCard.tsx`.
+  - SQLite migration 13 `water_logs`; sync engine table `water_logs` (push + pull, `amount_ml` numeric).
+  - Server `supabase/migrations/20261216000006_water_logs.sql`: table `water_logs` (owner-only RLS, no anon, skip-stale + server_updated_at triggers, cascades with the account) and `training_preferences.water_goal_ml` (500–6000). RLS test 9q, cascade check, schema check table + 2 columns.
+  - Preferences `waterGoalMl` (profile store v6, profileMerge, push/pull).
+  - Route `/hydration` (day switcher, quick add, custom amount, drinks list with delete, goal editor, last 7 days, EFSA note); water card in the Nutrition tab (follows the diary day) and new Home card "Agua de hoy" (inserted after nutrition in stored layouts).
+  - JSON export `waterLog` + summary count; export screen texts updated (also fixed the stale "calculator only on this device" note after Session 34).
+- **Tested:** `npm run check` 387 pass; lint 0; `test:db` ALL PASSED (9q, 10 new checks); `test:api` 4/4 (water logs round-trip incl. a deleted drink); schema check `water_logs` ok (4 policies, 2 triggers) + columns; web `e2e-water` (quick add, undo, goal presets and custom goal, validation errors, goal reached, delete, other day, Nutrition tab, Home cards list): 0 errors, no external requests; regressions `e2e-home` (script updated for the extra card), `e2e-diary`, `e2e-export2`, `e2e-day`, `e2e-calc`: 0 errors.
+- **Not tested:** on a phone; sync against the hosted project (needs the migration).
+- **Pending:** hosted migration `20261216000006_water_logs.sql` (founder approval); professional review of the EFSA reference text; water reminders (Planned).

@@ -1,4 +1,5 @@
 import { normalizeAllergens, normalizeDiet } from '@/features/nutrition/domain/dietary';
+import { normalizeWaterGoal } from '@/features/hydration/domain/hydration';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, normalizeDailyRoutine, normalizeEquipment, normalizeExerciseIds, TRAINING_LOCATIONS, type TrainingPreferences } from '@/features/onboarding/domain/profile';
 
 /**
@@ -45,6 +46,7 @@ export interface RemotePreferencesRow {
   training_time?: string | null;
   bedtime_minutes?: number | null;
   wake_minutes?: number | null;
+  water_goal_ml?: number | string | null;
   limitations: string | null;
 }
 
@@ -73,5 +75,6 @@ export function preferencesFromRemote(row: RemotePreferencesRow): TrainingPrefer
       bedtimeMinutes: row.bedtime_minutes,
       wakeMinutes: row.wake_minutes,
     }),
+    waterGoalMl: normalizeWaterGoal(row.water_goal_ml),
   };
 }

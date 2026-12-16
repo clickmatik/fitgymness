@@ -11,11 +11,11 @@ describe('home cards layout', () => {
     expect(normalizeLayout(null)).toEqual(DEFAULT_HOME_LAYOUT);
     expect(normalizeLayout({ order: 'x', hidden: 3 })).toEqual(DEFAULT_HOME_LAYOUT);
     expect(normalizeLayout({ order: ['week', 'powerLevel', 'week', 'workout'], hidden: ['powerLevel', 'week', 'week'] })).toEqual({
-      // nutrition/quickLog follow workout (their default predecessor); lastWorkout follows week.
-      order: ['week', 'lastWorkout', 'workout', 'nutrition', 'quickLog'],
+      // nutrition/water/quickLog follow workout (their default predecessor); lastWorkout follows week.
+      order: ['week', 'lastWorkout', 'workout', 'nutrition', 'water', 'quickLog'],
       hidden: ['week'],
     });
-    expect(normalizeLayout({ order: ['lastWorkout'], hidden: [] }).order).toEqual(['workout', 'nutrition', 'quickLog', 'week', 'lastWorkout']);
+    expect(normalizeLayout({ order: ['lastWorkout'], hidden: [] }).order).toEqual(['workout', 'nutrition', 'water', 'quickLog', 'week', 'lastWorkout']);
   });
 
   it('moves cards one step, ignoring the edges and unknown ids', () => {
@@ -26,11 +26,17 @@ describe('home cards layout', () => {
     expect(isDefaultLayout(down)).toBe(false);
   });
 
+  it('adds the water card after nutrition for layouts stored before it existed', () => {
+    const old = normalizeLayout({ order: ['quickLog', 'workout', 'nutrition', 'week', 'lastWorkout'], hidden: ['week'] });
+    expect(old.order).toEqual(['quickLog', 'workout', 'nutrition', 'water', 'week', 'lastWorkout']);
+    expect(old.hidden).toEqual(['week']);
+  });
+
   it('hides and shows cards, keeping at least one visible', () => {
     let l = setCardHidden(DEFAULT_HOME_LAYOUT, 'quickLog', true);
-    expect(visibleCards(l)).toEqual(['workout', 'nutrition', 'week', 'lastWorkout']);
+    expect(visibleCards(l)).toEqual(['workout', 'nutrition', 'water', 'week', 'lastWorkout']);
     expect(setCardHidden(l, 'quickLog', true)).toBe(l);
-    for (const id of ['workout', 'nutrition', 'week', 'lastWorkout'] as const) l = setCardHidden(l, id, true);
+    for (const id of ['workout', 'nutrition', 'water', 'week', 'lastWorkout'] as const) l = setCardHidden(l, id, true);
     expect(visibleCards(l)).toEqual(['lastWorkout']); // the last one cannot be hidden
     l = setCardHidden(l, 'workout', false);
     expect(visibleCards(l)).toEqual(['workout', 'lastWorkout']);

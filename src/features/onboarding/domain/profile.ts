@@ -1,6 +1,7 @@
 /** Onboarding / profile domain (FITGYMNESS_MASTER §5.1). Pure functions only. */
 
 import { EQUIPMENT, type Equipment } from '@/features/exercises/domain/types';
+import { normalizeWaterGoal } from '@/features/hydration/domain/hydration';
 import { normalizeAllergens, normalizeDiet, type Allergen, type Diet } from '@/features/nutrition/domain/dietary';
 import {
   normalizeClockMinutes,
@@ -115,6 +116,8 @@ export interface TrainingPreferences {
   /** Minutes after midnight. */
   bedtimeMinutes: number | null;
   wakeMinutes: number | null;
+  /** Daily water goal in ml the user chose; null = no goal (see hydration.ts). */
+  waterGoalMl: number | null;
 }
 
 export const EMPTY_PREFERENCES: TrainingPreferences = {
@@ -135,6 +138,7 @@ export const EMPTY_PREFERENCES: TrainingPreferences = {
   trainingTime: null,
   bedtimeMinutes: null,
   wakeMinutes: null,
+  waterGoalMl: null,
 };
 
 /** Fills fields added after a profile was stored (older app versions). */
@@ -147,6 +151,7 @@ export function withPreferenceDefaults(stored: Partial<TrainingPreferences> | nu
     diet: normalizeDiet(stored?.diet),
     allergens: normalizeAllergens(stored?.allergens),
     ...normalizeDailyRoutine(stored ?? {}),
+    waterGoalMl: normalizeWaterGoal(stored?.waterGoalMl),
   };
 }
 

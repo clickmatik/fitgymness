@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, type IconName } from '@/components/ui';
+import { WaterCard } from '@/features/hydration/components/WaterCard';
 import { DayTotalsCard } from '@/features/nutrition/components/DayTotalsCard';
 import { localDateKey, mealForTime } from '@/features/nutrition/domain/dates';
 import { sumNutrients } from '@/features/nutrition/domain/nutrients';
@@ -143,6 +144,19 @@ export function NutritionTodayCard() {
           <Button label={t('home.openDiary')} icon="restaurant-outline" variant="ghost" onPress={openDiary} />
         </>
       )}
+    </View>
+  );
+}
+
+/** Today's water: total, goal progress and quick-add buttons (real logs only). */
+export function WaterTodayCard() {
+  const { t } = useTranslation();
+  const { spacing } = useTheme();
+  const today = localDateKey(new Date());
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <CardTitle>{t('home.waterToday')}</CardTitle>
+      <WaterCard date={today} />
     </View>
   );
 }

@@ -4,7 +4,7 @@ Statuses: **Planned** · **In progress** · **Implemented** (code exists, not fu
 Priority: P0 (must, current phase) · P1 (next) · P2 (later).
 Full feature definitions: `FITGYMNESS_MASTER.md`. Session log: `PROGRESS.md`.
 
-_Last updated: 2026-12-15 (session 5)._
+_Last updated: 2026-12-16 (session 35)._
 
 ---
 
@@ -38,7 +38,7 @@ _Last updated: 2026-12-15 (session 5)._
 | Onboarding v1 — name, birth date (18+ gate), goals, experience, days, minutes, location, limitations | Tested (domain tests + web E2E) | P0 | — | ≤3 min, editable, 18+ gate. |
 | Onboarding v2 — equipment lists, preferred/avoided exercises, diet, allergies, budget, schedules, sleep | Implemented | P1 | nutrition module | Equipment list Implemented + Tested (web E2E, Session 29): onboarding/preferences step, synced via existing `training_preferences.equipment`, library chip "Con mi equipo". Preferred (= favorites) / avoided exercises Implemented + Tested (web E2E, Session 30); server migration `20261216000002_avoided_exercises.sql` applied (run 49825830857). Diet + allergies Implemented + Tested (web E2E, Session 31): onboarding "Food" step, OFF allergen/trace/vegan warnings in search and diary entry; server migration `20261216000003_diet_allergens.sql` applied (run 49832400432). Budget, cooking time, household, meals/day, training time and sleep schedule Implemented + Tested (web E2E, Session 32) as the optional "Tu día" step — stored and synced only; meal plans / reminders that will use them are still Planned. Server migration `20261216000004_daily_routine.sql` applied (run 49835200708). Daily activity: already covered by the nutrition calculator. Editable later. |
 | User profile & preferences sync (push) | Implemented (not yet run against real Supabase) | P0 | hosted project | Local changes reach `profiles`/`training_preferences`. |
-| Home dashboard v1 (real cards, reorder/hide) | **Tested** (unit + web E2E): today's workout (start free / latest routines / resume), today's nutrition (real totals, wellbeing count only), quick log (manual, basic foods, barcode), week, last workout; reorder/hide per device. Hydration, steps, sleep, habits, achievements, Power Level and coach cards: Planned (need their data sources first). | P1 | diary, workouts | No fabricated data. |
+| Home dashboard v1 (real cards, reorder/hide) | **Tested** (unit + web E2E): today's workout (start free / latest routines / resume), today's nutrition (real totals, wellbeing count only), quick log (manual, basic foods, barcode), week, last workout; reorder/hide per device. Water card: Tested (web E2E, Session 35). Steps, sleep, habits, achievements, Power Level and coach cards: Planned (need their data sources first). | P1 | diary, workouts | No fabricated data. |
 | Exercise library v1 (filters, detail, favorites, custom) | In progress — search + filters (muscle, equipment, level, movement, favorites), detail with alternatives, synced favorites: **Tested** (unit, RLS, API, web E2E; server migration `20261215000005` applied to the hosted project). Custom exercises (create, edit, soft delete, usable in workouts and routines, synced): **Tested** (unit, RLS, API, web E2E; server migration `20261215000006` applied to the hosted project). Technique guides/media: Blocked on written + professionally reviewed content. | P0 | — | Licensed media only; unverified content labelled. |
 | Workout logging — core sets/reps/weight/kg-lb/warm-up/drop/failure | Tested | P0 | — | See Phase 0. |
 | Workout logging — RIR/RPE per set (user picks scale in Settings) | Tested (domain tests + web E2E) | P0 | — | Editable per set. |
@@ -91,7 +91,11 @@ Recipe library · ingredient search · custom recipes · weekly meal planning ·
 
 ## Phase 4 — Progress & personal victory
 
-Advanced statistics · muscle heatmap · **Power Level / Power XP ledger** · PR animations · Victory achievements · habits · hydration · recovery · weekly reports · shareable cards — **all Planned**. Power XP depends on stored PRs + founder approval of thresholds/names.
+| Feature | Status | Pri | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| Hydration — water log (quick add 250/330/500 ml, custom amount, undo, per-day list, delete, optional daily goal, last 7 days; Home card + Nutrition tab card; synced; in the JSON export) | Tested locally (domain, repository, sync push/pull, RLS 9q, PostgREST API, schema check, web E2E; not tested on a phone). Server migration `20261216000006_water_logs.sql` **pending founder approval**. EFSA reference text pending professional review. Reminders: Planned. | P1 | — | Real logs only; no goal unless the user sets one; days without logs never shown as failures. |
+
+Advanced statistics · muscle heatmap · **Power Level / Power XP ledger** · PR animations · Victory achievements · habits · water reminders · recovery · weekly reports · shareable cards — **all Planned**. Power XP depends on stored PRs + founder approval of thresholds/names.
 
 ## Phase 5 — Social & commercial release
 

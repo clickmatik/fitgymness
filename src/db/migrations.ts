@@ -233,6 +233,20 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE routines ADD COLUMN folder TEXT NOT NULL DEFAULT '' CHECK (length(folder) <= 40);
   `,
+  // 13 — water intake: one row per drink on a local calendar day (log_date = YYYY-MM-DD)
+  `
+  CREATE TABLE IF NOT EXISTS water_logs (
+    id TEXT PRIMARY KEY NOT NULL,
+    log_date TEXT NOT NULL CHECK (log_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    amount_ml INTEGER NOT NULL CHECK (amount_ml BETWEEN 1 AND 3000),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_water_logs_date ON water_logs (log_date, created_at);
+  CREATE INDEX IF NOT EXISTS idx_water_logs_sync ON water_logs (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

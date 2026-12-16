@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, FeatureRow, SectionHeader, TabScreen } from '@/components/ui';
+import { WaterCard } from '@/features/hydration/components/WaterCard';
 import { DaySwitcher } from '@/features/nutrition/components/DaySwitcher';
 import { DayTotalsCard } from '@/features/nutrition/components/DayTotalsCard';
 import { MealSection } from '@/features/nutrition/components/MealSection';
@@ -64,6 +65,9 @@ export default function NutritionScreen() {
           {t('nutrition.diaryBody')}
         </AppText>
       </View>
+
+      <SectionHeader title={t('hydration.title')} />
+      <WaterCard date={date} />
 
       <SectionHeader title={t('nutrition.logMethods')} />
       <View>

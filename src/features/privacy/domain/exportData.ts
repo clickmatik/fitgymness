@@ -108,6 +108,14 @@ export interface CustomExerciseRow {
   updated_at: string;
 }
 
+export interface WaterRow {
+  id: string;
+  log_date: string;
+  amount_ml: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ExportRows {
   sessions: SessionRow[];
   workoutExercises: WorkoutExerciseRow[];
@@ -117,6 +125,8 @@ export interface ExportRows {
   diary: DiaryRow[];
   favorites: FavoriteRow[];
   customExercises: CustomExerciseRow[];
+  /** Optional so older callers keep working; missing = none. */
+  waterLogs?: WaterRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -255,6 +265,8 @@ export interface FitgymnessExport {
     createdAt: string;
     updatedAt: string;
   }[];
+  /** Every drink logged (ml), by day. The daily goal is in profile.preferences.waterGoalMl. */
+  waterLog: { id: string; date: string; amountMl: number; createdAt: string; updatedAt: string }[];
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
@@ -385,6 +397,10 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       updatedAt: c.updated_at,
     }));
 
+  const waterLog = [...(rows.waterLogs ?? [])]
+    .sort((a, b) => byText(a.log_date, b.log_date) || byText(a.created_at, b.created_at) || byText(a.id, b.id))
+    .map((w) => ({ id: w.id, date: w.log_date, amountMl: w.amount_ml, createdAt: w.created_at, updatedAt: w.updated_at }));
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -401,6 +417,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     nutritionDiary,
     favoriteExercises,
     customExercises,
+    waterLog,
   };
 }
 
@@ -420,6 +437,7 @@ export interface ExportSummary {
   sets: number;
   routines: number;
   diaryEntries: number;
+  waterLogs: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
 }
@@ -430,6 +448,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     sets: data.workouts.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets.length, 0), 0),
     routines: data.routines.length,
     diaryEntries: data.nutritionDiary.length,
+    waterLogs: data.waterLog.length,
     serverRecords: data.serverRecords.status,
   };
 }

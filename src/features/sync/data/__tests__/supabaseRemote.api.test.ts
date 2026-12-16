@@ -11,6 +11,7 @@ import { migrate } from '@/db/migrations';
 import { CustomExercisesRepository } from '@/features/exercises/data/customExercisesRepository';
 import { FavoritesRepository } from '@/features/exercises/data/favoritesRepository';
 import { customExerciseId } from '@/features/exercises/domain/customExercises';
+import { WaterRepository } from '@/features/hydration/data/waterRepository';
 import { DiaryRepository } from '@/features/nutrition/data/diaryRepository';
 import { deleteNutritionGoals, fetchNutritionGoals, recordBodyMetricsConsent, upsertNutritionGoals } from '@/features/nutrition/data/goalsRemote';
 import { goalsFromRemote, type GoalsSnapshot } from '@/features/nutrition/domain/goalsSync';
@@ -89,7 +90,7 @@ async function device() {
     newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
     nowIso: () => new Date((clock += 1000)).toISOString(),
   };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), deps };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), deps };
 }
 
 const d = API_URL ? describe : describe.skip;
@@ -128,9 +129,12 @@ d('sync against PostgREST + RLS', () => {
     await a.favorites.set('barbell_bench_press', true);
     await a.favorites.set('plank', true);
     await a.favorites.set('plank', false);
+    const glassId = await a.water.add('2026-12-15', 250);
+    const bottleId = await a.water.add('2026-12-15', 500);
+    await a.water.remove(bottleId);
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 15, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 17, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -139,7 +143,8 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(15);
+    expect(res.applied).toBe(17);
+    expect((await b.water.listDay('2026-12-15')).map((l) => [l.id, l.amountMl])).toEqual([[glassId, 250]]); // the deleted drink stays deleted
     expect(await b.custom.listAll()).toEqual([{ id: customRow, name: 'Press Hammer', primaryMuscle: 'chest', equipment: 'machine', movement: 'horizontal_push', tracking: 'weight_reps', unilateral: true, deletedAt: null }]);
     expect(await b.favorites.listIds()).toEqual(['barbell_bench_press']); // the removed favorite stays removed
     expect((await b.diary.listDay('2026-12-15')).map((e) => [e.id, e.name, e.kcal, e.proteinG, e.amountG])).toEqual([
