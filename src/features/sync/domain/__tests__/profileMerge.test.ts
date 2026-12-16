@@ -16,12 +16,18 @@ describe('shouldApplyRemoteProfile', () => {
     expect(shouldApplyRemoteProfile({ remoteUpdatedAt: null, localDirtyAt: null, lastRemoteAt: null })).toBe(false);
     expect(shouldApplyRemoteProfile({ remoteUpdatedAt: 'x', localDirtyAt: null, lastRemoteAt: null })).toBe(false);
   });
+
+  it('keeps only known equipment, once, and tolerates servers without the field', () => {
+    const base = { goals: [], experience: null, weekly_days: null, session_minutes: null, location: null, limitations: '' };
+    expect(preferencesFromRemote({ ...base, equipment: ['dumbbell', 'jetpack', 'band', 'dumbbell', 'bodyweight'] }).equipment).toEqual(['dumbbell', 'band']);
+    expect(preferencesFromRemote(base).equipment).toEqual([]);
+  });
 });
 
 describe('preferencesFromRemote', () => {
   it('maps and sanitizes server values', () => {
     expect(
       preferencesFromRemote({ goals: ['strength', 'flying'], experience: 'advanced', weekly_days: 9, session_minutes: 60, location: 'gym', limitations: null }),
-    ).toEqual({ goals: ['strength'], experience: 'advanced', weeklyDays: null, sessionMinutes: 60, location: 'gym', limitations: '' });
+    ).toEqual({ goals: ['strength'], experience: 'advanced', weeklyDays: null, sessionMinutes: 60, location: 'gym', equipment: [], limitations: '' });
   });
 });

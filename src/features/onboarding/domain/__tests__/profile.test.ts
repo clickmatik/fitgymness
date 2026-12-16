@@ -1,4 +1,4 @@
-import { ageOn, checkBirthDate, composeIsoDate, parseIsoDate, toggleGoal } from '../profile';
+import { ageOn, availableEquipment, checkBirthDate, composeIsoDate, EMPTY_PREFERENCES, normalizeEquipment, parseIsoDate, SELECTABLE_EQUIPMENT, toggleGoal, withPreferenceDefaults } from '../profile';
 
 const today = new Date(Date.UTC(2026, 11, 13)); // 13 Dec 2026
 
@@ -30,3 +30,26 @@ describe('birth date & adult eligibility', () => {
     expect(toggleGoal(['strength', 'muscle'], 'strength')).toEqual(['muscle']);
   });
 });
+
+describe('equipment', () => {
+  it('normalizes to known selectable values in catalog order', () => {
+    expect(normalizeEquipment(['band', 'barbell', 'band', 'bodyweight', 'none', 'laser', 3])).toEqual(['barbell', 'band']);
+    expect(normalizeEquipment(null)).toEqual([]);
+    expect(SELECTABLE_EQUIPMENT).not.toContain('bodyweight');
+  });
+
+  it('treats "not declared" as unknown, and always allows bodyweight', () => {
+    expect(availableEquipment([])).toBeNull();
+    const set = availableEquipment(['dumbbell']);
+    expect(set?.has('dumbbell')).toBe(true);
+    expect(set?.has('bodyweight')).toBe(true);
+    expect(set?.has('none')).toBe(true);
+    expect(set?.has('barbell')).toBe(false);
+  });
+
+  it('fills preferences stored by older versions', () => {
+    expect(withPreferenceDefaults({ goals: ['strength'], location: 'home' } as never)).toEqual({ ...EMPTY_PREFERENCES, goals: ['strength'], location: 'home', equipment: [] });
+    expect(withPreferenceDefaults(undefined)).toEqual(EMPTY_PREFERENCES);
+  });
+});
+

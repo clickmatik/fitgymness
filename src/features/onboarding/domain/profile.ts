@@ -1,5 +1,7 @@
 /** Onboarding / profile domain (FITGYMNESS_MASTER §5.1). Pure functions only. */
 
+import { EQUIPMENT, type Equipment } from '@/features/exercises/domain/types';
+
 export const FITNESS_GOALS = ['strength', 'muscle', 'endurance', 'health', 'weight_management', 'mobility'] as const;
 export type FitnessGoal = (typeof FITNESS_GOALS)[number];
 
@@ -9,6 +11,25 @@ export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
 export const TRAINING_LOCATIONS = ['gym', 'home', 'outdoor', 'mixed'] as const;
 export type TrainingLocation = (typeof TRAINING_LOCATIONS)[number];
 
+/** Equipment the user can declare. Bodyweight / no equipment is always available, so it is not asked. */
+export const SELECTABLE_EQUIPMENT: readonly Equipment[] = EQUIPMENT.filter((e) => e !== 'bodyweight' && e !== 'none');
+const ALWAYS_AVAILABLE: readonly Equipment[] = ['bodyweight', 'none'];
+
+/** Keeps only known, selectable values, once each, in catalog order. */
+export function normalizeEquipment(values: readonly unknown[] | null | undefined): Equipment[] {
+  const set = new Set(values ?? []);
+  return SELECTABLE_EQUIPMENT.filter((e) => set.has(e));
+}
+
+/**
+ * Equipment usable for exercise suggestions, or null when the user has not said
+ * (unknown ≠ nothing: never hide exercises on a guess).
+ */
+export function availableEquipment(declared: readonly Equipment[]): ReadonlySet<Equipment> | null {
+  const list = normalizeEquipment(declared);
+  return list.length === 0 ? null : new Set([...list, ...ALWAYS_AVAILABLE]);
+}
+
 export const MINIMUM_AGE = 18;
 
 export interface TrainingPreferences {
@@ -17,6 +38,8 @@ export interface TrainingPreferences {
   weeklyDays: number | null;
   sessionMinutes: number | null;
   location: TrainingLocation | null;
+  /** Equipment the user has (gym or home); empty = not declared. */
+  equipment: Equipment[];
   limitations: string;
 }
 
@@ -26,8 +49,14 @@ export const EMPTY_PREFERENCES: TrainingPreferences = {
   weeklyDays: null,
   sessionMinutes: null,
   location: null,
+  equipment: [],
   limitations: '',
 };
+
+/** Fills fields added after a profile was stored (older app versions). */
+export function withPreferenceDefaults(stored: Partial<TrainingPreferences> | null | undefined): TrainingPreferences {
+  return { ...EMPTY_PREFERENCES, ...(stored ?? {}), equipment: normalizeEquipment(stored?.equipment) };
+}
 
 /** Parses a YYYY-MM-DD date strictly (no rollover like 2001-02-31). */
 export function parseIsoDate(value: string): Date | null {

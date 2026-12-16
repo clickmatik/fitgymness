@@ -12,6 +12,7 @@ import {
   EXPERIENCE_LEVELS,
   FITNESS_GOALS,
   toggleGoal,
+  SELECTABLE_EQUIPMENT,
   TRAINING_LOCATIONS,
   type TrainingPreferences,
 } from '@/features/onboarding/domain/profile';
@@ -226,6 +227,23 @@ export default function OnboardingScreen() {
                   <Chip key={l} label={t(`onboarding.locations.${l}`)} selected={prefs.location === l} onPress={() => setPrefs({ ...prefs, location: l })} />
                 ))}
               </ChipGroup>
+            </Field>
+            <Field label={t('onboarding.equipment')}>
+              <ChipGroup>
+                {SELECTABLE_EQUIPMENT.map((e) => (
+                  <Chip
+                    key={e}
+                    label={t(`equipment.${e}`)}
+                    selected={prefs.equipment.includes(e)}
+                    onPress={() =>
+                      setPrefs({ ...prefs, equipment: prefs.equipment.includes(e) ? prefs.equipment.filter((x) => x !== e) : [...prefs.equipment, e] })
+                    }
+                  />
+                ))}
+              </ChipGroup>
+              <AppText variant="caption" tone="secondary">
+                {t('onboarding.equipmentNote')}
+              </AppText>
             </Field>
             <TextField
               label={t('onboarding.limitations')}

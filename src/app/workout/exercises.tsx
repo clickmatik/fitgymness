@@ -9,6 +9,8 @@ import { activeFilterCount, exerciseName, filterExercises, libraryExercises, typ
 import type { Difficulty, Equipment, MovementPattern, MuscleGroup } from '@/features/exercises/domain/types';
 import { useCustomExercisesStore } from '@/features/exercises/state/customExercisesStore';
 import { useFavoritesStore } from '@/features/exercises/state/favoritesStore';
+import { availableEquipment } from '@/features/onboarding/domain/profile';
+import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useRoutineDraftStore } from '@/features/routines/state/routineStore';
 import { useSessionEditStore } from '@/features/workouts/state/sessionEditStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
@@ -56,6 +58,10 @@ export default function ExercisePickerScreen() {
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
   const [movement, setMovement] = useState<MovementPattern | null>(null);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const declaredEquipment = useProfileStore((s) => s.preferences.equipment);
+  const myEquipment = useMemo(() => availableEquipment(declaredEquipment), [declaredEquipment]);
+  const [onlyMyEquipment, setOnlyMyEquipment] = useState(false);
+  const equipmentSet = onlyMyEquipment ? myEquipment : null;
   const [showMore, setShowMore] = useState(false);
   const [favoriteError, setFavoriteError] = useState(false);
   const canAdd = (mode === 'add' && !!active) || (mode === 'session' && !!editedSession) || mode === 'routine';
@@ -64,15 +70,15 @@ export default function ExercisePickerScreen() {
     if (!favoritesLoaded) void useFavoritesStore.getState().refresh();
   }, [favoritesLoaded]);
 
-  const filter: ExerciseFilter = { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null };
+  const filter: ExerciseFilter = { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet };
   const extraCount = activeFilterCount({ equipment, difficulty, movement });
   const anyFilter = activeFilterCount(filter) > 0;
 
   const results = useMemo(() => {
     void customVersion; // the library list changes when the user's own exercises do
-    const list = filterExercises(libraryExercises(), { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null });
+    const list = filterExercises(libraryExercises(), { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet });
     return list.sort((a, b) => exerciseName(a, i18n.language).localeCompare(exerciseName(b, i18n.language), i18n.language));
-  }, [query, muscle, equipment, difficulty, movement, onlyFavorites, favorites, i18n.language, customVersion]);
+  }, [query, muscle, equipment, difficulty, movement, onlyFavorites, favorites, equipmentSet, i18n.language, customVersion]);
 
   const clearFilters = () => {
     setMuscle(null);
@@ -80,6 +86,7 @@ export default function ExercisePickerScreen() {
     setDifficulty(null);
     setMovement(null);
     setOnlyFavorites(false);
+    setOnlyMyEquipment(false);
   };
 
   const onToggleFavorite = async (id: string) => {
@@ -113,6 +120,9 @@ export default function ExercisePickerScreen() {
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
           <Chip label={t('library.favorites')} selected={onlyFavorites} onPress={() => setOnlyFavorites(!onlyFavorites)} />
+          {myEquipment ? (
+            <Chip label={t('library.myEquipment')} selected={onlyMyEquipment} onPress={() => setOnlyMyEquipment(!onlyMyEquipment)} />
+          ) : null}
           <Chip label={t('library.allMuscles')} selected={muscle === null} onPress={() => setMuscle(null)} />
           {MUSCLE_FILTERS.map((m) => (
             <Chip key={m} label={t(`muscles.${m}`)} selected={muscle === m} onPress={() => setMuscle(muscle === m ? null : m)} />

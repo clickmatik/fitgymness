@@ -69,3 +69,17 @@ describe('exercise catalog', () => {
     expect(alternativesFor(getExercise('standing_calf_raise')!, SEED_EXERCISES)).toEqual([]);
   });
 });
+
+describe('filter by available equipment', () => {
+  it('keeps exercises doable with the declared equipment plus bodyweight', () => {
+    const available = new Set(['dumbbell', 'bodyweight', 'none'] as const);
+    const result = filterExercises(SEED_EXERCISES, { availableEquipment: available });
+    expect(result.length).toBeGreaterThan(0);
+    expect(result.every((e) => available.has(e.equipment as 'dumbbell'))).toBe(true);
+    expect(result.some((e) => e.equipment === 'bodyweight')).toBe(true);
+    expect(result.some((e) => e.equipment === 'barbell')).toBe(false);
+    expect(activeFilterCount({ availableEquipment: available })).toBe(1);
+    expect(filterExercises(SEED_EXERCISES, { availableEquipment: null })).toHaveLength(SEED_EXERCISES.length);
+  });
+});
+

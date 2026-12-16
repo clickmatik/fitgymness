@@ -46,6 +46,8 @@ export interface ExerciseFilter {
   movement?: MovementPattern | null;
   /** When set, only exercises whose id is in this set are kept (favorites view). */
   onlyIds?: ReadonlySet<string> | null;
+  /** When set, only exercises doable with this equipment are kept ("with my equipment"). */
+  availableEquipment?: ReadonlySet<Equipment> | null;
 }
 
 /** Filters the catalog. Search matches both languages so bilingual users find exercises either way. */
@@ -60,6 +62,7 @@ export function filterExercises(list: readonly Exercise[], filter: ExerciseFilte
     if (filter.difficulty && e.difficulty !== filter.difficulty) return false;
     if (filter.movement && e.movement !== filter.movement) return false;
     if (filter.onlyIds && !filter.onlyIds.has(e.id)) return false;
+    if (filter.availableEquipment && !filter.availableEquipment.has(e.equipment)) return false;
     if (tokens.length === 0) return true;
     const haystack = normalizeSearch(`${e.name.es} ${e.name.en}`);
     return tokens.every((t) => haystack.includes(t));
@@ -68,7 +71,7 @@ export function filterExercises(list: readonly Exercise[], filter: ExerciseFilte
 
 /** Number of active (non-search) filters, for the "Filters (n)" badge. */
 export function activeFilterCount(filter: ExerciseFilter): number {
-  return [filter.muscle, filter.equipment, filter.difficulty, filter.movement, filter.onlyIds].filter((v) => v != null).length;
+  return [filter.muscle, filter.equipment, filter.difficulty, filter.movement, filter.onlyIds, filter.availableEquipment].filter((v) => v != null).length;
 }
 
 /**

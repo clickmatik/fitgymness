@@ -687,3 +687,14 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** on a phone.
 - 2026-12-16: server migration `20261216000001_routine_folders.sql` applied after founder approval (workflow run 49820525349, success). Schema check: `col:routines.folder` ok, no MISSING rows; advisors: only the expected `delete_my_account` warning.
 
+
+## Session 29 — 2026-12-16 — Onboarding v2 part 1: "My equipment"
+- **Implemented:**
+  - `profile.ts`: `SELECTABLE_EQUIPMENT`, `normalizeEquipment`, `availableEquipment` (bodyweight/none always count; null when nothing declared), `withPreferenceDefaults`; `TrainingPreferences.equipment`.
+  - Profile store persist v2 with migration (old installs get `equipment: []`).
+  - Sync: push/pull `training_preferences.equipment` (column already existed on the server; **no migration**), normalized on pull.
+  - Catalog filter `availableEquipment`; library chip "Con mi equipo" shown only when equipment was declared; cleared by "Quitar filtros".
+  - Onboarding training step (also `/onboarding?mode=edit`): optional equipment chips. i18n ES/EN.
+- **Tested:** `npm run check` (328 pass, 3 skipped); lint clean; web E2E `e2e-equipment.js` (declare Mancuerna → library "press" shows only dumbbell presses, barbell hidden), 0 errors, 0 external requests; regressions `e2e-weekplan`, `e2e-folders` pass.
+- **Not tested:** on a phone; sync of equipment against the hosted project (covered by existing column, not exercised live).
+- **Next:** remaining Onboarding v2 parts (preferred/avoided exercises, diet, allergies, budget, schedules, sleep) — these need server migrations and founder approval.

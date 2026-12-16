@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { syncKvStorage } from '@/lib/kvStorage';
 
-import { EMPTY_PREFERENCES, type TrainingPreferences } from '../domain/profile';
+import { EMPTY_PREFERENCES, withPreferenceDefaults, type TrainingPreferences } from '../domain/profile';
 
 interface ProfileState {
   birthDate: string | null;
@@ -55,6 +55,15 @@ export const useProfileStore = create<ProfileState>()(
           profileRemoteAt: remoteAt,
         })),
     }),
-    { name: 'fitgymness.profile', version: 1, storage: createJSONStorage(() => syncKvStorage) },
+    {
+      name: 'fitgymness.profile',
+      version: 2,
+      storage: createJSONStorage(() => syncKvStorage),
+      // v2: preferences.equipment added.
+      migrate: (persisted) => {
+        const state = (persisted ?? {}) as Partial<ProfileState>;
+        return { ...state, preferences: withPreferenceDefaults(state.preferences) } as ProfileState;
+      },
+    },
   ),
 );
