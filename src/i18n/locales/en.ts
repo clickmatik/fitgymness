@@ -240,6 +240,23 @@ const en = {
     label: 'Note for {{name}}',
     placeholder: 'E.g. seat at 4, close grip…',
   },
+  sessionTimes: {
+    title: 'Date and time',
+    previousDay: 'Previous day',
+    nextDay: 'Next day',
+    dateLabel: 'Date: {{date}}',
+    start: 'Start time',
+    duration: 'Duration (min)',
+    durationUnknown: 'Unknown',
+    save: 'Save date and time',
+    saveFailed: 'Could not change the date.',
+    errors: {
+      date: 'Invalid date.',
+      time: 'Type the time as 18:30.',
+      duration: 'Between 1 and 720 minutes, or empty.',
+      future: 'The workout cannot end in the future.',
+    },
+  },
   pastWorkout: {
     title: 'Workout',
     edit: 'Edit workout',

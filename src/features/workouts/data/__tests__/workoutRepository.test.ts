@@ -333,3 +333,30 @@ describe('previous exercise note', () => {
   });
 });
 
+describe('setSessionTimes', () => {
+  it('moves a completed workout and its set times, and refuses active sessions', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('Pierna');
+    const we = await repo.addExercise(s.id, 'barbell_bench_press');
+    const set = await repo.addSet(we, { weightKg: 60, reps: 8 });
+    await repo.updateSet(set, { completed: true });
+    expect(await repo.setSessionTimes(s.id, '2026-11-30T17:00:00.000Z', null)).toBe(false); // still active
+    await repo.finishSession(s.id);
+    const before = await repo.getSession(s.id);
+    const completedBefore = before?.exercises[0]?.sets[0]?.completedAt as string;
+    await db.runAsync("UPDATE workout_sets SET sync_status = 'synced'", []);
+
+    expect(await repo.setSessionTimes(s.id, '2026-11-30T17:00:00.000Z', '2026-11-30T16:00:00.000Z')).toBe(false); // end before start
+    expect(await repo.setSessionTimes(s.id, '2026-11-30T17:00:00.000Z', '2026-11-30T18:00:00.000Z')).toBe(true);
+    const after = await repo.getSession(s.id);
+    expect(after?.startedAt).toBe('2026-11-30T17:00:00.000Z');
+    expect(after?.endedAt).toBe('2026-11-30T18:00:00.000Z');
+    const offset = Date.parse('2026-11-30T17:00:00.000Z') - Date.parse(before?.startedAt as string);
+    expect(after?.exercises[0]?.sets[0]?.completedAt).toBe(new Date(Date.parse(completedBefore) + offset).toISOString());
+    const pending = await db.getAllAsync<{ sync_status: string }>("SELECT sync_status FROM workout_sets", []);
+    expect(pending.every((r) => r.sync_status === 'pending')).toBe(true);
+    db.close();
+  });
+});
+

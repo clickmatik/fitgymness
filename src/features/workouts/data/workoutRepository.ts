@@ -171,6 +171,40 @@ export class WorkoutRepository {
     await this.touch('workout_sessions', id, 'notes = ?', [notes.slice(0, 2000)]);
   }
 
+  /**
+   * Moves a finished workout in time (date, start, duration). Set completion times move
+   * by the same offset so they stay inside the workout. Returns false if the session is
+   * not a completed one or the times are inconsistent.
+   */
+  async setSessionTimes(id: string, startedAt: string, endedAt: string | null): Promise<boolean> {
+    if (endedAt && endedAt < startedAt) return false;
+    const current = await this.db.getFirstAsync<{ started_at: string }>(
+      `SELECT started_at FROM workout_sessions WHERE id = ? AND status = 'completed' AND deleted_at IS NULL`,
+      [id],
+    );
+    if (!current) return false;
+    const offset = Date.parse(startedAt) - Date.parse(current.started_at);
+    const now = this.nowIso();
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync(
+        `UPDATE workout_sessions SET started_at = ?, ended_at = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+        [startedAt, endedAt, now, id],
+      );
+      if (offset === 0) return;
+      const sets = await this.db.getAllAsync<{ id: string; completed_at: string }>(
+        `SELECT ws.id, ws.completed_at FROM workout_sets ws
+         JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+         WHERE we.session_id = ? AND ws.completed_at IS NOT NULL AND ws.deleted_at IS NULL`,
+        [id],
+      );
+      for (const set of sets) {
+        const moved = new Date(Date.parse(set.completed_at) + offset).toISOString();
+        await this.db.runAsync(`UPDATE workout_sets SET completed_at = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`, [moved, now, set.id]);
+      }
+    });
+    return true;
+  }
+
   /** Completes the session. Incomplete sets are kept but never count toward volume or records. */
   async finishSession(id: string): Promise<void> {
     const now = this.nowIso();

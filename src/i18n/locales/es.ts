@@ -242,6 +242,23 @@ const es: TranslationShape = {
     label: 'Nota de {{name}}',
     placeholder: 'Ej.: asiento en 4, agarre estrecho…',
   },
+  sessionTimes: {
+    title: 'Fecha y hora',
+    previousDay: 'Día anterior',
+    nextDay: 'Día siguiente',
+    dateLabel: 'Fecha: {{date}}',
+    start: 'Hora de inicio',
+    duration: 'Duración (min)',
+    durationUnknown: 'Sin dato',
+    save: 'Guardar fecha y hora',
+    saveFailed: 'No se pudo cambiar la fecha.',
+    errors: {
+      date: 'Fecha no válida.',
+      time: 'Escribe la hora como 18:30.',
+      duration: 'Entre 1 y 720 minutos, o vacío.',
+      future: 'El entrenamiento no puede terminar en el futuro.',
+    },
+  },
   pastWorkout: {
     title: 'Entrenamiento',
     edit: 'Editar entrenamiento',

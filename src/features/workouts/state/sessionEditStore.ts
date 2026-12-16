@@ -20,6 +20,8 @@ interface SessionEditState {
   load: (id: string) => Promise<void>;
   rename: (name: string) => Promise<void>;
   setNotes: (notes: string) => Promise<void>;
+  /** Moves the workout in time; false if it could not be saved. */
+  setTimes: (startedAt: string, endedAt: string | null) => Promise<boolean>;
   addExercise: (exerciseId: string) => Promise<void>;
   removeExercise: (workoutExerciseId: string) => Promise<void>;
   moveExercise: (workoutExerciseId: string, direction: -1 | 1) => Promise<void>;
@@ -81,6 +83,13 @@ export const useSessionEditStore = create<SessionEditState>()((set, get) => {
         if (clean) await repo.renameSession(s.id, clean);
       }),
     setNotes: (notes) => mutate((repo, s) => repo.setSessionNotes(s.id, notes)),
+    setTimes: async (startedAt, endedAt) => {
+      let saved = false;
+      await mutate(async (repo, s) => {
+        saved = await repo.setSessionTimes(s.id, startedAt, endedAt);
+      });
+      return saved;
+    },
     addExercise: (exerciseId) =>
       mutate(async (repo, s) => {
         const wexId = await repo.addExercise(s.id, exerciseId);

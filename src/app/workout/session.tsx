@@ -9,7 +9,9 @@ import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ExerciseBlock } from '@/features/workouts/components/ExerciseBlock';
+import { SessionTimesEditor } from '@/features/workouts/components/SessionTimesEditor';
 import { completedSetCount, sessionVolumeKg } from '@/features/workouts/domain/calculations';
+import { draftFromSession, resolveSessionTimes, type SessionTimesDraft, type SessionTimesError } from '@/features/workouts/domain/sessionTimes';
 import type { WorkoutSet } from '@/features/workouts/domain/types';
 import { supersetLabel, supersetPosition } from '@/features/workouts/domain/supersets';
 import { useSessionEditStore } from '@/features/workouts/state/sessionEditStore';
@@ -31,6 +33,7 @@ export default function PastWorkoutScreen() {
   const load = useSessionEditStore((s) => s.load);
   const rename = useSessionEditStore((s) => s.rename);
   const setNotes = useSessionEditStore((s) => s.setNotes);
+  const setTimes = useSessionEditStore((s) => s.setTimes);
   const remove = useSessionEditStore((s) => s.remove);
   const addSet = useSessionEditStore((s) => s.addSet);
   const updateSet = useSessionEditStore((s) => s.updateSet);
@@ -45,6 +48,9 @@ export default function PastWorkoutScreen() {
   const [name, setName] = useState('');
   const [notes, setNotesText] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [timesDraft, setTimesDraft] = useState<SessionTimesDraft | null>(null);
+  const [timesError, setTimesError] = useState<SessionTimesError | null>(null);
+  const [savingTimes, setSavingTimes] = useState(false);
 
   useEffect(() => {
     if (id) void load(id);
@@ -54,12 +60,41 @@ export default function PastWorkoutScreen() {
     if (!session) return;
     setName(session.name);
     setNotesText(session.notes);
+    setTimesDraft(draftFromSession(session.startedAt, session.endedAt));
+    setTimesError(null);
     setEditing(true);
+  };
+
+  const timesDirty = (() => {
+    if (!session || !timesDraft) return false;
+    const original = draftFromSession(session.startedAt, session.endedAt);
+    return original.dateKey !== timesDraft.dateKey || original.time !== timesDraft.time.trim() || original.duration !== timesDraft.duration.trim();
+  })();
+
+  /** Saves the date/time draft if it changed; false when it is invalid or could not be saved. */
+  const saveTimes = async (): Promise<boolean> => {
+    if (!timesDraft || !timesDirty) return true;
+    const result = resolveSessionTimes(timesDraft, new Date());
+    if (!result.ok) {
+      setTimesError(result.error);
+      return false;
+    }
+    setTimesError(null);
+    setSavingTimes(true);
+    const saved = await setTimes(result.startedAt, result.endedAt);
+    setSavingTimes(false);
+    if (!saved) {
+      notify(t('sessionTimes.saveFailed'), t('errors.database'));
+      return false;
+    }
+    setTimesDraft(draftFromSession(result.startedAt, result.endedAt));
+    return true;
   };
 
   const finishEditing = async () => {
     if (session && name.trim() && name.trim() !== session.name) await rename(name);
     if (session && notes !== session.notes) await setNotes(notes);
+    if (!(await saveTimes())) return; // keep editing so the error stays visible
     setEditing(false);
   };
 
@@ -126,6 +161,22 @@ export default function PastWorkoutScreen() {
       <AppText variant="caption" tone="secondary" style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}>
         {dateFmt.format(new Date(session.startedAt))}
       </AppText>
+
+      {editing && timesDraft ? (
+        <View style={{ marginBottom: spacing.lg }}>
+          <SessionTimesEditor
+            draft={timesDraft}
+            onChange={(d) => {
+              setTimesDraft(d);
+              setTimesError(null);
+            }}
+            error={timesError}
+            dirty={timesDirty}
+            saving={savingTimes}
+            onSave={() => void saveTimes()}
+          />
+        </View>
+      ) : null}
 
       <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
         <Stat label={t('gym.duration')} value={session.endedAt ? formatDuration(secondsBetween(session.startedAt, session.endedAt)) : '—'} />
