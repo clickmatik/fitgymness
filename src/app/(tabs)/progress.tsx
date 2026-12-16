@@ -70,6 +70,12 @@ export default function ProgressScreen() {
         <SessionHistoryList sessions={history.slice(0, 5)} emptyText={t('progress.noData')} />
       </Card>
 
+      <SectionHeader title={t('progress.habitsTitle')} />
+      <View>
+        <FeatureRow icon="checkbox-outline" title={t('habits.title')} description={t('progress.habitsDesc')} onPress={() => router.push('/habits')} />
+        <FeatureRow icon="water-outline" title={t('hydration.title')} description={t('progress.waterDesc')} onPress={() => router.push('/hydration')} />
+      </View>
+
       <View style={{ marginTop: spacing.xl }}>
         <FeatureRow icon="flash-outline" title={t('progress.powerLevel')} description={t('progress.powerPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />
         <FeatureRow icon="trophy-outline" title={t('progress.victory')} description={t('progress.victoryPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />

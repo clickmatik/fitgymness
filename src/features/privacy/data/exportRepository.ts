@@ -1,6 +1,6 @@
 import type { Db } from '@/db/types';
 
-import type { CustomExerciseRow, DiaryRow, WaterRow, ExportRows, FavoriteRow, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
+import type { CustomExerciseRow, DiaryRow, HabitLogRow, HabitRow, WaterRow, ExportRows, FavoriteRow, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
 
 /** Reads every non-deleted personal record stored on this device, for the data export. */
 export class ExportRepository {
@@ -8,7 +8,7 @@ export class ExportRepository {
 
   async readAll(): Promise<ExportRows> {
     const db = this.db;
-    const [sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs] = await Promise.all([
+    const [sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs] = await Promise.all([
       db.getAllAsync<SessionRow>(
         `SELECT id, name, status, started_at, ended_at, notes, routine_id, created_at, updated_at
            FROM workout_sessions WHERE deleted_at IS NULL`,
@@ -41,7 +41,9 @@ export class ExportRepository {
         [],
       ),
       db.getAllAsync<WaterRow>(`SELECT id, log_date, amount_ml, created_at, updated_at FROM water_logs WHERE deleted_at IS NULL`, []),
+      db.getAllAsync<HabitRow>(`SELECT id, name, icon, weekdays, paused, position, created_at, updated_at FROM habits WHERE deleted_at IS NULL`, []),
+      db.getAllAsync<HabitLogRow>(`SELECT habit_id, log_date FROM habit_logs WHERE deleted_at IS NULL`, []),
     ]);
-    return { sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs };
+    return { sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs };
   }
 }

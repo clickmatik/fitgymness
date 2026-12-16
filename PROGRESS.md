@@ -778,3 +778,15 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** on a phone; sync against the hosted project (needs the migration).
 - **Hosted:** `20261216000006_water_logs.sql` applied (run 49847236607, founder approved): `water_logs` ok (RLS, 4 policies, 2 triggers), columns `water_logs.amount_ml` and `training_preferences.water_goal_ml` ok, no MISSING rows; only advisor is the known `delete_my_account`.
 - **Pending:** professional review of the EFSA reference text; water reminders (Planned).
+
+## Session 36 — 2026-12-16 — Custom habits
+- **Decision:** no streaks and nothing marked as missed (MASTER §1 "No guilt, no shame"): a habit shows "X de Y esta semana" and the day shows "X de Y hechos". Pause instead of delete for breaks. A check on a non-planned day still counts ("Hecho hoy, aunque no tocaba"). One row per check (like favorites): two offline devices may both check a day, so reads dedupe and un-checking removes all live rows. Habits sync under the existing cloud consent.
+- **Implemented:**
+  - `src/features/habits/domain/habits.ts` (validation, 14 Ionicons, due days with the routine weekday mask, day list, week counts, reorder; max 30 habits, names ≤ 60), `data/habitRepository.ts`, `state/habitStore.ts`, `state/useHabitDay.ts`, `components/HabitDayList.tsx`. Suggestions in `src/content/habitSuggestions.ts` (TEMPORARY founder copy).
+  - SQLite migration 14 (`habits`, `habit_logs`); sync tables (habits before logs; `paused` boolean).
+  - Server `supabase/migrations/20261216000007_habits.sql`: owner-only RLS, no anon, skip-stale + server_updated_at triggers, logs can only reference the user's own habits (composite FK), cascades with the account. RLS test 9r, cascade check, schema check.
+  - Routes `/habits` (day checklist with day switcher, manage list with edit + reorder, create) and `/habit-edit` (name or suggestion, icon picker, weekdays, pause, delete with confirm). Home card "Hábitos de hoy"; Progress tab section "Hábitos y bienestar" (habits + water).
+  - JSON export `habits` (with done dates, deduped) + summary count and texts.
+- **Tested:** `npm run check` 398 pass; lint 0; `test:db` ALL PASSED (9r, 10 new checks); `test:api` 4/4 (habits + logs round-trip, an unchecked day stays unchecked); schema check ok; web `e2e-habits` (light mode: validation, suggestion, weekdays, check, week count, due vs not due, next day, reorder, pause keeps the done mark as extra, uncheck, delete, reload): 0 errors, no external requests; regressions `e2e-home` (script updated for the extra card), `e2e-water`, `e2e-diary`, `e2e-export2`, `e2e-routines`: 0 errors.
+- **Not tested:** on a phone; sync against the hosted project (needs the migration).
+- **Pending:** hosted migration `20261216000007_habits.sql` (founder approval); founder review of the suggestion texts; habit reminders (Planned).

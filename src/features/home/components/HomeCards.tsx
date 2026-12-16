@@ -4,6 +4,8 @@ import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, type IconName } from '@/components/ui';
+import { HabitDayList } from '@/features/habits/components/HabitDayList';
+import { useHabitDay } from '@/features/habits/state/useHabitDay';
 import { WaterCard } from '@/features/hydration/components/WaterCard';
 import { DayTotalsCard } from '@/features/nutrition/components/DayTotalsCard';
 import { localDateKey, mealForTime } from '@/features/nutrition/domain/dates';
@@ -157,6 +159,35 @@ export function WaterTodayCard() {
     <View style={{ gap: spacing.sm }}>
       <CardTitle>{t('home.waterToday')}</CardTitle>
       <WaterCard date={today} />
+    </View>
+  );
+}
+
+/** Today's habits as checkboxes; only real marks, nothing shown as missed. */
+export function HabitsTodayCard() {
+  const { t } = useTranslation();
+  const { spacing } = useTheme();
+  const day = useHabitDay(localDateKey(new Date()));
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <CardTitle>{t('home.habitsToday')}</CardTitle>
+      {day.error ? (
+        <AppText variant="caption" tone="danger">
+          {t('home.loadError')}
+        </AppText>
+      ) : !day.loaded ? null : !day.hasHabits ? (
+        <Card style={{ gap: spacing.md }}>
+          <AppText variant="body" tone="secondary">
+            {t('habits.none')}
+          </AppText>
+          <Button label={t('habits.new')} icon="add" variant="secondary" onPress={() => router.push('/habit-edit')} />
+        </Card>
+      ) : (
+        <>
+          <HabitDayList day={day} />
+          <Button label={t('home.openHabits')} icon="checkbox-outline" variant="ghost" onPress={() => router.push('/habits')} />
+        </>
+      )}
     </View>
   );
 }

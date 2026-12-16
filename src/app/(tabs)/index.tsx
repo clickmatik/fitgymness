@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, FeatureRow, TabScreen } from '@/components/ui';
 import { messageOfTheDay, SLOGAN } from '@/content/phrases';
-import { LastWorkoutCard, NutritionTodayCard, QuickLogCard, WaterTodayCard, WeekCard, WorkoutCard } from '@/features/home/components/HomeCards';
+import { LastWorkoutCard, HabitsTodayCard, NutritionTodayCard, QuickLogCard, WaterTodayCard, WeekCard, WorkoutCard } from '@/features/home/components/HomeCards';
 import { visibleCards, type HomeCardId } from '@/features/home/domain/homeCards';
 import { useHomeLayoutStore } from '@/features/home/state/homeLayoutStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -21,6 +21,7 @@ const CARDS: Record<HomeCardId, () => ReactElement> = {
   workout: WorkoutCard,
   nutrition: NutritionTodayCard,
   water: WaterTodayCard,
+  habits: HabitsTodayCard,
   quickLog: QuickLogCard,
   week: WeekCard,
   lastWorkout: LastWorkoutCard,

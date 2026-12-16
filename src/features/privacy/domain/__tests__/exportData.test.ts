@@ -36,6 +36,12 @@ function rows(): ExportRows {
       { id: 'w2', log_date: '2026-12-15', amount_ml: 500, created_at: '2026-12-15T12:00:00.000Z', updated_at: T },
       { id: 'w1', log_date: '2026-12-15', amount_ml: 250, created_at: '2026-12-15T08:00:00.000Z', updated_at: T },
     ],
+    habits: [{ id: 'hb1', name: 'Leer', icon: 'book-outline', weekdays: 0b0000101, paused: 0, position: 0, created_at: T, updated_at: T }],
+    habitLogs: [
+      { habit_id: 'hb1', log_date: '2026-12-15' },
+      { habit_id: 'hb1', log_date: '2026-12-14' },
+      { habit_id: 'hb1', log_date: '2026-12-15' }, // same day checked on another device
+    ],
   };
 }
 
@@ -121,7 +127,10 @@ describe('buildExport', () => {
 
 describe('summarizeExport / serializeExport', () => {
   it('counts what was exported', () => {
-    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, serverRecords: 'unavailable' });
+    expect(buildExport(input()).habits).toEqual([
+      { id: 'hb1', name: 'Leer', icon: 'book-outline', plannedWeekdays: ['monday', 'wednesday'], paused: false, createdAt: T, updatedAt: T, doneDates: ['2026-12-14', '2026-12-15'] },
+    ]);
     expect(buildExport(input()).waterLog).toEqual([
       { id: 'w1', date: '2026-12-15', amountMl: 250, createdAt: '2026-12-15T08:00:00.000Z', updatedAt: T },
       { id: 'w2', date: '2026-12-15', amountMl: 500, createdAt: '2026-12-15T12:00:00.000Z', updatedAt: T },
@@ -137,7 +146,7 @@ describe('summarizeExport / serializeExport', () => {
 
   it('handles an empty device', () => {
     const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [], customExercises: [] };
-    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, serverRecords: 'unavailable' });
   });
 });
 

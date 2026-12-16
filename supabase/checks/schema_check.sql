@@ -5,7 +5,8 @@ with expected(table_name) as (
   values ('profiles'), ('training_preferences'), ('consents'),
          ('workout_sessions'), ('workout_exercises'), ('workout_sets'),
          ('routines'), ('routine_exercises'), ('diary_entries'),
-         ('exercise_favorites'), ('custom_exercises'), ('nutrition_goals'), ('water_logs')
+         ('exercise_favorites'), ('custom_exercises'), ('nutrition_goals'), ('water_logs'),
+         ('habits'), ('habit_logs')
 ), info as (
   select e.table_name,
          c.oid,
@@ -44,5 +45,6 @@ from (values ('workout_exercises', 'superset_id'), ('routine_exercises', 'supers
              ('training_preferences', 'allergens'), ('training_preferences', 'food_budget'),
              ('training_preferences', 'bedtime_minutes'), ('training_preferences', 'wake_minutes'),
              ('nutrition_goals', 'target_kcal'), ('water_logs', 'amount_ml'),
-             ('training_preferences', 'water_goal_ml')) as cols(t, c)
+             ('training_preferences', 'water_goal_ml'), ('habits', 'paused'),
+             ('habit_logs', 'log_date')) as cols(t, c)
 order by 1;

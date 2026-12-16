@@ -116,6 +116,22 @@ export interface WaterRow {
   updated_at: string;
 }
 
+export interface HabitRow {
+  id: string;
+  name: string;
+  icon: string;
+  weekdays: number;
+  paused: number;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HabitLogRow {
+  habit_id: string;
+  log_date: string;
+}
+
 export interface ExportRows {
   sessions: SessionRow[];
   workoutExercises: WorkoutExerciseRow[];
@@ -127,6 +143,8 @@ export interface ExportRows {
   customExercises: CustomExerciseRow[];
   /** Optional so older callers keep working; missing = none. */
   waterLogs?: WaterRow[];
+  habits?: HabitRow[];
+  habitLogs?: HabitLogRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -267,6 +285,8 @@ export interface FitgymnessExport {
   }[];
   /** Every drink logged (ml), by day. The daily goal is in profile.preferences.waterGoalMl. */
   waterLog: { id: string; date: string; amountMl: number; createdAt: string; updatedAt: string }[];
+  /** Custom habits with the days they were done (local dates, once each). */
+  habits: { id: string; name: string; icon: string; plannedWeekdays: ExportWeekday[]; paused: boolean; createdAt: string; updatedAt: string; doneDates: string[] }[];
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
@@ -401,6 +421,25 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     .sort((a, b) => byText(a.log_date, b.log_date) || byText(a.created_at, b.created_at) || byText(a.id, b.id))
     .map((w) => ({ id: w.id, date: w.log_date, amountMl: w.amount_ml, createdAt: w.created_at, updatedAt: w.updated_at }));
 
+  const doneByHabit = new Map<string, Set<string>>();
+  for (const l of rows.habitLogs ?? []) {
+    const set = doneByHabit.get(l.habit_id) ?? new Set<string>();
+    set.add(l.log_date);
+    doneByHabit.set(l.habit_id, set);
+  }
+  const habits = [...(rows.habits ?? [])]
+    .sort((a, b) => a.position - b.position || byText(a.created_at, b.created_at) || byText(a.id, b.id))
+    .map((h) => ({
+      id: h.id,
+      name: h.name,
+      icon: h.icon,
+      plannedWeekdays: weekdaysOf(normalizeWeekdays(h.weekdays)).map((i) => EXPORT_WEEKDAYS[i] as ExportWeekday),
+      paused: h.paused === 1,
+      createdAt: h.created_at,
+      updatedAt: h.updated_at,
+      doneDates: [...(doneByHabit.get(h.id) ?? [])].sort(),
+    }));
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -418,6 +457,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     favoriteExercises,
     customExercises,
     waterLog,
+    habits,
   };
 }
 
@@ -438,6 +478,7 @@ export interface ExportSummary {
   routines: number;
   diaryEntries: number;
   waterLogs: number;
+  habits: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
 }
@@ -449,6 +490,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     routines: data.routines.length,
     diaryEntries: data.nutritionDiary.length,
     waterLogs: data.waterLog.length,
+    habits: data.habits.length,
     serverRecords: data.serverRecords.status,
   };
 }

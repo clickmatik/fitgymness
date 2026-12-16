@@ -728,6 +728,76 @@ update public.water_logs set amount_ml = 500, updated_at = '2000-01-01' where id
 commit;
 select pg_temp.check((select amount_ml from public.water_logs where id = 'aaaaaaaa-0000-0000-0000-000000000060') = 250, 'stale water update ignored');
 
+-- 9r. Habits: owner-only, value checks, logs only for own habits, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.habits (id, name, icon, weekdays, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000070', 'Caminar', 'walk-outline', 127, now(), now());
+insert into public.habit_logs (id, habit_id, log_date, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-000000000071', 'aaaaaaaa-0000-0000-0000-000000000070', '2026-12-16', now(), now());
+commit;
+select pg_temp.check((select user_id from public.habit_logs where id = 'aaaaaaaa-0000-0000-0000-000000000071') = :alice::uuid, 'habit log owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.habits) = 0 and (select count(*) from public.habit_logs) = 0, 'bob cannot see alice habits');
+update public.habits set name = 'Hacked', updated_at = now() + interval '1 day';
+update public.habit_logs set deleted_at = now(), updated_at = now() + interval '1 day';
+delete from public.habit_logs;
+delete from public.habits;
+commit;
+select pg_temp.check((select name from public.habits where id = 'aaaaaaaa-0000-0000-0000-000000000070') = 'Caminar'
+  and (select deleted_at from public.habit_logs where id = 'aaaaaaaa-0000-0000-0000-000000000071') is null, 'bob cannot change or delete alice habits');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.habit_logs (id, habit_id, log_date, created_at, updated_at)
+      values (gen_random_uuid(), 'aaaaaaaa-0000-0000-0000-000000000070', '2026-12-16', now(), now());
+    raise exception 'FAILED: bob logged alice habit';
+  exception when foreign_key_violation then
+    raise notice 'ok - bob cannot log a habit he does not own';
+  end;
+  begin
+    insert into public.habits (id, user_id, name, icon, weekdays, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'Spoof', 'walk-outline', 1, now(), now());
+    raise exception 'FAILED: bob created a habit for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - habit for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.habits;
+    raise exception 'FAILED: anon could read habits';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read habits';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.habits set weekdays = 0;
+    raise exception 'FAILED: habit with no days accepted';
+  exception when check_violation then
+    raise notice 'ok - habit with no days rejected';
+  end;
+  begin
+    update public.habits set name = '';
+    raise exception 'FAILED: empty habit name accepted';
+  exception when check_violation then
+    raise notice 'ok - empty habit name rejected';
+  end;
+  begin
+    update public.habits set icon = 'Bad Icon!';
+    raise exception 'FAILED: bad icon accepted';
+  exception when check_violation then
+    raise notice 'ok - bad habit icon rejected';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.habits set name = 'Viejo', updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-000000000070';
+commit;
+select pg_temp.check((select name from public.habits where id = 'aaaaaaaa-0000-0000-0000-000000000070') = 'Caminar', 'stale habit update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -749,6 +819,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.consents) = 0 and (select count(*) from public.routines) = 0 and (select count(*) from public.diary_entries) = 0
   and (select count(*) from public.exercise_favorites) = 0 and (select count(*) from public.custom_exercises) = 0
   and (select count(*) from public.nutrition_goals) = 0 and (select count(*) from public.water_logs) = 0
+  and (select count(*) from public.habits) = 0 and (select count(*) from public.habit_logs) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

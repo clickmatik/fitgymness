@@ -247,6 +247,35 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_water_logs_date ON water_logs (log_date, created_at);
   CREATE INDEX IF NOT EXISTS idx_water_logs_sync ON water_logs (sync_status, updated_at);
   `,
+  // 14 — custom habits and the days they were done. One live log per habit and day is the goal,
+  // but two offline devices may each create one, so readers dedupe and un-checking removes them all.
+  `
+  CREATE TABLE IF NOT EXISTS habits (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+    icon TEXT NOT NULL CHECK (length(icon) BETWEEN 1 AND 40),
+    weekdays INTEGER NOT NULL CHECK (weekdays BETWEEN 1 AND 127),
+    paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0,1)),
+    position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_habits_sync ON habits (sync_status, updated_at);
+
+  CREATE TABLE IF NOT EXISTS habit_logs (
+    id TEXT PRIMARY KEY NOT NULL,
+    habit_id TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+    log_date TEXT NOT NULL CHECK (log_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_habit_logs_day ON habit_logs (log_date, habit_id);
+  CREATE INDEX IF NOT EXISTS idx_habit_logs_sync ON habit_logs (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {
