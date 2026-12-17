@@ -29,6 +29,7 @@ export default function ProgressScreen() {
       {/* Real data from every completed workout on this device, for the chosen period. */}
       <SectionHeader title={t('stats.summary')} />
       <TrainingStatsSection />
+      <FeatureRow icon="grid-outline" title={t('muscleMap.title')} description={t('progress.muscleMapDesc')} onPress={() => router.push('/muscle-map')} />
 
       <SectionHeader title={t('records.recentTitle')} />
       {recent.error ? (
@@ -82,7 +83,6 @@ export default function ProgressScreen() {
       <View style={{ marginTop: spacing.xl }}>
         <FeatureRow icon="flash-outline" title={t('progress.powerLevel')} description={t('progress.powerPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />
         <FeatureRow icon="trophy-outline" title={t('progress.victory')} description={t('progress.victoryPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />
-        <FeatureRow icon="analytics-outline" title={t('progress.charts')} description={t('progress.chartsPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />
       </View>
     </TabScreen>
   );
