@@ -397,6 +397,24 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_recipe ON recipe_ingredients (recipe_id, position);
   CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_sync ON recipe_ingredients (sync_status, updated_at);
   `,
+  // 20: shopping list: manual items and recipe ingredients, optional quantity in g / ml / pieces.
+  `
+  CREATE TABLE IF NOT EXISTS shopping_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    amount REAL CHECK (amount IS NULL OR (amount > 0 AND amount <= 100000)),
+    unit TEXT CHECK (unit IS NULL OR unit IN ('g','ml','unit')),
+    category TEXT NOT NULL DEFAULT 'other' CHECK (category IN ('produce','meatFish','dairyEggs','bakery','pantry','frozen','drinks','household','other')),
+    checked INTEGER NOT NULL DEFAULT 0 CHECK (checked IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending',
+    CHECK ((amount IS NULL) = (unit IS NULL)),
+    CHECK (unit IS NOT 'unit' OR amount <= 999)
+  );
+  CREATE INDEX IF NOT EXISTS idx_shopping_items_sync ON shopping_items (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

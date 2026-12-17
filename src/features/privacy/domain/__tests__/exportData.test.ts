@@ -54,6 +54,10 @@ function rows(): ExportRows {
     ],
     customFoods: [{ id: 'cf1', name: 'Granola casera', brand: null, kcal_100g: 450, protein_100g: 12.5, carbs_100g: null, fat_100g: null, serving_g: 40, created_at: T, updated_at: T }],
     recipes: [{ id: 'rc1', name: 'Lentejas', servings: 4, created_at: T, updated_at: T }],
+    shoppingItems: [
+      { id: 'sh2', name: 'Pan', amount: null, unit: null, category: 'bakery', checked: 1, created_at: T, updated_at: T },
+      { id: 'sh1', name: 'Leche', amount: 1500, unit: 'ml', category: 'dairyEggs', checked: 0, created_at: T, updated_at: T },
+    ],
     recipeIngredients: [
       { recipe_id: 'rc1', position: 1, name: 'Sal', amount_g: 5, kcal_100g: null, protein_100g: null, carbs_100g: null, fat_100g: null, source: 'manual', external_id: null },
       { recipe_id: 'rc1', position: 0, name: 'Lentejas, secas', amount_g: 300, kcal_100g: 315, protein_100g: 24.6, carbs_100g: 46.3, fat_100g: 1.5, source: 'ciqual', external_id: '20504' },
@@ -148,7 +152,7 @@ describe('buildExport', () => {
 
 describe('summarizeExport / serializeExport', () => {
   it('counts what was exported', () => {
-    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, savedMeals: 1, customFoods: 1, recipes: 1, bodyEntries: 2, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, savedMeals: 1, customFoods: 1, recipes: 1, shoppingItems: 2, bodyEntries: 2, serverRecords: 'unavailable' });
     expect(buildExport(input()).habits).toEqual([
       { id: 'hb1', name: 'Leer', icon: 'book-outline', plannedWeekdays: ['monday', 'wednesday'], paused: false, createdAt: T, updatedAt: T, doneDates: ['2026-12-14', '2026-12-15'] },
     ]);
@@ -158,6 +162,10 @@ describe('summarizeExport / serializeExport', () => {
     ]);
     expect(buildExport(input()).customFoods).toEqual([
       { id: 'cf1', name: 'Granola casera', brand: null, per100g: { kcal: 450, proteinG: 12.5, carbsG: null, fatG: null }, servingG: 40, createdAt: T, updatedAt: T },
+    ]);
+    expect(buildExport(input()).shoppingList).toEqual([
+      { id: 'sh1', name: 'Leche', amount: 1500, unit: 'ml', category: 'dairyEggs', bought: false, createdAt: T, updatedAt: T },
+      { id: 'sh2', name: 'Pan', amount: null, unit: null, category: 'bakery', bought: true, createdAt: T, updatedAt: T },
     ]);
     expect(buildExport(input()).recipes).toEqual([
       {
@@ -203,7 +211,7 @@ describe('summarizeExport / serializeExport', () => {
 
   it('handles an empty device', () => {
     const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [], customExercises: [] };
-    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, savedMeals: 0, customFoods: 0, recipes: 0, bodyEntries: 0, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, savedMeals: 0, customFoods: 0, recipes: 0, shoppingItems: 0, bodyEntries: 0, serverRecords: 'unavailable' });
   });
 });
 

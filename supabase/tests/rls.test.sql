@@ -1118,6 +1118,64 @@ update public.recipes set name = 'Viejo', updated_at = '2000-01-01' where id = '
 commit;
 select pg_temp.check((select name from public.recipes where id = 'aaaaaaaa-0000-0000-0000-0000000000c0') = 'Lentejas', 'stale recipe update ignored');
 
+-- 9x. Shopping list: owner-only, quantity and category rules, booleans, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.shopping_items (id, name, amount, unit, category, checked, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-0000000000d0', 'Lentejas', 300, 'g', 'pantry', false, now(), now());
+commit;
+select pg_temp.check((select user_id from public.shopping_items where id = 'aaaaaaaa-0000-0000-0000-0000000000d0') = :alice::uuid, 'shopping item owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.shopping_items) = 0, 'bob cannot see alice shopping list');
+update public.shopping_items set checked = true, updated_at = now() + interval '1 day';
+delete from public.shopping_items;
+commit;
+select pg_temp.check((select checked from public.shopping_items where id = 'aaaaaaaa-0000-0000-0000-0000000000d0') = false, 'bob cannot change or delete alice shopping items');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.shopping_items (id, user_id, name, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'Spoof', now(), now());
+    raise exception 'FAILED: bob created a shopping item for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - shopping item for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.shopping_items;
+    raise exception 'FAILED: anon could read shopping_items';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read shopping_items';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.shopping_items set unit = null;
+    raise exception 'FAILED: amount without unit accepted';
+  exception when check_violation then
+    raise notice 'ok - amount and unit go together';
+  end;
+  begin
+    update public.shopping_items set unit = 'unit', amount = 1000;
+    raise exception 'FAILED: 1000 pieces accepted';
+  exception when check_violation then
+    raise notice 'ok - pieces limited to 999';
+  end;
+  begin
+    update public.shopping_items set category = 'snacks';
+    raise exception 'FAILED: unknown category accepted';
+  exception when check_violation then
+    raise notice 'ok - shopping categories enforced';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.shopping_items set checked = true, updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-0000000000d0';
+commit;
+select pg_temp.check((select checked from public.shopping_items where id = 'aaaaaaaa-0000-0000-0000-0000000000d0') = false, 'stale shopping update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1144,6 +1202,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.saved_meals) = 0 and (select count(*) from public.saved_meal_items) = 0
   and (select count(*) from public.custom_foods) = 0 and (select count(*) from public.body_logs) = 0
   and (select count(*) from public.recipes) = 0 and (select count(*) from public.recipe_ingredients) = 0
+  and (select count(*) from public.shopping_items) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

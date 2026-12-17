@@ -199,6 +199,17 @@ export interface RecipeIngredientRow {
   external_id: string | null;
 }
 
+export interface ShoppingRow {
+  id: string;
+  name: string;
+  amount: number | null;
+  unit: string | null;
+  category: string;
+  checked: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface BodyRow {
   id: string;
   log_date: string;
@@ -232,6 +243,7 @@ export interface ExportRows {
   bodyLogs?: BodyRow[];
   recipes?: RecipeRow[];
   recipeIngredients?: RecipeIngredientRow[];
+  shoppingItems?: ShoppingRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -403,6 +415,8 @@ export interface FitgymnessExport {
     updatedAt: string;
     ingredients: { name: string; amountG: number; per100g: { kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null }; source: string; externalId: string | null }[];
   }[];
+  /** Shopping list: quantity in grams, millilitres or pieces ("unit"); null = no quantity. */
+  shoppingList: { id: string; name: string; amount: number | null; unit: string | null; category: string; bought: boolean; createdAt: string; updatedAt: string }[];
   /** Optional bodyweight (kg) and circumferences (cm), one entry per local date; null = not measured. */
   bodyLog: {
     id: string;
@@ -627,6 +641,10 @@ export function buildExport(input: ExportInput): FitgymnessExport {
         })),
     }));
 
+  const shoppingList = [...(rows.shoppingItems ?? [])]
+    .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id))
+    .map((i) => ({ id: i.id, name: i.name, amount: i.amount, unit: i.unit, category: i.category, bought: i.checked === 1, createdAt: i.created_at, updatedAt: i.updated_at }));
+
   const bodyLog = latestPerDate((rows.bodyLogs ?? []).map((r) => ({ ...r, date: r.log_date, updatedAt: r.updated_at })))
     .reverse()
     .map((r) => ({
@@ -664,6 +682,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     savedMeals,
     customFoods,
     recipes,
+    shoppingList,
     bodyLog,
   };
 }
@@ -690,6 +709,7 @@ export interface ExportSummary {
   savedMeals: number;
   customFoods: number;
   recipes: number;
+  shoppingItems: number;
   bodyEntries: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
@@ -707,6 +727,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     savedMeals: data.savedMeals.length,
     customFoods: data.customFoods.length,
     recipes: data.recipes.length,
+    shoppingItems: data.shoppingList.length,
     bodyEntries: data.bodyLog.length,
     serverRecords: data.serverRecords.status,
   };

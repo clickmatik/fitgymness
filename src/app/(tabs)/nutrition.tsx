@@ -91,6 +91,7 @@ export default function NutritionScreen() {
           description={t('recipes.rowDesc')}
           onPress={() => router.push({ pathname: '/recipes', params: { date, meal: mealForTime(new Date()) } })}
         />
+        <FeatureRow icon="cart-outline" title={t('shopping.title')} description={t('shopping.rowDesc')} onPress={() => router.push('/shopping')} />
         <FeatureRow
           icon="leaf-outline"
           title={t('nutrition.basicFoods.open')}

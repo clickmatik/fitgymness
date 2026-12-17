@@ -1,6 +1,6 @@
 import type { Db } from '@/db/types';
 
-import type { BodyRow, CustomFoodRow, RecipeIngredientRow, RecipeRow, SavedMealItemRow, SavedMealRow, CustomExerciseRow, DiaryRow, HabitLogRow, HabitRow, SleepRow, WaterRow, ExportRows, FavoriteRow, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
+import type { BodyRow, CustomFoodRow, RecipeIngredientRow, RecipeRow, ShoppingRow, SavedMealItemRow, SavedMealRow, CustomExerciseRow, DiaryRow, HabitLogRow, HabitRow, SleepRow, WaterRow, ExportRows, FavoriteRow, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
 
 /** Reads every non-deleted personal record stored on this device, for the data export. */
 export class ExportRepository {
@@ -8,7 +8,7 @@ export class ExportRepository {
 
   async readAll(): Promise<ExportRows> {
     const db = this.db;
-    const [sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems, customFoods, bodyLogs, recipes, recipeIngredients] = await Promise.all([
+    const [sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems, customFoods, bodyLogs, recipes, recipeIngredients, shoppingItems] = await Promise.all([
       db.getAllAsync<SessionRow>(
         `SELECT id, name, status, started_at, ended_at, notes, routine_id, created_at, updated_at
            FROM workout_sessions WHERE deleted_at IS NULL`,
@@ -62,7 +62,8 @@ export class ExportRepository {
         `SELECT recipe_id, position, name, amount_g, kcal_100g, protein_100g, carbs_100g, fat_100g, source, external_id FROM recipe_ingredients WHERE deleted_at IS NULL`,
         [],
       ),
+      db.getAllAsync<ShoppingRow>(`SELECT id, name, amount, unit, category, checked, created_at, updated_at FROM shopping_items WHERE deleted_at IS NULL`, []),
     ]);
-    return { sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems, customFoods, bodyLogs, recipes, recipeIngredients };
+    return { sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems, customFoods, bodyLogs, recipes, recipeIngredients, shoppingItems };
   }
 }

@@ -7,7 +7,7 @@ with expected(table_name) as (
          ('routines'), ('routine_exercises'), ('diary_entries'),
          ('exercise_favorites'), ('custom_exercises'), ('nutrition_goals'), ('water_logs'),
          ('habits'), ('habit_logs'), ('sleep_logs'), ('saved_meals'), ('saved_meal_items'), ('custom_foods'), ('body_logs'),
-         ('recipes'), ('recipe_ingredients')
+         ('recipes'), ('recipe_ingredients'), ('shopping_items')
 ), info as (
   select e.table_name,
          c.oid,
@@ -49,5 +49,5 @@ from (values ('workout_exercises', 'superset_id'), ('routine_exercises', 'supers
              ('training_preferences', 'water_goal_ml'), ('habits', 'paused'),
              ('habit_logs', 'log_date'), ('sleep_logs', 'quality'),
              ('saved_meal_items', 'external_id'), ('custom_foods', 'kcal_100g'), ('body_logs', 'weight_kg'),
-             ('recipes', 'servings'), ('recipe_ingredients', 'kcal_100g')) as cols(t, c)
+             ('recipes', 'servings'), ('recipe_ingredients', 'kcal_100g'), ('shopping_items', 'checked')) as cols(t, c)
 order by 1;

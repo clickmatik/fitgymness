@@ -82,6 +82,11 @@ export default function RecipesScreen() {
                   {describe(r)}
                 </AppText>
               </View>
+              <IconButton
+                icon="cart-outline"
+                accessibilityLabel={t('shopping.addFromRecipeA11y', { name: r.name })}
+                onPress={() => router.push({ pathname: '/shopping-recipe', params: { id: r.id, from: 'recipes' } })}
+              />
               <IconButton icon="create-outline" accessibilityLabel={t('recipes.editA11y', { name: r.name })} onPress={() => router.push({ pathname: '/recipe-edit', params: { id: r.id } })} />
             </View>
             <AppText variant="body" tone="secondary" numberOfLines={3}>

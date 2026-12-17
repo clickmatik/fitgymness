@@ -5,7 +5,7 @@ import { AppText, Button, Card, Icon, SectionHeader, StackScreen } from '@/compo
 import { useDataExport } from '@/features/privacy/state/useDataExport';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const INCLUDED = ['account', 'profile', 'workouts', 'routines', 'diary', 'water', 'habits', 'sleep', 'savedMeals', 'customFoods', 'recipes', 'body', 'goals', 'settings'] as const;
+const INCLUDED = ['account', 'profile', 'workouts', 'routines', 'diary', 'water', 'habits', 'sleep', 'savedMeals', 'customFoods', 'recipes', 'shopping', 'body', 'goals', 'settings'] as const;
 
 export default function DataExportScreen() {
   const { t } = useTranslation();
@@ -105,6 +105,7 @@ export default function DataExportScreen() {
                   savedMeals: status.summary.savedMeals,
                   customFoods: status.summary.customFoods,
                   recipes: status.summary.recipes,
+                  shopping: status.summary.shoppingItems,
                   body: status.summary.bodyEntries,
                 })
               : t(`privacy.export.csv.done.${status.exportKind}`, { rows: status.rows })}
