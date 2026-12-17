@@ -39,7 +39,7 @@ Expo-specific guidance (SDK changes, commands, EAS): @AGENTS.md
 - Never put secrets in the app. Only non-secret `EXPO_PUBLIC_*` vars in the client. Secrets live in Supabase Edge Function secrets.
 - RLS on every user table. Never log health/nutrition data or PII.
 - AI calls only server-side, schema-validated, quota-limited. No fake AI, payments, auth or integrations presented as real; dev mocks must be visibly labelled.
-- No paid services, deployments, external accounts or remote pushes without founder approval.
+- No paid services, deployments or external accounts without founder approval. Code changes: founder approved pushing straight to `main` (no PRs) once the quality gates pass (2026-12-17).
 
 ## Dependencies
 - Install with `npx expo install <pkg>` (offline fallback in this sandbox: `EXPO_OFFLINE=1 npx expo install <pkg>`).
