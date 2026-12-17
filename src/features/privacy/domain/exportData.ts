@@ -210,6 +210,17 @@ export interface ShoppingRow {
   updated_at: string;
 }
 
+export interface MealPlanRow {
+  id: string;
+  plan_date: string;
+  meal: string;
+  recipe_id: string | null;
+  title: string;
+  servings: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface BodyRow {
   id: string;
   log_date: string;
@@ -244,6 +255,7 @@ export interface ExportRows {
   recipes?: RecipeRow[];
   recipeIngredients?: RecipeIngredientRow[];
   shoppingItems?: ShoppingRow[];
+  mealPlanItems?: MealPlanRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -417,6 +429,8 @@ export interface FitgymnessExport {
   }[];
   /** Shopping list: quantity in grams, millilitres or pieces ("unit"); null = no quantity. */
   shoppingList: { id: string; name: string; amount: number | null; unit: string | null; category: string; bought: boolean; createdAt: string; updatedAt: string }[];
+  /** Weekly meal plan by local date: a recipe (recipeId) or free text, with servings. */
+  mealPlan: { id: string; date: string; meal: string; recipeId: string | null; title: string; servings: number; createdAt: string; updatedAt: string }[];
   /** Optional bodyweight (kg) and circumferences (cm), one entry per local date; null = not measured. */
   bodyLog: {
     id: string;
@@ -645,6 +659,11 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id))
     .map((i) => ({ id: i.id, name: i.name, amount: i.amount, unit: i.unit, category: i.category, bought: i.checked === 1, createdAt: i.created_at, updatedAt: i.updated_at }));
 
+  const mealOrder = ['breakfast', 'lunch', 'dinner', 'snack'];
+  const mealPlan = [...(rows.mealPlanItems ?? [])]
+    .sort((a, b) => byText(a.plan_date, b.plan_date) || mealOrder.indexOf(a.meal) - mealOrder.indexOf(b.meal) || byText(a.created_at, b.created_at) || byText(a.id, b.id))
+    .map((i) => ({ id: i.id, date: i.plan_date, meal: i.meal, recipeId: i.recipe_id, title: i.title, servings: i.servings, createdAt: i.created_at, updatedAt: i.updated_at }));
+
   const bodyLog = latestPerDate((rows.bodyLogs ?? []).map((r) => ({ ...r, date: r.log_date, updatedAt: r.updated_at })))
     .reverse()
     .map((r) => ({
@@ -683,6 +702,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     customFoods,
     recipes,
     shoppingList,
+    mealPlan,
     bodyLog,
   };
 }
@@ -710,6 +730,7 @@ export interface ExportSummary {
   customFoods: number;
   recipes: number;
   shoppingItems: number;
+  plannedMeals: number;
   bodyEntries: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
@@ -728,6 +749,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     customFoods: data.customFoods.length,
     recipes: data.recipes.length,
     shoppingItems: data.shoppingList.length,
+    plannedMeals: data.mealPlan.length,
     bodyEntries: data.bodyLog.length,
     serverRecords: data.serverRecords.status,
   };

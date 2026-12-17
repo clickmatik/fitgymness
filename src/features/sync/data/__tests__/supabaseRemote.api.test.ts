@@ -19,6 +19,7 @@ import { goalsFromRemote, type GoalsSnapshot } from '@/features/nutrition/domain
 import { fetchServerRecords } from '@/features/privacy/data/serverRecords';
 import { RoutineRepository } from '@/features/routines/data/routineRepository';
 import { CustomFoodRepository } from '@/features/nutrition/data/customFoodRepository';
+import { MealPlanRepository } from '@/features/nutrition/data/mealPlanRepository';
 import { RecipeRepository } from '@/features/nutrition/data/recipeRepository';
 import { ShoppingRepository } from '@/features/nutrition/data/shoppingRepository';
 import { SavedMealRepository } from '@/features/nutrition/data/savedMealRepository';
@@ -98,7 +99,7 @@ async function device() {
     newId: () => `0000${tag}-0000-4000-8000-${(++n).toString(16).padStart(12, '0')}`,
     nowIso: () => new Date((clock += 1000)).toISOString(),
   };
-  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), habits: new HabitRepository(db, deps), sleep: new SleepRepository(db, deps), saved: new SavedMealRepository(db, deps), foods: new CustomFoodRepository(db, deps), body: new BodyRepository(db, deps), recipes: new RecipeRepository(db, deps), shopping: new ShoppingRepository(db, deps), deps };
+  return { db, workouts: new WorkoutRepository(db, deps), routines: new RoutineRepository(db, deps), diary: new DiaryRepository(db, deps), favorites: new FavoritesRepository(db, deps), custom: new CustomExercisesRepository(db, deps), water: new WaterRepository(db, deps), habits: new HabitRepository(db, deps), sleep: new SleepRepository(db, deps), saved: new SavedMealRepository(db, deps), foods: new CustomFoodRepository(db, deps), body: new BodyRepository(db, deps), recipes: new RecipeRepository(db, deps), shopping: new ShoppingRepository(db, deps), plan: new MealPlanRepository(db, deps), deps };
 }
 
 const d = API_URL ? describe : describe.skip;
@@ -161,10 +162,11 @@ d('sync against PostgREST + RLS', () => {
     const recipeId = await a.recipes.save({ id: null, name: 'Lentejas', servings: 4, ingredients: [lentils, salt, oil] });
     await a.recipes.save({ id: recipeId, name: 'Lentejas', servings: 4, ingredients: [lentils, oil] }); // salt removed
     await a.shopping.add([{ name: 'Leche', amount: 1500, unit: 'ml', category: 'dairyEggs' }, { name: 'Pan', amount: null, unit: null, category: 'bakery' }]);
+    await a.plan.add([{ date: '2026-12-14', meal: 'lunch', recipeId, title: 'Lentejas', servings: 1.5 }, { date: '2026-12-20', meal: 'dinner', recipeId: null, title: 'Cena fuera', servings: 1 }]);
     await a.shopping.setChecked((await a.shopping.list()).find((i) => i.name === 'Pan')!.id, true);
 
     const pushed = await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
-    expect(pushed).toEqual({ pushed: 35, requeued: 0 });
+    expect(pushed).toEqual({ pushed: 37, requeued: 0 });
     // Idempotent: pushing the same rows again is harmless.
     await a.db.runAsync("UPDATE workout_sets SET sync_status = 'pending'", []);
     await pushPending(a.db, createSupabaseSink(clientFor(ALICE)));
@@ -173,7 +175,8 @@ d('sync against PostgREST + RLS', () => {
     // share one server_updated_at (they were written in a single upsert).
     const b = await device();
     const res = await pullChanges(b.db, createSupabaseSource(clientFor(ALICE)), { pageSize: 1 });
-    expect(res.applied).toBe(35);
+    expect(res.applied).toBe(37);
+    expect(await b.plan.list('2026-12-14', '2026-12-20')).toEqual(await a.plan.list('2026-12-14', '2026-12-20'));
     expect(await b.shopping.list()).toEqual(await a.shopping.list());
     expect(await b.recipes.get(recipeId)).toMatchObject({ name: 'Lentejas', servings: 4, ingredients: [lentils, oil] }); // the removed salt stays removed
     expect(await b.foods.list()).toMatchObject([{ name: 'Granola casera', brand: 'Mía', per100g: { kcal: 450, proteinG: 12.5, carbsG: 60, fatG: null }, servingG: 40 }]);

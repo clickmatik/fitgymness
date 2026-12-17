@@ -20,13 +20,17 @@ const QUICK_SERVINGS = [0.5, 1, 1.5, 2];
 export default function RecipeLogScreen() {
   const { t, i18n } = useTranslation();
   const { spacing } = useTheme();
-  const params = useLocalSearchParams<{ id?: string; date?: string; meal?: string }>();
+  const params = useLocalSearchParams<{ id?: string; date?: string; meal?: string; servings?: string }>();
   const date = params.date && isDateKey(params.date) ? params.date : localDateKey(new Date());
   const [meal, setMeal] = useState<MealType>(MEAL_TYPES.includes(params.meal as MealType) ? (params.meal as MealType) : 'lunch');
   const hideNumbers = useSettingsStore((s) => s.wellbeingMode);
   const save = useDiaryStore((s) => s.save);
   const [recipe, setRecipe] = useState<Recipe | null | undefined>(() => (params.id ? undefined : null));
-  const [servingsText, setServingsText] = useState('1');
+  // Opened from the meal plan: start from the planned servings.
+  const [servingsText, setServingsText] = useState(() => {
+    const planned = params.servings ? parseLogServings(params.servings.replace('.', ',')) : null;
+    return planned != null ? formatAmount(planned, i18n.language, 2) : '1';
+  });
   const [showError, setShowError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);

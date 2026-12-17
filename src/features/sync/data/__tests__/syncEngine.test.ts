@@ -31,6 +31,7 @@ function fakeServer() {
     recipes: new Map(),
     recipe_ingredients: new Map(),
     shopping_items: new Map(),
+    meal_plan_items: new Map(),
   };
   const calls: { table: SyncTable; ids: string[] }[] = [];
   let failNext = false;

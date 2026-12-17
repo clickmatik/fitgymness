@@ -99,6 +99,9 @@ function RootNavigator() {
         <Stack.Screen name="shopping" options={{ title: t('shopping.title') }} />
         <Stack.Screen name="shopping-item" options={{ title: t('shopping.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="shopping-recipe" options={{ title: t('shopping.fromRecipe') }} />
+        <Stack.Screen name="meal-plan" options={{ title: t('mealPlan.title') }} />
+        <Stack.Screen name="meal-plan-item" options={{ title: t('mealPlan.newTitle'), presentation: 'modal' }} />
+        <Stack.Screen name="meal-plan-shopping" options={{ title: t('mealPlan.toShopping') }} />
         <Stack.Screen name="custom-food-edit" options={{ title: t('customFoods.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="copy-meal" options={{ title: t('copyMeal.title'), presentation: 'modal' }} />
         <Stack.Screen name="saved-meal-new" options={{ title: t('savedMeals.newTitle'), presentation: 'modal' }} />

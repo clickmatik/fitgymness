@@ -1176,6 +1176,58 @@ update public.shopping_items set checked = true, updated_at = '2000-01-01' where
 commit;
 select pg_temp.check((select checked from public.shopping_items where id = 'aaaaaaaa-0000-0000-0000-0000000000d0') = false, 'stale shopping update ignored');
 
+-- 9y. Meal plan: owner-only, meal and servings rules, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.meal_plan_items (id, plan_date, meal, recipe_id, title, servings, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-0000000000e0', '2026-12-14', 'lunch', 'aaaaaaaa-0000-0000-0000-0000000000c0', 'Lentejas', 2, now(), now());
+commit;
+select pg_temp.check((select user_id from public.meal_plan_items where id = 'aaaaaaaa-0000-0000-0000-0000000000e0') = :alice::uuid, 'meal plan item owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.meal_plan_items) = 0, 'bob cannot see alice meal plan');
+update public.meal_plan_items set title = 'Hacked', updated_at = now() + interval '1 day';
+delete from public.meal_plan_items;
+commit;
+select pg_temp.check((select title from public.meal_plan_items where id = 'aaaaaaaa-0000-0000-0000-0000000000e0') = 'Lentejas', 'bob cannot change or delete alice meal plan');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.meal_plan_items (id, user_id, plan_date, meal, title, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', '2026-12-14', 'lunch', 'Spoof', now(), now());
+    raise exception 'FAILED: bob planned a meal for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - meal plan item for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.meal_plan_items;
+    raise exception 'FAILED: anon could read meal_plan_items';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read meal_plan_items';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.meal_plan_items set servings = 0.4;
+    raise exception 'FAILED: 0.4 servings accepted';
+  exception when check_violation then
+    raise notice 'ok - planned servings limited to 0.5-20';
+  end;
+  begin
+    update public.meal_plan_items set meal = 'brunch';
+    raise exception 'FAILED: unknown meal accepted';
+  exception when check_violation then
+    raise notice 'ok - planned meal type enforced';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.meal_plan_items set title = 'Viejo', updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-0000000000e0';
+commit;
+select pg_temp.check((select title from public.meal_plan_items where id = 'aaaaaaaa-0000-0000-0000-0000000000e0') = 'Lentejas', 'stale meal plan update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1203,6 +1255,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.custom_foods) = 0 and (select count(*) from public.body_logs) = 0
   and (select count(*) from public.recipes) = 0 and (select count(*) from public.recipe_ingredients) = 0
   and (select count(*) from public.shopping_items) = 0
+  and (select count(*) from public.meal_plan_items) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

@@ -415,6 +415,23 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_shopping_items_sync ON shopping_items (sync_status, updated_at);
   `,
+  // 21: weekly meal plan: a recipe (or free text) with servings in a day-and-meal slot.
+  `
+  CREATE TABLE IF NOT EXISTS meal_plan_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    plan_date TEXT NOT NULL CHECK (plan_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    meal TEXT NOT NULL CHECK (meal IN ('breakfast','lunch','dinner','snack')),
+    recipe_id TEXT,
+    title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 80),
+    servings REAL NOT NULL DEFAULT 1 CHECK (servings >= 0.5 AND servings <= 20),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_meal_plan_items_date ON meal_plan_items (plan_date);
+  CREATE INDEX IF NOT EXISTS idx_meal_plan_items_sync ON meal_plan_items (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {
