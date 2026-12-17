@@ -1042,6 +1042,82 @@ insert into public.body_logs (id, log_date, thigh_cm, created_at, updated_at)
   values ('aaaaaaaa-0000-0000-0000-0000000000b1', '2026-12-17', 55.5, now(), now());
 commit;
 
+-- 9w. Recipes: owner-only, ingredients only in own recipes, value and source rules, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.recipes (id, name, servings, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-0000000000c0', 'Lentejas', 4, now(), now());
+insert into public.recipe_ingredients (id, recipe_id, position, name, amount_g, kcal_100g, protein_100g, source, external_id, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-0000000000c1', 'aaaaaaaa-0000-0000-0000-0000000000c0', 0, 'Lentejas, secas', 300, 315, 24.6, 'ciqual', '20504', now(), now());
+commit;
+select pg_temp.check((select user_id from public.recipe_ingredients where id = 'aaaaaaaa-0000-0000-0000-0000000000c1') = :alice::uuid, 'recipe ingredient owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.recipes) = 0 and (select count(*) from public.recipe_ingredients) = 0, 'bob cannot see alice recipes');
+update public.recipes set name = 'Hacked', updated_at = now() + interval '1 day';
+update public.recipe_ingredients set amount_g = 1, updated_at = now() + interval '1 day';
+delete from public.recipe_ingredients;
+delete from public.recipes;
+commit;
+select pg_temp.check((select name from public.recipes where id = 'aaaaaaaa-0000-0000-0000-0000000000c0') = 'Lentejas'
+  and (select amount_g from public.recipe_ingredients where id = 'aaaaaaaa-0000-0000-0000-0000000000c1') = 300, 'bob cannot change or delete alice recipes');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.recipe_ingredients (id, recipe_id, name, amount_g, created_at, updated_at)
+      values (gen_random_uuid(), 'aaaaaaaa-0000-0000-0000-0000000000c0', 'Intruso', 10, now(), now());
+    raise exception 'FAILED: bob added an ingredient to alice recipe';
+  exception when foreign_key_violation then
+    raise notice 'ok - bob cannot add ingredients to a recipe he does not own';
+  end;
+  begin
+    insert into public.recipes (id, user_id, name, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'Spoof', now(), now());
+    raise exception 'FAILED: bob created a recipe for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - recipe for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.recipe_ingredients;
+    raise exception 'FAILED: anon could read recipe_ingredients';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read recipe_ingredients';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.recipes set servings = 51;
+    raise exception 'FAILED: 51 servings accepted';
+  exception when check_violation then
+    raise notice 'ok - servings limited to 1-50';
+  end;
+  begin
+    update public.recipe_ingredients set amount_g = 0;
+    raise exception 'FAILED: ingredient without grams accepted';
+  exception when check_violation then
+    raise notice 'ok - ingredient grams must be positive';
+  end;
+  begin
+    update public.recipe_ingredients set kcal_100g = 901;
+    raise exception 'FAILED: 901 kcal per 100 g accepted';
+  exception when check_violation then
+    raise notice 'ok - kcal per 100 g limited';
+  end;
+  begin
+    update public.recipe_ingredients set source = 'manual';
+    raise exception 'FAILED: manual ingredient with external id accepted';
+  exception when check_violation then
+    raise notice 'ok - recipe ingredient source rules enforced';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.recipes set name = 'Viejo', updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-0000000000c0';
+commit;
+select pg_temp.check((select name from public.recipes where id = 'aaaaaaaa-0000-0000-0000-0000000000c0') = 'Lentejas', 'stale recipe update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1067,6 +1143,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.sleep_logs) = 0
   and (select count(*) from public.saved_meals) = 0 and (select count(*) from public.saved_meal_items) = 0
   and (select count(*) from public.custom_foods) = 0 and (select count(*) from public.body_logs) = 0
+  and (select count(*) from public.recipes) = 0 and (select count(*) from public.recipe_ingredients) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

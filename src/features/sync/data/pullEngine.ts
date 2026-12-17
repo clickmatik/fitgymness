@@ -22,7 +22,7 @@ export const pullCursorKey = (table: SyncTable) => `pull_cursor:${table}`;
 
 const TIMESTAMP_COLUMNS = new Set(['created_at', 'updated_at', 'deleted_at', 'started_at', 'ended_at', 'completed_at']);
 const BOOLEAN_COLUMNS = new Set(['completed', 'unilateral', 'paused']);
-const NUMERIC_COLUMNS = new Set(['weight_kg', 'distance_meters', 'rir', 'rpe', 'reps', 'duration_seconds', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'weekdays', 'amount_ml', 'bed_minutes', 'wake_minutes', 'quality', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g', 'serving_g', 'waist_cm', 'hip_cm', 'chest_cm', 'arm_cm', 'thigh_cm']);
+const NUMERIC_COLUMNS = new Set(['weight_kg', 'distance_meters', 'rir', 'rpe', 'reps', 'duration_seconds', 'position', 'target_sets', 'rep_min', 'rep_max', 'rest_seconds', 'amount_g', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'weekdays', 'amount_ml', 'bed_minutes', 'wake_minutes', 'quality', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g', 'serving_g', 'waist_cm', 'hip_cm', 'chest_cm', 'arm_cm', 'thigh_cm', 'servings']);
 
 /**
  * Local NOT NULL columns added after launch. A server that has not run the matching

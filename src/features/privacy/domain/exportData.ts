@@ -178,6 +178,27 @@ export interface CustomFoodRow {
   updated_at: string;
 }
 
+export interface RecipeRow {
+  id: string;
+  name: string;
+  servings: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecipeIngredientRow {
+  recipe_id: string;
+  position: number;
+  name: string;
+  amount_g: number;
+  kcal_100g: number | null;
+  protein_100g: number | null;
+  carbs_100g: number | null;
+  fat_100g: number | null;
+  source: string;
+  external_id: string | null;
+}
+
 export interface BodyRow {
   id: string;
   log_date: string;
@@ -209,6 +230,8 @@ export interface ExportRows {
   savedMealItems?: SavedMealItemRow[];
   customFoods?: CustomFoodRow[];
   bodyLogs?: BodyRow[];
+  recipes?: RecipeRow[];
+  recipeIngredients?: RecipeIngredientRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -370,6 +393,15 @@ export interface FitgymnessExport {
     servingG: number | null;
     createdAt: string;
     updatedAt: string;
+  }[];
+  /** "Mis recetas": servings the recipe makes and its ingredients (grams, values per 100 g; null = not entered). */
+  recipes: {
+    id: string;
+    name: string;
+    servings: number;
+    createdAt: string;
+    updatedAt: string;
+    ingredients: { name: string; amountG: number; per100g: { kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null }; source: string; externalId: string | null }[];
   }[];
   /** Optional bodyweight (kg) and circumferences (cm), one entry per local date; null = not measured. */
   bodyLog: {
@@ -575,6 +607,26 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       updatedAt: f.updated_at,
     }));
 
+  const ingredientsByRecipe = groupBy(rows.recipeIngredients ?? [], (i) => i.recipe_id);
+  const recipes = [...(rows.recipes ?? [])]
+    .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      servings: r.servings,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      ingredients: [...(ingredientsByRecipe.get(r.id) ?? [])]
+        .sort((a, b) => a.position - b.position)
+        .map((i) => ({
+          name: i.name,
+          amountG: i.amount_g,
+          per100g: { kcal: i.kcal_100g, proteinG: i.protein_100g, carbsG: i.carbs_100g, fatG: i.fat_100g },
+          source: i.source,
+          externalId: i.external_id,
+        })),
+    }));
+
   const bodyLog = latestPerDate((rows.bodyLogs ?? []).map((r) => ({ ...r, date: r.log_date, updatedAt: r.updated_at })))
     .reverse()
     .map((r) => ({
@@ -611,6 +663,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     sleepLog,
     savedMeals,
     customFoods,
+    recipes,
     bodyLog,
   };
 }
@@ -636,6 +689,7 @@ export interface ExportSummary {
   sleepNights: number;
   savedMeals: number;
   customFoods: number;
+  recipes: number;
   bodyEntries: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
@@ -652,6 +706,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     sleepNights: data.sleepLog.length,
     savedMeals: data.savedMeals.length,
     customFoods: data.customFoods.length,
+    recipes: data.recipes.length,
     bodyEntries: data.bodyLog.length,
     serverRecords: data.serverRecords.status,
   };

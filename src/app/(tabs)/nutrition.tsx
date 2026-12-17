@@ -86,6 +86,12 @@ export default function NutritionScreen() {
           onPress={() => router.push({ pathname: '/saved-meals', params: { date, meal: mealForTime(new Date()) } })}
         />
         <FeatureRow
+          icon="restaurant-outline"
+          title={t('recipes.title')}
+          description={t('recipes.rowDesc')}
+          onPress={() => router.push({ pathname: '/recipes', params: { date, meal: mealForTime(new Date()) } })}
+        />
+        <FeatureRow
           icon="leaf-outline"
           title={t('nutrition.basicFoods.open')}
           description={t('nutrition.basicFoods.rowDesc')}

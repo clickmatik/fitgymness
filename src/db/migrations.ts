@@ -364,6 +364,39 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_body_logs_date ON body_logs (log_date);
   CREATE INDEX IF NOT EXISTS idx_body_logs_sync ON body_logs (sync_status, updated_at);
   `,
+  // 19: recipes ("Mis recetas"): ingredients by weight with copied values per 100 g, split into servings.
+  `
+  CREATE TABLE IF NOT EXISTS recipes (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    servings INTEGER NOT NULL DEFAULT 1 CHECK (servings BETWEEN 1 AND 50),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_recipes_sync ON recipes (sync_status, updated_at);
+
+  CREATE TABLE IF NOT EXISTS recipe_ingredients (
+    id TEXT PRIMARY KEY NOT NULL,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+    amount_g REAL NOT NULL CHECK (amount_g > 0 AND amount_g <= 5000),
+    kcal_100g REAL CHECK (kcal_100g IS NULL OR (kcal_100g >= 0 AND kcal_100g <= 900)),
+    protein_100g REAL CHECK (protein_100g IS NULL OR (protein_100g >= 0 AND protein_100g <= 100)),
+    carbs_100g REAL CHECK (carbs_100g IS NULL OR (carbs_100g >= 0 AND carbs_100g <= 100)),
+    fat_100g REAL CHECK (fat_100g IS NULL OR (fat_100g >= 0 AND fat_100g <= 100)),
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','open_food_facts','ciqual')),
+    external_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending'
+  );
+  CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_recipe ON recipe_ingredients (recipe_id, position);
+  CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_sync ON recipe_ingredients (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {
