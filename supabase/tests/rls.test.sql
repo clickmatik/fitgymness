@@ -972,6 +972,76 @@ update public.custom_foods set name = 'Viejo', updated_at = '2000-01-01' where i
 commit;
 select pg_temp.check((select name from public.custom_foods where id = 'aaaaaaaa-0000-0000-0000-0000000000a0') = 'Granola casera', 'stale custom food update ignored');
 
+-- 9v. Body log: owner-only, value checks, at least one value, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.body_logs (id, log_date, weight_kg, waist_cm, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-0000000000b0', '2026-12-17', 82.5, 86, now(), now());
+commit;
+select pg_temp.check((select user_id from public.body_logs where id = 'aaaaaaaa-0000-0000-0000-0000000000b0') = :alice::uuid, 'body log owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.body_logs) = 0, 'bob cannot see alice body log');
+update public.body_logs set weight_kg = 50, updated_at = now() + interval '1 day';
+delete from public.body_logs;
+commit;
+select pg_temp.check((select weight_kg from public.body_logs where id = 'aaaaaaaa-0000-0000-0000-0000000000b0') = 82.5, 'bob cannot change or delete alice body log');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.body_logs (id, user_id, log_date, weight_kg, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', '2026-12-17', 70, now(), now());
+    raise exception 'FAILED: bob created a body log for alice';
+  exception when insufficient_privilege then
+    raise notice 'ok - body log for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.body_logs;
+    raise exception 'FAILED: anon could read body_logs';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read body_logs';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.body_logs set weight_kg = 401;
+    raise exception 'FAILED: weight over 400 kg accepted';
+  exception when check_violation then
+    raise notice 'ok - body weight range enforced';
+  end;
+  begin
+    update public.body_logs set thigh_cm = 5;
+    raise exception 'FAILED: thigh under 10 cm accepted';
+  exception when check_violation then
+    raise notice 'ok - body measurement range enforced';
+  end;
+  begin
+    update public.body_logs set weight_kg = null, waist_cm = null;
+    raise exception 'FAILED: empty body log accepted';
+  exception when check_violation then
+    raise notice 'ok - empty body log rejected';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.body_logs set weight_kg = 60, updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-0000000000b0';
+commit;
+select pg_temp.check((select weight_kg from public.body_logs where id = 'aaaaaaaa-0000-0000-0000-0000000000b0') = 82.5, 'stale body log update ignored');
+begin;
+select pg_temp.as_user(:alice);
+insert into public.consents (consent_type, granted, document_version) values ('body_log_sync', false, 'draft-2026-12');
+delete from public.body_logs where user_id = :alice::uuid;
+commit;
+select pg_temp.check((select count(*) from public.consents where user_id = :alice and consent_type = 'body_log_sync') = 1, 'body_log_sync consent accepted');
+select pg_temp.check((select count(*) from public.body_logs) = 0, 'alice can delete her own body log (withdrawal)');
+begin;
+select pg_temp.as_user(:alice);
+insert into public.body_logs (id, log_date, thigh_cm, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-0000000000b1', '2026-12-17', 55.5, now(), now());
+commit;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -996,7 +1066,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.habits) = 0 and (select count(*) from public.habit_logs) = 0
   and (select count(*) from public.sleep_logs) = 0
   and (select count(*) from public.saved_meals) = 0 and (select count(*) from public.saved_meal_items) = 0
-  and (select count(*) from public.custom_foods) = 0
+  and (select count(*) from public.custom_foods) = 0 and (select count(*) from public.body_logs) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

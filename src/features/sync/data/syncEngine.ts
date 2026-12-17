@@ -5,13 +5,13 @@ export interface RemoteSink {
   upsert(table: SyncTable, rows: Record<string, unknown>[]): Promise<void>;
 }
 
-export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets' | 'diary_entries' | 'exercise_favorites' | 'custom_exercises' | 'water_logs' | 'habits' | 'habit_logs' | 'sleep_logs' | 'saved_meals' | 'saved_meal_items' | 'custom_foods';
+export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets' | 'diary_entries' | 'exercise_favorites' | 'custom_exercises' | 'water_logs' | 'habits' | 'habit_logs' | 'sleep_logs' | 'saved_meals' | 'saved_meal_items' | 'custom_foods' | 'body_logs';
 
 /** Parents before children so composite foreign keys always resolve on the server. */
 export const SYNC_ORDER: readonly SyncTable[] = [
   'custom_exercises',
   'routines', 'routine_exercises', 'workout_sessions', 'workout_exercises', 'workout_sets', 'diary_entries',
-  'exercise_favorites', 'water_logs', 'habits', 'habit_logs', 'sleep_logs', 'saved_meals', 'saved_meal_items', 'custom_foods',
+  'exercise_favorites', 'water_logs', 'habits', 'habit_logs', 'sleep_logs', 'saved_meals', 'saved_meal_items', 'custom_foods', 'body_logs',
 ];
 
 export const COLUMNS: Record<SyncTable, readonly string[]> = {
@@ -41,6 +41,7 @@ export const COLUMNS: Record<SyncTable, readonly string[]> = {
     'created_at', 'updated_at', 'deleted_at',
   ],
   custom_foods: ['id', 'name', 'brand', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g', 'serving_g', 'created_at', 'updated_at', 'deleted_at'],
+  body_logs: ['id', 'log_date', 'weight_kg', 'waist_cm', 'hip_cm', 'chest_cm', 'arm_cm', 'thigh_cm', 'created_at', 'updated_at', 'deleted_at'],
   custom_exercises: ['id', 'name', 'primary_muscle', 'equipment', 'movement', 'tracking', 'unilateral', 'created_at', 'updated_at', 'deleted_at'],
 };
 
@@ -66,10 +67,12 @@ export interface PushResult {
  * A row is marked synced only if it was not edited during the upload.
  * On any error, nothing further is marked and the error propagates.
  */
-export async function pushPending(db: Db, sink: RemoteSink, batchSize = 200): Promise<PushResult> {
+export async function pushPending(db: Db, sink: RemoteSink, batchSize = 200, skip: readonly SyncTable[] = []): Promise<PushResult> {
   let pushed = 0;
   let requeued = 0;
   for (const table of SYNC_ORDER) {
+    // Tables that need a separate consent the user has not given stay on the device.
+    if (skip.includes(table)) continue;
     const seen = new Set<string>();
     for (;;) {
       const rows = await db.getAllAsync<Record<string, SqlValue>>(
@@ -93,9 +96,10 @@ export async function pushPending(db: Db, sink: RemoteSink, batchSize = 200): Pr
   return { pushed, requeued };
 }
 
-export async function countPending(db: Db): Promise<number> {
+export async function countPending(db: Db, skip: readonly SyncTable[] = []): Promise<number> {
   let total = 0;
   for (const table of SYNC_ORDER) {
+    if (skip.includes(table)) continue;
     const row = await db.getFirstAsync<{ c: number }>(`SELECT COUNT(*) AS c FROM ${table} WHERE sync_status = 'pending'`, []);
     total += row?.c ?? 0;
   }
@@ -112,6 +116,18 @@ export async function setMeta(db: Db, key: string, value: string | null): Promis
     'INSERT INTO sync_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     [key, value],
   );
+}
+
+/**
+ * Tables synced only with their own consent (on top of the cloud consent). Without it their rows
+ * never leave the device. After a withdrawal the rows are pending again and the pull cursor is
+ * cleared, so giving the consent again uploads and downloads everything.
+ */
+export const CONSENT_GATED_TABLES: readonly SyncTable[] = ['body_logs'];
+
+export async function resetTableSync(db: Db, table: SyncTable): Promise<void> {
+  await db.runAsync(`UPDATE ${table} SET sync_status = 'pending'`, []);
+  await db.runAsync('DELETE FROM sync_meta WHERE key = ?', [`pull_cursor:${table}`]);
 }
 
 export const META_OWNER = 'owner_user_id';

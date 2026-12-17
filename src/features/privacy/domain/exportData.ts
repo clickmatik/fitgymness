@@ -9,6 +9,7 @@
 
 import { customExerciseId } from '@/features/exercises/domain/customExercises';
 import { clockFromMinutes, sleepDurationMinutes } from '@/features/onboarding/domain/dailyRoutine';
+import { latestPerDate } from '@/features/body/domain/body';
 import { latestPerNight } from '@/features/sleep/domain/sleep';
 import { normalizeWeekdays, weekdaysOf } from '@/features/routines/domain/weekdays';
 
@@ -177,6 +178,19 @@ export interface CustomFoodRow {
   updated_at: string;
 }
 
+export interface BodyRow {
+  id: string;
+  log_date: string;
+  weight_kg: number | null;
+  waist_cm: number | null;
+  hip_cm: number | null;
+  chest_cm: number | null;
+  arm_cm: number | null;
+  thigh_cm: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ExportRows {
   sessions: SessionRow[];
   workoutExercises: WorkoutExerciseRow[];
@@ -194,6 +208,7 @@ export interface ExportRows {
   savedMeals?: SavedMealRow[];
   savedMealItems?: SavedMealItemRow[];
   customFoods?: CustomFoodRow[];
+  bodyLogs?: BodyRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -353,6 +368,19 @@ export interface FitgymnessExport {
     brand: string | null;
     per100g: { kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null };
     servingG: number | null;
+    createdAt: string;
+    updatedAt: string;
+  }[];
+  /** Optional bodyweight (kg) and circumferences (cm), one entry per local date; null = not measured. */
+  bodyLog: {
+    id: string;
+    date: string;
+    weightKg: number | null;
+    waistCm: number | null;
+    hipCm: number | null;
+    chestCm: number | null;
+    armCm: number | null;
+    thighCm: number | null;
     createdAt: string;
     updatedAt: string;
   }[];
@@ -547,6 +575,21 @@ export function buildExport(input: ExportInput): FitgymnessExport {
       updatedAt: f.updated_at,
     }));
 
+  const bodyLog = latestPerDate((rows.bodyLogs ?? []).map((r) => ({ ...r, date: r.log_date, updatedAt: r.updated_at })))
+    .reverse()
+    .map((r) => ({
+      id: r.id,
+      date: r.log_date,
+      weightKg: r.weight_kg,
+      waistCm: r.waist_cm,
+      hipCm: r.hip_cm,
+      chestCm: r.chest_cm,
+      armCm: r.arm_cm,
+      thighCm: r.thigh_cm,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -568,6 +611,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     sleepLog,
     savedMeals,
     customFoods,
+    bodyLog,
   };
 }
 
@@ -592,6 +636,7 @@ export interface ExportSummary {
   sleepNights: number;
   savedMeals: number;
   customFoods: number;
+  bodyEntries: number;
   /** Server-only records: included, not signed in, or not reachable. */
   serverRecords: ExportedServerRecords['status'];
 }
@@ -607,6 +652,7 @@ export function summarizeExport(data: FitgymnessExport): ExportSummary {
     sleepNights: data.sleepLog.length,
     savedMeals: data.savedMeals.length,
     customFoods: data.customFoods.length,
+    bodyEntries: data.bodyLog.length,
     serverRecords: data.serverRecords.status,
   };
 }

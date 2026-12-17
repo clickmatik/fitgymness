@@ -27,6 +27,7 @@ function fakeServer() {
     saved_meals: new Map(),
     saved_meal_items: new Map(),
     custom_foods: new Map(),
+    body_logs: new Map(),
   };
   const calls: { table: SyncTable; ids: string[] }[] = [];
   let failNext = false;

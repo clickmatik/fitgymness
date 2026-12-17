@@ -6,6 +6,7 @@ import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
+import { useBodySyncStore } from '@/features/body/state/bodySyncStore';
 import { useCustomExercisesStore } from '@/features/exercises/state/customExercisesStore';
 import { useFavoritesStore } from '@/features/exercises/state/favoritesStore';
 import { fetchNutritionGoals, upsertNutritionGoals } from '@/features/nutrition/data/goalsRemote';
@@ -17,7 +18,7 @@ import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 
 import { META_LAST_PULL, pullChanges } from '../data/pullEngine';
 import { createSupabaseSink, createSupabaseSource } from '../data/supabaseRemote';
-import { countPending, getMeta, META_LAST_PUSH, META_OWNER, pushPending, setMeta } from '../data/syncEngine';
+import { CONSENT_GATED_TABLES, countPending, getMeta, META_LAST_PUSH, META_OWNER, pushPending, setMeta, type SyncTable } from '../data/syncEngine';
 import { decideSync } from '../domain/ownership';
 import { preferencesFromRemote, shouldApplyRemoteProfile, type RemotePreferencesRow, type RemoteProfileRow } from '../domain/profileMerge';
 
@@ -153,6 +154,16 @@ export async function recordCloudConsent(): Promise<void> {
 
 let running: Promise<void> | null = null;
 
+/** Resolves once no sync run is in progress (never starts one). */
+export function whenSyncIdle(): Promise<void> {
+  return running ?? Promise.resolve();
+}
+
+/** Tables whose separate consent was not given on this device: never uploaded nor downloaded. */
+function gatedTables(): readonly SyncTable[] {
+  return useBodySyncStore.getState().syncConsentAt ? [] : CONSENT_GATED_TABLES;
+}
+
 export const useSyncStore = create<SyncState>()((set) => ({
   status: isSupabaseConfigured ? 'idle' : 'off',
   reasonKey: isSupabaseConfigured ? null : 'sync.reasons.notConfigured',
@@ -162,7 +173,7 @@ export const useSyncStore = create<SyncState>()((set) => ({
   refreshPending: async () => {
     try {
       const db = await getDb();
-      set({ pendingCount: await countPending(db), lastSyncedAt: await getMeta(db, META_LAST_PUSH) });
+      set({ pendingCount: await countPending(db, gatedTables()), lastSyncedAt: await getMeta(db, META_LAST_PUSH) });
     } catch {
       // Local DB errors are surfaced by the workout store.
     }
@@ -180,11 +191,11 @@ export const useSyncStore = create<SyncState>()((set) => ({
         cloudConsent: !!useProfileStore.getState().cloudConsentAt,
       });
       if (decision.kind === 'skip') {
-        set({ status: 'off', reasonKey: `sync.reasons.${decision.reason}`, pendingCount: await countPending(db) });
+        set({ status: 'off', reasonKey: `sync.reasons.${decision.reason}`, pendingCount: await countPending(db, gatedTables()) });
         return;
       }
       if (decision.kind === 'blocked') {
-        set({ status: 'blocked', reasonKey: 'sync.reasons.ownerMismatch', pendingCount: await countPending(db) });
+        set({ status: 'blocked', reasonKey: 'sync.reasons.ownerMismatch', pendingCount: await countPending(db, gatedTables()) });
         return;
       }
       set({ status: 'syncing', reasonKey: null });
@@ -193,8 +204,8 @@ export const useSyncStore = create<SyncState>()((set) => ({
         if (!supabase) throw new Error('Supabase not configured');
         await pushProfile(userId as string);
         // Push first so local edits are on the server before we compare with it.
-        await pushPending(db, createSupabaseSink(supabase));
-        const pulled = await pullChanges(db, createSupabaseSource(supabase));
+        await pushPending(db, createSupabaseSink(supabase), undefined, gatedTables());
+        const pulled = await pullChanges(db, createSupabaseSource(supabase), { skip: gatedTables() });
         await pullProfile(userId as string);
         await syncNutritionGoals(userId as string);
         const now = new Date().toISOString();
@@ -210,10 +221,10 @@ export const useSyncStore = create<SyncState>()((set) => ({
             useFavoritesStore.getState().refresh(),
           ]);
         }
-        set({ status: 'synced', lastSyncedAt: now, pendingCount: await countPending(db) });
+        set({ status: 'synced', lastSyncedAt: now, pendingCount: await countPending(db, gatedTables()) });
       } catch {
         // Never surface raw server errors (may contain data); keep rows pending for retry.
-        set({ status: 'error', reasonKey: 'sync.reasons.failed', pendingCount: await countPending(db) });
+        set({ status: 'error', reasonKey: 'sync.reasons.failed', pendingCount: await countPending(db, gatedTables()) });
       }
     })().finally(() => {
       running = null;

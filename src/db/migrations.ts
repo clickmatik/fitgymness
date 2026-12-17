@@ -344,6 +344,26 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_custom_foods_sync ON custom_foods (sync_status, updated_at);
   `,
+  // 18 — body log: optional bodyweight (kg) and circumferences (cm), one entry per local date.
+  `
+  CREATE TABLE IF NOT EXISTS body_logs (
+    id TEXT PRIMARY KEY NOT NULL,
+    log_date TEXT NOT NULL CHECK (log_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    weight_kg REAL CHECK (weight_kg IS NULL OR (weight_kg >= 20 AND weight_kg <= 400)),
+    waist_cm REAL CHECK (waist_cm IS NULL OR (waist_cm >= 10 AND waist_cm <= 300)),
+    hip_cm REAL CHECK (hip_cm IS NULL OR (hip_cm >= 10 AND hip_cm <= 300)),
+    chest_cm REAL CHECK (chest_cm IS NULL OR (chest_cm >= 10 AND chest_cm <= 300)),
+    arm_cm REAL CHECK (arm_cm IS NULL OR (arm_cm >= 10 AND arm_cm <= 300)),
+    thigh_cm REAL CHECK (thigh_cm IS NULL OR (thigh_cm >= 10 AND thigh_cm <= 300)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending',
+    CHECK (COALESCE(weight_kg, waist_cm, hip_cm, chest_cm, arm_cm, thigh_cm) IS NOT NULL)
+  );
+  CREATE INDEX IF NOT EXISTS idx_body_logs_date ON body_logs (log_date);
+  CREATE INDEX IF NOT EXISTS idx_body_logs_sync ON body_logs (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {
