@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { Button, Card, FeatureRow, SectionHeader, TabScreen } from '@/components/ui';
 import { RoutineList } from '@/features/routines/components/RoutineList';
+import { clockFromMinutes } from '@/features/onboarding/domain/dailyRoutine';
+import { useRemindersStore } from '@/features/reminders/state/remindersStore';
 import { WeekPlanSection } from '@/features/routines/components/WeekPlanSection';
 import { useRoutineStore } from '@/features/routines/state/routineStore';
 import { useWeekPlan } from '@/features/routines/state/useWeekPlan';
@@ -23,6 +25,8 @@ export default function GymScreen() {
   const routines = useRoutineStore((s) => s.routines);
   const refreshRoutines = useRoutineStore((s) => s.refresh);
   const { plan, hasPlan } = useWeekPlan();
+  const workoutReminder = useRemindersStore((s) => s.workout);
+  const reminderText = workoutReminder.enabled ? t('weekPlan.reminderOn', { time: clockFromMinutes(workoutReminder.minutes) }) : t('weekPlan.reminderOff');
   useEffect(() => {
     void refreshRoutines();
   }, [refreshRoutines]);
@@ -35,6 +39,15 @@ export default function GymScreen() {
         <>
           <SectionHeader title={t('weekPlan.title')} />
           <WeekPlanSection plan={plan} hasPlan={hasPlan} workoutActive={!!active} />
+          {hasPlan ? (
+            <FeatureRow
+              icon="notifications-outline"
+              title={t('reminders.workoutToggle')}
+              description={reminderText}
+              accessibilityLabel={`${t('reminders.workoutToggle')}: ${reminderText}`}
+              onPress={() => router.push('/reminders')}
+            />
+          ) : null}
         </>
       ) : null}
 

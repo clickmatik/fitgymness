@@ -2,6 +2,10 @@ import type { Habit } from '@/features/habits/domain/habits';
 
 import {
   DEFAULT_WATER_REMINDER,
+  DEFAULT_WORKOUT_REMINDER,
+  normalizeWorkoutReminder,
+  plannedDays,
+  shortNameList,
   habitReminderCost,
   normalizeHabitReminderTimes,
   normalizeWaterReminder,
@@ -78,5 +82,65 @@ describe('reminderPlan', () => {
     expect(plan.specs.length).toBeLessThanOrEqual(REMINDER_BUDGET);
     expect(plan.specs.length).toBe(6 + 9 * 6);
     expect(plan.skippedHabitIds).toEqual(['h9']);
+  });
+});
+
+describe('workout reminders', () => {
+  const routines = [
+    { name: 'Pierna', weekdays: 0b0001001 }, // Mon, Thu
+    { name: 'brazos', weekdays: 0b0001000 }, // Thu
+    { name: 'Ábside', weekdays: 0b0001000 }, // Thu (accents sort with A)
+    { name: 'Sin días', weekdays: 0 },
+    { name: 'Pierna', weekdays: 0b0000001 }, // duplicate name on Monday
+  ];
+
+  it('lists planned days, Monday first, with sorted unique names', () => {
+    expect(plannedDays(routines)).toEqual([
+      { index: 0, names: ['Pierna'] },
+      { index: 3, names: ['Ábside', 'brazos', 'Pierna'] },
+    ]);
+    expect(plannedDays([])).toEqual([]);
+  });
+
+  it('schedules one weekly reminder per planned day at the chosen time, after water and before habits', () => {
+    const plan = reminderPlan(
+      { ...DEFAULT_WATER_REMINDER, enabled: true, startMinutes: 600, endMinutes: 600 },
+      [habit({ id: 'daily' })],
+      { daily: 1290 },
+      { enabled: true, minutes: 18 * 60 + 15 },
+      routines,
+    );
+    expect(plan.specs.map((s) => s.id)).toEqual([
+      'fitgymness.reminder.water.600',
+      'fitgymness.reminder.workout.2',
+      'fitgymness.reminder.workout.5',
+      'fitgymness.reminder.habit.daily.daily',
+    ]);
+    expect(plan.specs[2]).toEqual({ id: 'fitgymness.reminder.workout.5', kind: 'workout', routineNames: ['Ábside', 'brazos', 'Pierna'], hour: 18, minute: 15, weekday: 5 });
+  });
+
+  it('schedules nothing when off or when no routine has days', () => {
+    expect(reminderPlan(DEFAULT_WATER_REMINDER, [], {}, DEFAULT_WORKOUT_REMINDER, routines).specs).toEqual([]);
+    expect(reminderPlan(DEFAULT_WATER_REMINDER, [], {}, { enabled: true, minutes: 600 }, [{ name: 'X', weekdays: 0 }]).specs).toEqual([]);
+  });
+
+  it('leaves room in the budget: habits are skipped before workout reminders', () => {
+    const habits = Array.from({ length: 10 }, (_, i) => habit({ id: `h${i}`, weekdays: 0b0111111 }));
+    const times = Object.fromEntries(habits.map((h) => [h.id, 480]));
+    const plan = reminderPlan({ ...DEFAULT_WATER_REMINDER, enabled: true }, habits, times, { enabled: true, minutes: 600 }, [{ name: 'Full', weekdays: 127 }]);
+    expect(plan.specs.filter((s) => s.kind === 'workout')).toHaveLength(7);
+    expect(plan.specs.length).toBeLessThanOrEqual(REMINDER_BUDGET);
+    expect(plan.skippedHabitIds).toEqual(['h7', 'h8', 'h9']);
+  });
+
+  it('repairs stored values', () => {
+    expect(normalizeWorkoutReminder(undefined)).toEqual(DEFAULT_WORKOUT_REMINDER);
+    expect(normalizeWorkoutReminder({ enabled: true, minutes: 1440 })).toEqual({ enabled: true, minutes: 1080 });
+    expect(normalizeWorkoutReminder({ enabled: true, minutes: 420 })).toEqual({ enabled: true, minutes: 420 });
+  });
+
+  it('shortens long name lists', () => {
+    expect(shortNameList(['A'])).toEqual({ shown: ['A'], more: 0 });
+    expect(shortNameList(['A', 'B', 'C', 'D'])).toEqual({ shown: ['A', 'B'], more: 2 });
   });
 });

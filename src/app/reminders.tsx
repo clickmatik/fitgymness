@@ -6,18 +6,25 @@ import { useTranslation } from 'react-i18next';
 import { AppText, Button, Card, Chip, FeatureRow, SectionHeader, StackScreen, TextField } from '@/components/ui';
 import { useHabitStore } from '@/features/habits/state/habitStore';
 import { clockFromMinutes, minutesFromClock } from '@/features/onboarding/domain/dailyRoutine';
-import { validateWaterWindow, WATER_EVERY_OPTIONS, waterTimes, type WaterWindowError } from '@/features/reminders/domain/reminders';
+import { plannedDays, validateWaterWindow, WATER_EVERY_OPTIONS, waterTimes, type WaterWindowError } from '@/features/reminders/domain/reminders';
 import { useRemindersStore } from '@/features/reminders/state/remindersStore';
+import { weekdayName } from '@/features/routines/components/weekdayLabels';
+import { useRoutineStore } from '@/features/routines/state/routineStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
- * Gentle local reminders: water during the day and each habit at its own time. They fire at
+ * Gentle local reminders: water during the day, planned workouts and each habit at its own time. They fire at
  * the times chosen here and never say anything about what was or was not done.
  */
 export default function RemindersScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
   const water = useRemindersStore((s) => s.water);
+  const workout = useRemindersStore((s) => s.workout);
+  const setWorkout = useRemindersStore((s) => s.setWorkout);
+  const routines = useRoutineStore((s) => s.routines);
+  const routinesLoaded = useRoutineStore((s) => s.loaded);
+  const refreshRoutines = useRoutineStore((s) => s.refresh);
   const habitTimes = useRemindersStore((s) => s.habitTimes);
   const permission = useRemindersStore((s) => s.permission);
   const skipped = useRemindersStore((s) => s.skippedHabitIds);
@@ -30,15 +37,18 @@ export default function RemindersScreen() {
 
   useEffect(() => {
     void refreshHabits();
+    void refreshRoutines();
     void refreshPermission();
     // Re-check when coming back from the system settings app.
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void refreshPermission();
     });
     return () => sub.remove();
-  }, [refreshHabits, refreshPermission]);
+  }, [refreshHabits, refreshRoutines, refreshPermission]);
 
-  const anyOn = water.enabled || Object.keys(habitTimes).length > 0;
+  const anyOn = water.enabled || workout.enabled || Object.keys(habitTimes).length > 0;
+  const days = plannedDays(routines);
+  const dayName = (index: number) => weekdayName(index, i18n.language, 'short');
   const everyLabel = (m: number) => (m % 60 === 0 ? t('reminders.everyHours', { count: m / 60 }) : t('reminders.everyHoursMinutes', { hours: Math.floor(m / 60), minutes: m % 60 }));
   const times = waterTimes(water).map(clockFromMinutes);
 
@@ -102,6 +112,55 @@ export default function RemindersScreen() {
           </View>
         </>
       ) : null}
+
+      <SectionHeader title={t('reminders.workoutTitle')} />
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ flex: 1 }}>
+          <AppText variant="bodyStrong">{t('reminders.workoutToggle')}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {workout.enabled && days.length > 0 ? t('reminders.workoutAt', { time: clockFromMinutes(workout.minutes), days: days.map((d) => dayName(d.index)).join(', ') }) : t('reminders.workoutHint')}
+          </AppText>
+        </View>
+        <Switch
+          accessibilityLabel={t('reminders.workoutToggle')}
+          value={workout.enabled}
+          onValueChange={(v) => void setWorkout({ enabled: v })}
+          trackColor={{ true: colors.accent, false: colors.border }}
+        />
+      </Card>
+      {workout.enabled ? (
+        <>
+          <WorkoutTimeForm key={workout.minutes} minutes={workout.minutes} />
+          {routinesLoaded && days.length === 0 ? (
+            <Card style={{ gap: spacing.sm }}>
+              <AppText variant="body" tone="secondary">
+                {t('reminders.workoutNoDays')}
+              </AppText>
+              <Button label={t('reminders.workoutGoToGym')} icon="barbell-outline" variant="ghost" onPress={() => router.push('/gym')} />
+            </Card>
+          ) : days.length > 0 ? (
+            <Card style={{ paddingVertical: 0 }} testID="workout-reminder-days">
+              {days.map((d, i) => (
+                <View
+                  key={d.index}
+                  accessible
+                  style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: i === days.length - 1 ? 0 : 1, borderBottomColor: colors.border }}
+                >
+                  <AppText variant="caption" style={{ width: 40, fontWeight: '700' }}>
+                    {dayName(d.index)}
+                  </AppText>
+                  <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>
+                    {d.names.join(', ')}
+                  </AppText>
+                </View>
+              ))}
+            </Card>
+          ) : null}
+        </>
+      ) : null}
+      <AppText variant="caption" tone="secondary">
+        {t('reminders.workoutNote')}
+      </AppText>
 
       <SectionHeader title={t('reminders.habitsTitle')} />
       {habitsLoaded && habits.length === 0 ? (
@@ -199,6 +258,40 @@ function WaterWindowForm({ start, end }: { start: number; end: number }) {
         </View>
       </View>
       {dirty ? <Button label={t('reminders.saveWindow')} variant="secondary" onPress={onSave} /> : null}
+    </View>
+  );
+}
+
+/** Time of the workout reminder; remounted (via key) after a save so it shows the stored value. */
+function WorkoutTimeForm({ minutes }: { minutes: number }) {
+  const { t } = useTranslation();
+  const { spacing } = useTheme();
+  const setWorkout = useRemindersStore((s) => s.setWorkout);
+  const [text, setText] = useState(clockFromMinutes(minutes));
+  const [error, setError] = useState<'empty' | 'invalid' | null>(null);
+  const dirty = text !== clockFromMinutes(minutes);
+  const onSave = () => {
+    const m = minutesFromClock(text);
+    if (m == null) return setError('empty');
+    if (m === 'invalid') return setError('invalid');
+    void setWorkout({ minutes: m });
+  };
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <TextField
+        label={t('reminders.workoutTime')}
+        value={text}
+        onChangeText={(v) => {
+          setText(v);
+          setError(null);
+        }}
+        placeholder="18:00"
+        keyboardType="numbers-and-punctuation"
+        maxLength={5}
+        accessibilityLabel={t('reminders.workoutTime')}
+        error={error ? t(`reminders.error.workout_${error}`) : null}
+      />
+      {dirty ? <Button label={t('reminders.saveTime')} variant="secondary" onPress={onSave} /> : null}
     </View>
   );
 }

@@ -20,7 +20,7 @@ jest.mock('@/db/client', () => ({ getDb: () => Promise.reject(new Error('no db i
 
 const habit = (over: Partial<Habit>): Habit => ({ id: 'h', name: 'Leer', icon: 'book-outline', weekdays: 127, paused: false, position: 0, ...over });
 
-function setup(initial: AlertPermission, onRequest: AlertPermission = 'granted', habits: Habit[] = []) {
+function setup(initial: AlertPermission, onRequest: AlertPermission = 'granted', habits: Habit[] = [], routines: { name: string; weekdays: number }[] = []) {
   const log: string[] = [];
   let permission = initial;
   const n: ReminderNotifier = {
@@ -34,8 +34,8 @@ function setup(initial: AlertPermission, onRequest: AlertPermission = 'granted',
       log.push(`replace:${specs.map((s) => `${s.id}=${contentOf(s).title}`).join(',')}`);
     },
   };
-  setReminderDeps({ notifier: n, loadHabits: async () => habits });
-  useRemindersStore.setState({ water: { enabled: false, startMinutes: 600, endMinutes: 720, everyMinutes: 120 }, habitTimes: {}, permission: null, skippedHabitIds: [], error: false });
+  setReminderDeps({ notifier: n, loadHabits: async () => habits, loadRoutines: async () => routines });
+  useRemindersStore.setState({ water: { enabled: false, startMinutes: 600, endMinutes: 720, everyMinutes: 120 }, workout: { enabled: false, minutes: 1080 }, habitTimes: {}, permission: null, skippedHabitIds: [], error: false });
   return log;
 }
 
@@ -72,5 +72,36 @@ describe('remindersStore', () => {
     setReminderDeps({ loadHabits: () => Promise.reject(new Error('db')) });
     await useRemindersStore.getState().apply(false);
     expect(useRemindersStore.getState().error).toBe(true);
+  });
+});
+
+describe('workout reminder', () => {
+  it('asks for permission when turned on and titles each day with the routines planned', async () => {
+    const log = setup('undetermined', 'granted', [], [
+      { name: 'Legs', weekdays: 0b0000001 },
+      { name: 'Arms', weekdays: 0b0000011 },
+      { name: 'Back', weekdays: 0b0000010 },
+      { name: 'Core', weekdays: 0b0000010 },
+    ]);
+    await useRemindersStore.getState().setWorkout({ enabled: true });
+    expect(log).toEqual([
+      'request',
+      'replace:fitgymness.reminder.workout.2=Today: Arms and Legs,fitgymness.reminder.workout.3=Today: Arms, Back and 1 more',
+    ]);
+  });
+
+  it('changing the time reschedules without asking again', async () => {
+    const log = setup('granted', 'granted', [], [{ name: 'Legs', weekdays: 0b1000000 }]);
+    await useRemindersStore.getState().setWorkout({ enabled: true });
+    await useRemindersStore.getState().setWorkout({ minutes: 7 * 60 + 30 });
+    expect(useRemindersStore.getState().workout).toEqual({ enabled: true, minutes: 450 });
+    expect(log).toEqual(['replace:fitgymness.reminder.workout.1=Today: Legs', 'replace:fitgymness.reminder.workout.1=Today: Legs']);
+  });
+
+  it('cancels the reminders when turned off', async () => {
+    const log = setup('granted', 'granted', [], [{ name: 'Legs', weekdays: 1 }]);
+    await useRemindersStore.getState().setWorkout({ enabled: true });
+    await useRemindersStore.getState().setWorkout({ enabled: false });
+    expect(log[1]).toBe('replace:');
   });
 });
