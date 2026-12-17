@@ -3,7 +3,7 @@
  * Pure TS. Weight is stored in kilograms (shown in the user's unit); measurements in centimetres.
  * No targets, no BMI, no "good" or "bad" values: changes are shown as plain numbers.
  */
-import { parseDecimalInput, toKg, type WeightUnit } from '@/lib/units';
+import { parseDecimalInput, toCm, toKg, type LengthUnit, type WeightUnit } from '@/lib/units';
 
 export const BODY_MEASUREMENTS = ['waist', 'hip', 'chest', 'arm', 'thigh'] as const;
 export type BodyMeasurement = (typeof BODY_MEASUREMENTS)[number];
@@ -35,12 +35,14 @@ const round = (v: number, decimals: number) => {
 
 /**
  * Validates the typed texts ("82,5", "" for not measured). Weight is typed in `unit` and returned
- * in kg (2 decimals, so a lb value survives the round trip); measurements in cm (1 decimal).
+ * in kg (2 decimals, so a lb value survives the round trip); measurements are typed in `lengthUnit`
+ * and returned in cm (1 decimal: an inch value typed with 1 decimal still reads back the same).
  * At least one value is required.
  */
 export function validateBodyEntry(
   texts: Partial<Record<BodyField, string>>,
   unit: WeightUnit,
+  lengthUnit: LengthUnit = 'cm',
 ): { ok: true; values: BodyValues } | { ok: false; errors: BodyErrors } {
   const errors: BodyErrors = {};
   const values: BodyValues = { ...EMPTY_BODY_VALUES };
@@ -57,7 +59,7 @@ export function validateBodyEntry(
       if (kg < WEIGHT_KG_RANGE[0] || kg > WEIGHT_KG_RANGE[1]) errors.weight = 'range';
       else values.weight = kg;
     } else {
-      const cm = round(n, 1);
+      const cm = round(toCm(n, lengthUnit), 1);
       if (cm < MEASUREMENT_CM_RANGE[0] || cm > MEASUREMENT_CM_RANGE[1]) errors[field] = 'range';
       else values[field] = cm;
     }

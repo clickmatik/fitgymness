@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { syncKvStorage } from '@/lib/kvStorage';
 
 import type { EffortScale } from '@/features/workouts/domain/effort';
-import type { WeightUnit } from '@/lib/units';
+import type { LengthUnit, WeightUnit } from '@/lib/units';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type LanguagePreference = 'system' | 'es' | 'en';
@@ -14,6 +14,8 @@ export interface SettingsState {
   themePreference: ThemePreference;
   language: LanguagePreference;
   weightUnit: WeightUnit;
+  /** Unit for body measurements (stored in cm). */
+  lengthUnit: LengthUnit;
   hapticsEnabled: boolean;
   /** Calorie-free and weight-free mode (FITGYMNESS_MASTER §5.1). */
   wellbeingMode: boolean;
@@ -26,6 +28,7 @@ export interface SettingsState {
   setThemePreference: (value: ThemePreference) => void;
   setLanguage: (value: LanguagePreference) => void;
   setWeightUnit: (value: WeightUnit) => void;
+  setLengthUnit: (value: LengthUnit) => void;
   setHapticsEnabled: (value: boolean) => void;
   setWellbeingMode: (value: boolean) => void;
   setDefaultRestSeconds: (value: number) => void;
@@ -41,6 +44,7 @@ export const useSettingsStore = create<SettingsState>()(
       themePreference: 'system',
       language: 'system',
       weightUnit: 'kg',
+      lengthUnit: 'cm',
       hapticsEnabled: true,
       wellbeingMode: false,
       defaultRestSeconds: 120,
@@ -50,6 +54,7 @@ export const useSettingsStore = create<SettingsState>()(
       setThemePreference: (themePreference) => set({ themePreference }),
       setLanguage: (language) => set({ language }),
       setWeightUnit: (weightUnit) => set({ weightUnit }),
+      setLengthUnit: (lengthUnit) => set({ lengthUnit }),
       setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
       setWellbeingMode: (wellbeingMode) => set({ wellbeingMode }),
       setDefaultRestSeconds: (defaultRestSeconds) =>

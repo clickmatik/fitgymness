@@ -53,3 +53,33 @@ export function parseDecimalInput(raw: string): number | null {
   const value = Number(normalized);
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
+
+export type LengthUnit = 'cm' | 'in';
+
+/** Exact international inch. */
+export const CM_PER_IN = 2.54;
+
+/** Converts a stored centimetre value into the user's display unit. */
+export function fromCm(cm: number, unit: LengthUnit): number {
+  return unit === 'cm' ? cm : cm / CM_PER_IN;
+}
+
+/** Converts a value typed in the user's unit into canonical centimetres. */
+export function toCm(value: number, unit: LengthUnit): number {
+  return unit === 'cm' ? value : value * CM_PER_IN;
+}
+
+function roundLength(cm: number, unit: LengthUnit): number {
+  const rounded = Math.round(fromCm(cm, unit) * 10) / 10;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/** Length for display in the user's unit and language: max 1 decimal ("84,5"). */
+export function formatLength(cm: number, unit: LengthUnit, language: string): string {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(roundLength(cm, unit));
+}
+
+/** Length for an editable field: never grouping, so it parses back. */
+export function formatLengthInput(cm: number, unit: LengthUnit, language: string): string {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 1, useGrouping: false }).format(roundLength(cm, unit));
+}

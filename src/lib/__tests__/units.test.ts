@@ -1,4 +1,4 @@
-import { formatWeight, formatWeightInput, fromKg, kgToLb, lbToKg, parseDecimalInput, toKg } from '../units';
+import { formatLength, formatLengthInput, formatWeight, formatWeightInput, fromCm, fromKg, kgToLb, lbToKg, parseDecimalInput, toCm, toKg } from '../units';
 
 describe('units', () => {
   it('converts kg <-> lb with the exact factor', () => {
@@ -51,3 +51,21 @@ describe('localized weights', () => {
   });
 });
 
+
+describe('length units', () => {
+  it('converts between cm and inches', () => {
+    expect(toCm(10, 'in')).toBeCloseTo(25.4);
+    expect(fromCm(25.4, 'in')).toBeCloseTo(10);
+    expect(fromCm(80, 'cm')).toBe(80);
+  });
+
+  it('formats with 1 decimal and keeps a 1-decimal inch value after rounding to 0,1 cm', () => {
+    expect(formatLength(82.6, 'in', 'es')).toBe('32,5');
+    expect(formatLength(84.5, 'cm', 'es')).toBe('84,5');
+    for (let tenths = 40; tenths <= 1180; tenths++) {
+      const typed = tenths / 10;
+      const storedCm = Math.round(toCm(typed, 'in') * 10) / 10;
+      expect(Number(formatLengthInput(storedCm, 'in', 'en'))).toBe(typed);
+    }
+  });
+});

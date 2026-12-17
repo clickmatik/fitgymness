@@ -86,3 +86,15 @@ describe('loggedFields', () => {
     expect(loggedFields({ ...EMPTY_BODY_VALUES, thigh: 50, weight: 70 })).toEqual(['weight', 'thigh']);
   });
 });
+
+describe('validateBodyEntry with inches', () => {
+  it('converts inches to cm with 1 decimal', () => {
+    expect(validateBodyEntry({ waist: '32,5' }, 'kg', 'in')).toEqual({ ok: true, values: { ...EMPTY_BODY_VALUES, waist: 82.6 } });
+  });
+
+  it('checks the range in cm', () => {
+    expect(validateBodyEntry({ waist: '3' }, 'kg', 'in')).toEqual({ ok: false, errors: { waist: 'range' } });
+    expect(validateBodyEntry({ waist: '118' }, 'kg', 'in')).toEqual({ ok: true, values: { ...EMPTY_BODY_VALUES, waist: 299.7 } });
+    expect(validateBodyEntry({ waist: '119' }, 'kg', 'in')).toEqual({ ok: false, errors: { waist: 'range' } });
+  });
+});

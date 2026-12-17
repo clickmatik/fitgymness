@@ -65,6 +65,17 @@ export default function SettingsScreen() {
             ]}
           />
         </Labeled>
+        <Labeled label={t('settings.lengthUnit')}>
+          <SegmentedControl
+            accessibilityLabel={t('settings.lengthUnit')}
+            value={s.lengthUnit}
+            onChange={s.setLengthUnit}
+            segments={[
+              { value: 'cm', label: t('common.cm') },
+              { value: 'in', label: t('common.in') },
+            ]}
+          />
+        </Labeled>
         <Labeled label={t('settings.restTimer')}>
           <SegmentedControl
             accessibilityLabel={t('settings.restTimer')}
