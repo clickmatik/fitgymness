@@ -5,9 +5,13 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Chip, Icon, StackScreen, TextField } from '@/components/ui';
 import { formatAmount } from '@/features/nutrition/components/format';
+import { PantryToggle } from '@/features/nutrition/components/PantryToggle';
 import { shoppingQuantityText } from '@/features/nutrition/components/shoppingFormat';
+import { localDateKey } from '@/features/nutrition/domain/dates';
+import { subtractPantry, type PantryCover } from '@/features/nutrition/domain/pantry';
 import { type Recipe } from '@/features/nutrition/domain/recipes';
 import { additionsFromRecipe, BUY_SERVINGS_MAX, BUY_SERVINGS_MIN, parseServingsToBuy, SHOPPING_ITEMS_MAX } from '@/features/nutrition/domain/shopping';
+import { usePantryStore } from '@/features/nutrition/state/pantryStore';
 import { useRecipesStore } from '@/features/nutrition/state/recipesStore';
 import { useShoppingStore } from '@/features/nutrition/state/shoppingStore';
 import { notify } from '@/lib/dialogs';
@@ -83,12 +87,27 @@ function RecipeToList({ recipe, fromRecipes }: { recipe: Recipe; fromRecipes: bo
   const language = i18n.language;
   const { colors, spacing } = useTheme();
   const add = useShoppingStore((s) => s.add);
+  const pantry = usePantryStore((s) => s.items);
+  const refreshPantry = usePantryStore((s) => s.refresh);
+  const [usePantry, setUsePantry] = useState(true);
   const [servingsText, setServingsText] = useState(() => formatAmount(recipe.servings, language, 2));
   const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const servings = parseServingsToBuy(servingsText);
   const lines = additionsFromRecipe(recipe.ingredients, recipe.servings, servings ?? recipe.servings);
-  const chosen = additionsFromRecipe(recipe.ingredients, recipe.servings, servings ?? recipe.servings, excluded);
+  // Pantry subtraction runs over the ticked lines only, in recipe order.
+  const ticked = recipe.ingredients.flatMap((ing, i) => (excluded.has(ing.id) || !lines[i] ? [] : [{ id: ing.id, line: lines[i] }]));
+  const covers = subtractPantry(
+    ticked.map((x) => x.line),
+    usePantry ? pantry : [],
+    localDateKey(new Date()),
+  );
+  const coverById = new Map<string, PantryCover>(ticked.map((x, i) => [x.id, covers[i] as PantryCover]));
+  const chosen = covers.flatMap((c) => (c.addition ? [c.addition] : []));
+
+  useEffect(() => {
+    void refreshPantry();
+  }, [refreshPantry]);
   const quick = [...new Set([recipe.servings, recipe.servings * 2])].filter((n) => n <= BUY_SERVINGS_MAX);
 
   const toggle = (id: string) =>
@@ -147,22 +166,29 @@ function RecipeToList({ recipe, fromRecipes }: { recipe: Recipe; fromRecipes: bo
         <Card style={{ paddingVertical: 0 }} testID="shopping-recipe-lines">
           {recipe.ingredients.map((ing, i) => {
             const checked = !excluded.has(ing.id);
-            const line = lines[i];
+            const cover = coverById.get(ing.id);
+            const line = cover ? cover.addition : lines[i];
             const quantity = line ? shoppingQuantityText(line, t, language) : null;
+            const have = cover?.have ? (cover.have.amount != null && cover.have.unit ? t('shopping.pantryHave', { amount: shoppingQuantityText({ amount: cover.have.amount, unit: cover.have.unit }, t, language) }) : t('shopping.pantrySome')) : null;
             return (
               <Pressable
                 key={ing.id}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked }}
                 aria-checked={checked}
-                accessibilityLabel={quantity ? `${ing.name}, ${quantity}` : ing.name}
+                accessibilityLabel={[ing.name, quantity, have].filter(Boolean).join(', ')}
                 onPress={() => toggle(ing.id)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget + 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}
               >
                 <Icon name={checked ? 'checkbox' : 'square-outline'} size={24} color={checked ? colors.accentText : colors.textSecondary} />
-                <AppText variant="body" style={{ flex: 1 }}>
-                  {ing.name}
-                </AppText>
+                <View style={{ flex: 1, gap: 2, paddingVertical: spacing.xs }}>
+                  <AppText variant="body">{ing.name}</AppText>
+                  {have ? (
+                    <AppText variant="caption" tone="accent">
+                      {have}
+                    </AppText>
+                  ) : null}
+                </View>
                 {quantity ? (
                   <AppText variant="caption" tone="secondary" tabular>
                     {quantity}
@@ -175,6 +201,7 @@ function RecipeToList({ recipe, fromRecipes }: { recipe: Recipe; fromRecipes: bo
         <AppText variant="caption" tone="secondary">
           {t('shopping.recipeNote')}
         </AppText>
+        {pantry.length > 0 ? <PantryToggle value={usePantry} onChange={setUsePantry} /> : null}
         <Button
           label={t('shopping.addLines', { count: chosen.length })}
           icon="cart-outline"

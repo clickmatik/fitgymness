@@ -432,6 +432,24 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS idx_meal_plan_items_date ON meal_plan_items (plan_date);
   CREATE INDEX IF NOT EXISTS idx_meal_plan_items_sync ON meal_plan_items (sync_status, updated_at);
   `,
+  // 22: pantry at home: optional quantity in g / ml / pieces, place, optional user-typed date.
+  `
+  CREATE TABLE IF NOT EXISTS pantry_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    amount REAL CHECK (amount IS NULL OR (amount > 0 AND amount <= 100000)),
+    unit TEXT CHECK (unit IS NULL OR unit IN ('g','ml','unit')),
+    location TEXT NOT NULL DEFAULT 'pantry' CHECK (location IN ('pantry','fridge','freezer')),
+    expires_on TEXT CHECK (expires_on IS NULL OR expires_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'pending',
+    CHECK ((amount IS NULL) = (unit IS NULL)),
+    CHECK (unit IS NOT 'unit' OR amount <= 999)
+  );
+  CREATE INDEX IF NOT EXISTS idx_pantry_items_sync ON pantry_items (sync_status, updated_at);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

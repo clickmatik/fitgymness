@@ -93,6 +93,7 @@ export default function NutritionScreen() {
         />
         <FeatureRow icon="calendar-outline" title={t('mealPlan.title')} description={t('mealPlan.rowDesc')} onPress={() => router.push('/meal-plan')} />
         <FeatureRow icon="cart-outline" title={t('shopping.title')} description={t('shopping.rowDesc')} onPress={() => router.push('/shopping')} />
+        <FeatureRow icon="file-tray-stacked-outline" title={t('pantry.title')} description={t('pantry.rowDesc')} onPress={() => router.push('/pantry')} />
         <FeatureRow
           icon="leaf-outline"
           title={t('nutrition.basicFoods.open')}

@@ -58,6 +58,10 @@ function rows(): ExportRows {
       { id: 'mp2', plan_date: '2026-12-14', meal: 'dinner', recipe_id: null, title: 'Cena fuera', servings: 1, created_at: T, updated_at: T },
       { id: 'mp1', plan_date: '2026-12-14', meal: 'lunch', recipe_id: 'rc1', title: 'Lentejas', servings: 1.5, created_at: T, updated_at: T },
     ],
+    pantryItems: [
+      { id: 'pa2', name: 'Sal', amount: null, unit: null, location: 'pantry', expires_on: null, created_at: T, updated_at: T },
+      { id: 'pa1', name: 'Leche', amount: 1000, unit: 'ml', location: 'fridge', expires_on: '2026-12-24', created_at: T, updated_at: T },
+    ],
     shoppingItems: [
       { id: 'sh2', name: 'Pan', amount: null, unit: null, category: 'bakery', checked: 1, created_at: T, updated_at: T },
       { id: 'sh1', name: 'Leche', amount: 1500, unit: 'ml', category: 'dairyEggs', checked: 0, created_at: T, updated_at: T },
@@ -156,7 +160,7 @@ describe('buildExport', () => {
 
 describe('summarizeExport / serializeExport', () => {
   it('counts what was exported', () => {
-    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, savedMeals: 1, customFoods: 1, recipes: 1, shoppingItems: 2, plannedMeals: 2, bodyEntries: 2, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input()))).toEqual({ workouts: 2, sets: 2, routines: 1, diaryEntries: 2, waterLogs: 2, habits: 1, sleepNights: 2, savedMeals: 1, customFoods: 1, recipes: 1, shoppingItems: 2, plannedMeals: 2, pantryItems: 2, bodyEntries: 2, serverRecords: 'unavailable' });
     expect(buildExport(input()).habits).toEqual([
       { id: 'hb1', name: 'Leer', icon: 'book-outline', plannedWeekdays: ['monday', 'wednesday'], paused: false, createdAt: T, updatedAt: T, doneDates: ['2026-12-14', '2026-12-15'] },
     ]);
@@ -170,6 +174,10 @@ describe('summarizeExport / serializeExport', () => {
     expect(buildExport(input()).mealPlan).toEqual([
       { id: 'mp1', date: '2026-12-14', meal: 'lunch', recipeId: 'rc1', title: 'Lentejas', servings: 1.5, createdAt: T, updatedAt: T },
       { id: 'mp2', date: '2026-12-14', meal: 'dinner', recipeId: null, title: 'Cena fuera', servings: 1, createdAt: T, updatedAt: T },
+    ]);
+    expect(buildExport(input()).pantry).toEqual([
+      { id: 'pa1', name: 'Leche', amount: 1000, unit: 'ml', location: 'fridge', expiresOn: '2026-12-24', createdAt: T, updatedAt: T },
+      { id: 'pa2', name: 'Sal', amount: null, unit: null, location: 'pantry', expiresOn: null, createdAt: T, updatedAt: T },
     ]);
     expect(buildExport(input()).shoppingList).toEqual([
       { id: 'sh1', name: 'Leche', amount: 1500, unit: 'ml', category: 'dairyEggs', bought: false, createdAt: T, updatedAt: T },
@@ -219,7 +227,7 @@ describe('summarizeExport / serializeExport', () => {
 
   it('handles an empty device', () => {
     const empty: ExportRows = { sessions: [], workoutExercises: [], sets: [], routines: [], routineExercises: [], diary: [], favorites: [], customExercises: [] };
-    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, savedMeals: 0, customFoods: 0, recipes: 0, shoppingItems: 0, plannedMeals: 0, bodyEntries: 0, serverRecords: 'unavailable' });
+    expect(summarizeExport(buildExport(input({ rows: empty })))).toEqual({ workouts: 0, sets: 0, routines: 0, diaryEntries: 0, waterLogs: 0, habits: 0, sleepNights: 0, savedMeals: 0, customFoods: 0, recipes: 0, shoppingItems: 0, plannedMeals: 0, pantryItems: 0, bodyEntries: 0, serverRecords: 'unavailable' });
   });
 });
 

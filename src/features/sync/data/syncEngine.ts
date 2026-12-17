@@ -5,14 +5,14 @@ export interface RemoteSink {
   upsert(table: SyncTable, rows: Record<string, unknown>[]): Promise<void>;
 }
 
-export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets' | 'diary_entries' | 'exercise_favorites' | 'custom_exercises' | 'water_logs' | 'habits' | 'habit_logs' | 'sleep_logs' | 'saved_meals' | 'saved_meal_items' | 'custom_foods' | 'body_logs' | 'recipes' | 'recipe_ingredients' | 'shopping_items' | 'meal_plan_items';
+export type SyncTable = 'routines' | 'routine_exercises' | 'workout_sessions' | 'workout_exercises' | 'workout_sets' | 'diary_entries' | 'exercise_favorites' | 'custom_exercises' | 'water_logs' | 'habits' | 'habit_logs' | 'sleep_logs' | 'saved_meals' | 'saved_meal_items' | 'custom_foods' | 'body_logs' | 'recipes' | 'recipe_ingredients' | 'shopping_items' | 'meal_plan_items' | 'pantry_items';
 
 /** Parents before children so composite foreign keys always resolve on the server. */
 export const SYNC_ORDER: readonly SyncTable[] = [
   'custom_exercises',
   'routines', 'routine_exercises', 'workout_sessions', 'workout_exercises', 'workout_sets', 'diary_entries',
   'exercise_favorites', 'water_logs', 'habits', 'habit_logs', 'sleep_logs', 'saved_meals', 'saved_meal_items', 'custom_foods', 'body_logs',
-  'recipes', 'recipe_ingredients', 'shopping_items', 'meal_plan_items',
+  'recipes', 'recipe_ingredients', 'shopping_items', 'meal_plan_items', 'pantry_items',
 ];
 
 export const COLUMNS: Record<SyncTable, readonly string[]> = {
@@ -49,6 +49,7 @@ export const COLUMNS: Record<SyncTable, readonly string[]> = {
   ],
   shopping_items: ['id', 'name', 'amount', 'unit', 'category', 'checked', 'created_at', 'updated_at', 'deleted_at'],
   meal_plan_items: ['id', 'plan_date', 'meal', 'recipe_id', 'title', 'servings', 'created_at', 'updated_at', 'deleted_at'],
+  pantry_items: ['id', 'name', 'amount', 'unit', 'location', 'expires_on', 'created_at', 'updated_at', 'deleted_at'],
   body_logs: ['id', 'log_date', 'weight_kg', 'waist_cm', 'hip_cm', 'chest_cm', 'arm_cm', 'thigh_cm', 'created_at', 'updated_at', 'deleted_at'],
   custom_exercises: ['id', 'name', 'primary_muscle', 'equipment', 'movement', 'tracking', 'unilateral', 'created_at', 'updated_at', 'deleted_at'],
 };

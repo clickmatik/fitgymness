@@ -1228,6 +1228,58 @@ update public.meal_plan_items set title = 'Viejo', updated_at = '2000-01-01' whe
 commit;
 select pg_temp.check((select title from public.meal_plan_items where id = 'aaaaaaaa-0000-0000-0000-0000000000e0') = 'Lentejas', 'stale meal plan update ignored');
 
+-- 9z. Pantry: owner-only, place and quantity rules, stale updates ignored
+begin;
+select pg_temp.as_user(:alice);
+insert into public.pantry_items (id, name, amount, unit, location, expires_on, created_at, updated_at)
+  values ('aaaaaaaa-0000-0000-0000-0000000000f0', 'Leche', 1000, 'ml', 'fridge', '2026-12-24', now(), now());
+commit;
+select pg_temp.check((select user_id from public.pantry_items where id = 'aaaaaaaa-0000-0000-0000-0000000000f0') = :alice::uuid, 'pantry item owned by alice');
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.pantry_items) = 0, 'bob cannot see alice pantry');
+update public.pantry_items set name = 'Hacked', updated_at = now() + interval '1 day';
+delete from public.pantry_items;
+commit;
+select pg_temp.check((select name from public.pantry_items where id = 'aaaaaaaa-0000-0000-0000-0000000000f0') = 'Leche', 'bob cannot change or delete alice pantry');
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.pantry_items (id, user_id, name, created_at, updated_at)
+      values (gen_random_uuid(), '11111111-1111-1111-1111-111111111111', 'Spoof', now(), now());
+    raise exception 'FAILED: bob added to alice pantry';
+  exception when insufficient_privilege then
+    raise notice 'ok - pantry item for another user rejected';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.pantry_items;
+    raise exception 'FAILED: anon could read pantry_items';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read pantry_items';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.pantry_items set location = 'garage';
+    raise exception 'FAILED: unknown pantry place accepted';
+  exception when check_violation then
+    raise notice 'ok - pantry place enforced';
+  end;
+  begin
+    update public.pantry_items set unit = null;
+    raise exception 'FAILED: amount without unit accepted';
+  exception when check_violation then
+    raise notice 'ok - pantry amount and unit go together';
+  end;
+end $$;
+begin;
+select pg_temp.as_user(:alice);
+update public.pantry_items set name = 'Viejo', updated_at = '2000-01-01' where id = 'aaaaaaaa-0000-0000-0000-0000000000f0';
+commit;
+select pg_temp.check((select name from public.pantry_items where id = 'aaaaaaaa-0000-0000-0000-0000000000f0') = 'Leche', 'stale pantry update ignored');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1256,6 +1308,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.recipes) = 0 and (select count(*) from public.recipe_ingredients) = 0
   and (select count(*) from public.shopping_items) = 0
   and (select count(*) from public.meal_plan_items) = 0
+  and (select count(*) from public.pantry_items) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

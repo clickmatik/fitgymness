@@ -5,10 +5,14 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, StackScreen } from '@/components/ui';
 import { formatAmount } from '@/features/nutrition/components/format';
+import { PantryToggle } from '@/features/nutrition/components/PantryToggle';
+import { shoppingQuantityText } from '@/features/nutrition/components/shoppingFormat';
 import { dateFromKey, localDateKey } from '@/features/nutrition/domain/dates';
 import { shoppingFromPlan, weekFromParam } from '@/features/nutrition/domain/mealPlan';
+import { subtractPantry } from '@/features/nutrition/domain/pantry';
 import { SHOPPING_ITEMS_MAX } from '@/features/nutrition/domain/shopping';
 import { useMealPlanStore } from '@/features/nutrition/state/mealPlanStore';
+import { usePantryStore } from '@/features/nutrition/state/pantryStore';
 import { useRecipesStore } from '@/features/nutrition/state/recipesStore';
 import { useShoppingStore } from '@/features/nutrition/state/shoppingStore';
 import { notify } from '@/lib/dialogs';
@@ -28,17 +32,34 @@ export default function MealPlanShoppingScreen() {
   const recipes = useRecipesStore((s) => s.recipes);
   const refreshRecipes = useRecipesStore((s) => s.refresh);
   const add = useShoppingStore((s) => s.add);
+  const pantry = usePantryStore((s) => s.items);
+  const refreshPantry = usePantryStore((s) => s.refresh);
+  const [usePantry, setUsePantry] = useState(true);
   const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void load(week);
     void refreshRecipes();
-  }, [load, refreshRecipes, week]);
+    void refreshPantry();
+  }, [load, refreshRecipes, refreshPantry, week]);
 
   const planned = items.filter((i) => i.recipeId);
   const result = shoppingFromPlan(items, recipes, excluded);
   const all = shoppingFromPlan(items, recipes);
+  const covers = subtractPantry(result.additions, usePantry ? pantry : [], localDateKey(new Date()));
+  const toAdd = covers.flatMap((c) => (c.addition ? [c.addition] : []));
+  // "Lentejas (300 g)" for each line the pantry covers fully or in part; "Sal" when it has some.
+  const coveredNames = [
+    ...new Set(
+      covers.flatMap((c, i) => {
+        const line = result.additions[i];
+        if (!c.have || !line) return [];
+        const amount = c.have.amount != null && c.have.unit ? shoppingQuantityText({ amount: c.have.amount, unit: c.have.unit }, t, lang) : null;
+        return [amount ? `${line.name} (${amount})` : line.name];
+      }),
+    ),
+  ];
 
   const toggle = (id: string) =>
     setExcluded((s) => {
@@ -49,9 +70,9 @@ export default function MealPlanShoppingScreen() {
     });
 
   const onAdd = async () => {
-    if (result.additions.length === 0) return;
+    if (toAdd.length === 0) return;
     setBusy(true);
-    const res = await add(result.additions, t('mealPlan.title'));
+    const res = await add(toAdd, t('mealPlan.title'));
     setBusy(false);
     if (!res.ok) return notify(t('shopping.saveFailed'), res.reason === 'limit' ? t('shopping.limit', { max: SHOPPING_ITEMS_MAX }) : t('errors.database'));
     router.replace('/shopping');
@@ -107,13 +128,19 @@ export default function MealPlanShoppingScreen() {
       <AppText variant="caption" tone="secondary">
         {t('mealPlan.shoppingNote')}
       </AppText>
+      {pantry.length > 0 ? <PantryToggle value={usePantry} onChange={setUsePantry} /> : null}
+      {coveredNames.length > 0 ? (
+        <AppText variant="caption" tone="accent" accessibilityLiveRegion="polite">
+          {t('shopping.pantryCovered', { names: coveredNames.join(', ') })}
+        </AppText>
+      ) : null}
       <Button
         label={t('mealPlan.shoppingAdd', { count: planned.filter((i) => !excluded.has(i.id)).length })}
         icon="cart-outline"
         size="lg"
         fullWidth
         loading={busy}
-        disabled={result.additions.length === 0}
+        disabled={toAdd.length === 0}
         onPress={() => void onAdd()}
       />
     </StackScreen>

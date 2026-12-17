@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Icon, IconButton, SectionHeader, StackScreen, TextField } from '@/components/ui';
 import { shoppingQuantityText } from '@/features/nutrition/components/shoppingFormat';
+import { PANTRY_ITEMS_MAX } from '@/features/nutrition/domain/pantry';
 import { SHOPPING_ITEMS_MAX, SHOPPING_NAME_MAX, shoppingSections, validateShoppingInput, type ShoppingItem } from '@/features/nutrition/domain/shopping';
+import { usePantryStore } from '@/features/nutrition/state/pantryStore';
 import { useShoppingStore } from '@/features/nutrition/state/shoppingStore';
 import { confirmAsync, notify } from '@/lib/dialogs';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -27,6 +29,8 @@ export default function ShoppingScreen() {
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const moveBought = usePantryStore((s) => s.moveBought);
+  const [moving, setMoving] = useState(false);
 
   useEffect(() => {
     void refresh();
@@ -70,6 +74,14 @@ export default function ShoppingScreen() {
     });
     if (!ok) return;
     if ((await removeChecked()) == null) notify(t('shopping.saveFailed'), t('errors.database'));
+  };
+
+  const onToPantry = async () => {
+    setMoving(true);
+    const res = await moveBought();
+    setMoving(false);
+    if (!res.ok) return notify(t('pantry.saveFailed'), res.reason === 'limit' ? t('pantry.limit', { max: PANTRY_ITEMS_MAX }) : t('errors.database'));
+    router.push('/pantry');
   };
 
   const row = (item: ShoppingItem, index: number) => {
@@ -158,7 +170,12 @@ export default function ShoppingScreen() {
           <View key={s.key} style={{ gap: spacing.sm }} testID={`shopping-section-${s.key}`}>
             <SectionHeader title={s.key === 'bought' ? t('shopping.bought', { count: s.items.length }) : t(`shopping.categories.${s.key}`)} />
             <Card style={{ paddingVertical: 0 }}>{s.items.map(row)}</Card>
-            {s.key === 'bought' ? <Button label={t('shopping.clear')} icon="trash-outline" variant="ghost" onPress={() => void onClearBought()} /> : null}
+            {s.key === 'bought' ? (
+              <>
+                <Button label={t('shopping.toPantry')} icon="file-tray-stacked-outline" variant="secondary" loading={moving} onPress={() => void onToPantry()} />
+                <Button label={t('shopping.clear')} icon="trash-outline" variant="ghost" onPress={() => void onClearBought()} />
+              </>
+            ) : null}
           </View>
         ))}
 
