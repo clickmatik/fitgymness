@@ -7,6 +7,14 @@ Expo-specific guidance (SDK changes, commands, EAS): @AGENTS.md
 2. Inspect the code you will touch. Identify regressions risk before editing.
 3. Implement one manageable vertical slice; run checks; update docs.
 
+## Current plan (founder decisions, 2026-12-17)
+- Goal: publish on the App Store around June 2027. Ship a minimum publishable version first (what exists today + subscriptions), then add the rest gradually.
+- Order: (1) environment ready → (2) test on the founder's iPhone (Expo Go first, development build once there is an Apple Developer account) → (3) minimum publishable version: Free/Pro split, RevenueCat, legal/privacy texts, auth email, store listing, TestFlight beta → (4) after launch: AI coach, achievements / Power Level, social.
+- Freemium (see MASTER §pricing): free app, some features gated behind Pro.
+- Founder promotes the app on social media before launch; the TestFlight beta is what gets shown.
+- The founder has an iPhone (no Android yet) and no Apple / Google developer accounts yet.
+- Claude does nearly all the implementation; the founder does not code.
+
 ## Communication
 - Talk to the founder **in Spanish**. Code, identifiers, commits and internal docs in **English**.
 - Explain important technical decisions plainly. Push back on decisions that hurt security, scalability, usability or cost.
