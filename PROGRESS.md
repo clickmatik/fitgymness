@@ -864,5 +864,6 @@ The founder asked to continue with work that does not need the phone. No schema 
   - Route `/body` (day switcher, form, changes with period control, entries list, sync card, note); Progress › "Peso y medidas". JSON export `bodyLog` + summary/texts; export server note now also lists saved meals and My foods (was missing).
 - **Tested:** `npm run check` 449 pass (4 skipped); lint 0; typecheck 0; `test:db` ALL PASSED (9v); `test:api` 4/4 (round trip 29 rows, body values kept); schema check ok on a fresh database (`body_logs` ok). Unit test of the consent gate (no upload/download/pending count without consent; reset after withdrawal). Web E2E `e2e-body` (dark + light: empty/range/invalid errors, save, past day, changes −1,2 kg and −1,5 cm, 30-day period, lb display 181,9 lb and −2,6 lb, re-save in lb keeps 82.5 kg, delete from the list, export bodyLog and summary): 0 errors, no external requests. Regressions `e2e-progress`, `e2e-sleep`, `e2e-export2`, `e2e-home`, `e2e-week`, `e2e-calc-signedout`: 0 errors.
 - **Not tested:** on a phone; the consent card while signed in (needs the hosted project); sync against the hosted project from the app.
-- **Next action:** founder approves applying `20261217000001_body_logs.sql` to the hosted project.
+- **Hosted:** `20261217000001_body_logs.sql` applied 2026-12-17 (run 50006908634, founder approved): `body_logs` ok (RLS, 4 policies, 2 triggers), column `body_logs.weight_kg` ok, no MISSING rows; only advisor is the known `delete_my_account`.
+- **Next action:** founder chooses the next slice.
 
