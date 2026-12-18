@@ -1,9 +1,20 @@
 import type { Session } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
 import { create } from 'zustand';
 
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
+import { parseAuthCallback } from '../domain/callback';
 import { authErrorKey, normalizeEmail, normalizeOtp } from '../domain/validation';
+
+/**
+ * Where the link in the confirmation email should send the user: back into the app
+ * (`/auth-callback`). Supabase only honours it when the URL is in the project's
+ * Redirect URLs allow list (supabase/README.md); otherwise it falls back to the Site URL.
+ */
+export function authRedirectUrl(): string {
+  return Linking.createURL('auth-callback');
+}
 
 export type AuthResult = { ok: true; needsEmailConfirmation?: boolean } | { ok: false; errorKey: string };
 
@@ -17,6 +28,8 @@ interface AuthState {
   /** Confirms a new account with the code from the sign-up email (signs in on success). */
   verifySignUpCode: (email: string, code: string) => Promise<AuthResult>;
   resendSignUpCode: (email: string) => Promise<AuthResult>;
+  /** Signs in from the URL the confirmation email link opened (tokens in the fragment). */
+  completeFromLink: (url: string | null) => Promise<AuthResult | null>;
   /** Sends the password-recovery email (code). Always reports success to avoid revealing which emails exist. */
   requestPasswordReset: (email: string) => Promise<AuthResult>;
   /** Verifies the recovery code (signs in) and sets the new password. */
@@ -56,7 +69,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
   signUp: async (email, password) => {
     if (!supabase) return NOT_CONFIGURED;
     try {
-      const { data, error } = await supabase.auth.signUp({ email: normalizeEmail(email), password });
+      const { data, error } = await supabase.auth.signUp({ email: normalizeEmail(email), password, options: { emailRedirectTo: authRedirectUrl() } });
       if (error) return { ok: false, errorKey: authErrorKey(error) };
       // With email confirmation enabled (Supabase default) no session is returned yet.
       return { ok: true, needsEmailConfirmation: !data.session };
@@ -78,7 +91,20 @@ export const useAuthStore = create<AuthState>()((set) => ({
   resendSignUpCode: async (email) => {
     if (!supabase) return NOT_CONFIGURED;
     try {
-      const { error } = await supabase.auth.resend({ type: 'signup', email: normalizeEmail(email) });
+      const { error } = await supabase.auth.resend({ type: 'signup', email: normalizeEmail(email), options: { emailRedirectTo: authRedirectUrl() } });
+      return error ? { ok: false, errorKey: authErrorKey(error) } : { ok: true };
+    } catch (e) {
+      return { ok: false, errorKey: authErrorKey({ message: String(e) }) };
+    }
+  },
+
+  completeFromLink: async (url) => {
+    if (!supabase) return NOT_CONFIGURED;
+    const parsed = parseAuthCallback(url);
+    if (parsed.kind === 'none') return null;
+    if (parsed.kind === 'error') return { ok: false, errorKey: 'auth.errors.linkInvalid' };
+    try {
+      const { error } = await supabase.auth.setSession({ access_token: parsed.accessToken, refresh_token: parsed.refreshToken });
       return error ? { ok: false, errorKey: authErrorKey(error) } : { ok: true };
     } catch (e) {
       return { ok: false, errorKey: authErrorKey({ message: String(e) }) };

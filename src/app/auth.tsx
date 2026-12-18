@@ -35,6 +35,8 @@ export default function AuthScreen() {
   const [code, setCode] = useState('');
   const [codeSubmitted, setCodeSubmitted] = useState(false);
   const [resent, setResent] = useState(false);
+  // Kept in memory only, so "I have confirmed it" can sign in without retyping.
+  const [pendingPassword, setPendingPassword] = useState('');
 
   const emailError = submitted ? validateEmail(email) : null;
   const passwordError = submitted && mode === 'signUp' ? validatePassword(password) : null;
@@ -50,9 +52,27 @@ export default function AuthScreen() {
     if (!result.ok) return setFormError(t(result.errorKey));
     if (result.needsEmailConfirmation) {
       setConfirmSentTo(normalizeEmail(email));
+      setPendingPassword(password);
       setPassword('');
       return;
     }
+    await finish();
+  };
+
+  const signInAfterLink = async () => {
+    if (!confirmSentTo) return;
+    setFormError(null);
+    if (!pendingPassword) {
+      setConfirmSentTo(null);
+      setMode('signIn');
+      setEmail(confirmSentTo);
+      return;
+    }
+    setLoading(true);
+    const result = await signIn(confirmSentTo, pendingPassword);
+    setLoading(false);
+    if (!result.ok) return setFormError(t(result.errorKey));
+    setPendingPassword('');
     await finish();
   };
 
@@ -91,6 +111,31 @@ export default function AuthScreen() {
         <AppText variant="body" tone="secondary">
           {t('auth.checkEmailBody', { email: confirmSentTo })}
         </AppText>
+        <AppText variant="body" tone="secondary">
+          {t('auth.linkSteps')}
+        </AppText>
+        <Button label={t('auth.confirmedSignIn')} size="lg" loading={loading} onPress={() => void signInAfterLink()} />
+        {formError ? (
+          <AppText variant="body" tone="danger" accessibilityLiveRegion="assertive">
+            {formError}
+          </AppText>
+        ) : null}
+        <Button
+          label={resent ? t('auth.emailResent') : t('auth.resendEmail')}
+          variant="ghost"
+          disabled={resent}
+          onPress={async () => {
+            const r = await resendSignUpCode(confirmSentTo);
+            if (r.ok) setResent(true);
+            else setFormError(t(r.errorKey));
+          }}
+        />
+        <AppText variant="caption" tone="secondary">
+          {t('auth.resendNote')}
+        </AppText>
+        <AppText variant="caption" tone="secondary">
+          {t('auth.codeOptional')}
+        </AppText>
         <TextField
           label={t('auth.code')}
           value={code}
@@ -101,30 +146,13 @@ export default function AuthScreen() {
           maxLength={12}
           error={codeSubmitted && validateOtp(code) ? t('auth.errors.codeInvalid') : null}
         />
-        {formError ? (
-          <AppText variant="body" tone="danger" accessibilityLiveRegion="assertive">
-            {formError}
-          </AppText>
-        ) : null}
-        <Button label={t('auth.verifyCode')} size="lg" loading={loading} onPress={() => void submitCode()} />
-        <Button
-          label={resent ? t('auth.codeResent') : t('auth.resendCode')}
-          variant="ghost"
-          disabled={resent}
-          onPress={async () => {
-            const r = await resendSignUpCode(confirmSentTo);
-            if (r.ok) setResent(true);
-            else setFormError(t(r.errorKey));
-          }}
-        />
-        <AppText variant="caption" tone="secondary">
-          {t('auth.linkFallback')}
-        </AppText>
+        <Button label={t('auth.verifyCode')} variant="secondary" loading={loading} onPress={() => void submitCode()} />
         <Button
           label={t('auth.backToSignIn')}
           variant="secondary"
           onPress={() => {
             setConfirmSentTo(null);
+            setPendingPassword('');
             setMode('signIn');
             setFormError(null);
             setSubmitted(false);
