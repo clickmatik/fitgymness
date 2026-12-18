@@ -1,7 +1,7 @@
 /**
  * DRAFT legal texts (privacy policy and terms of use). TEMPORARY founder copy:
  * written from what the app actually does today, NOT reviewed by a lawyer.
- * Before launch: fill the [brackets], have them reviewed, publish them at a public
+ * Owner details from the founder (2026-12-18); tax ID still pending. Before launch: fill the remaining [brackets], have them reviewed, publish them at a public
  * URL (the App Store asks for one) and bump LEGAL_VERSION.
  */
 export const CONTENT_STATUS = 'TEMPORARY' as const;
@@ -28,7 +28,7 @@ const es: Record<LegalDoc, LegalText> = {
       {
         title: '1. Quién es el responsable',
         paragraphs: [
-          'El responsable del tratamiento de tus datos es [nombre o razón social], con NIF [NIF] y domicilio en [dirección]. Puedes escribirnos a [email de contacto] para cualquier cuestión sobre privacidad.',
+          'El responsable del tratamiento de tus datos es Clickmatik, con NIF [NIF pendiente] y domicilio en San Rafael, 2, Valencia (España). Puedes escribirnos a business@clickmatik.com para cualquier cuestión sobre privacidad.',
         ],
       },
       {
@@ -69,7 +69,7 @@ const es: Record<LegalDoc, LegalText> = {
         title: '6. Tus derechos',
         paragraphs: [
           'Puedes acceder a tus datos, rectificarlos, suprimirlos, limitar u oponerte a su tratamiento, y pedir su portabilidad. Desde la app puedes exportar tus datos (JSON y CSV) y eliminar tu cuenta.',
-          'Para cualquier otra solicitud escribe a [email de contacto]. Si crees que no hemos atendido bien tu solicitud, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).',
+          'Para cualquier otra solicitud escribe a business@clickmatik.com. Si crees que no hemos atendido bien tu solicitud, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).',
         ],
       },
       {
@@ -94,7 +94,7 @@ const es: Record<LegalDoc, LegalText> = {
     sections: [
       {
         title: '1. Quiénes somos',
-        paragraphs: ['Fitgymness es una app de [nombre o razón social], con NIF [NIF] y domicilio en [dirección]. Contacto: [email de contacto].'],
+        paragraphs: ['Fitgymness es una app de Clickmatik, con NIF [NIF pendiente] y domicilio en San Rafael, 2, Valencia (España). Contacto: business@clickmatik.com.'],
       },
       {
         title: '2. Qué es Fitgymness',
@@ -124,7 +124,7 @@ const es: Record<LegalDoc, LegalText> = {
       {
         title: '6. Contenido y propiedad intelectual',
         paragraphs: [
-          'Los datos que registras son tuyos. La app, su diseño y sus textos son de [titular]. Algunos datos de alimentos proceden de Open Food Facts (licencia ODbL) y de la tabla Ciqual (ANSES); se indica en la app.',
+          'Los datos que registras son tuyos. La app, su diseño y sus textos son de Clickmatik. Algunos datos de alimentos proceden de Open Food Facts (licencia ODbL) y de la tabla Ciqual (ANSES); se indica en la app.',
         ],
       },
       {
@@ -148,7 +148,7 @@ const en: Record<LegalDoc, LegalText> = {
     title: 'Privacy policy',
     updated: 'Draft of 18 December 2026',
     sections: [
-      { title: '1. Who is responsible', paragraphs: ['The controller of your data is [name or company], tax ID [ID], address [address]. Contact: [contact email].'] },
+      { title: '1. Who is responsible', paragraphs: ['The controller of your data is Clickmatik, tax ID [tax ID pending], address San Rafael, 2, Valencia (Spain). Contact: business@clickmatik.com.'] },
       {
         title: '2. What data we process',
         paragraphs: [
@@ -187,7 +187,7 @@ const en: Record<LegalDoc, LegalText> = {
         title: '6. Your rights',
         paragraphs: [
           'You can access, correct, delete, restrict or object to the processing of your data and ask for portability. In the app you can export your data (JSON and CSV) and delete your account.',
-          'For anything else write to [contact email]. You can also complain to the Spanish Data Protection Agency (www.aepd.es).',
+          'For anything else write to business@clickmatik.com. You can also complain to the Spanish Data Protection Agency (www.aepd.es).',
         ],
       },
       { title: '7. Minors', paragraphs: ['Fitgymness is only for people aged 18 or over. The app checks your birth date.'] },
@@ -199,7 +199,7 @@ const en: Record<LegalDoc, LegalText> = {
     title: 'Terms of use',
     updated: 'Draft of 18 December 2026',
     sections: [
-      { title: '1. Who we are', paragraphs: ['Fitgymness is an app by [name or company], tax ID [ID], address [address]. Contact: [contact email].'] },
+      { title: '1. Who we are', paragraphs: ['Fitgymness is an app by Clickmatik, tax ID [tax ID pending], address San Rafael, 2, Valencia (Spain). Contact: business@clickmatik.com.'] },
       {
         title: '2. What Fitgymness is',
         paragraphs: [
@@ -219,7 +219,7 @@ const en: Record<LegalDoc, LegalText> = {
       },
       {
         title: '6. Content and intellectual property',
-        paragraphs: ['The data you log is yours. The app, its design and texts belong to [owner]. Some food data comes from Open Food Facts (ODbL licence) and the Ciqual table (ANSES), as shown in the app.'],
+        paragraphs: ['The data you log is yours. The app, its design and texts belong to Clickmatik. Some food data comes from Open Food Facts (ODbL licence) and the Ciqual table (ANSES), as shown in the app.'],
       },
       {
         title: '7. Availability and liability',
