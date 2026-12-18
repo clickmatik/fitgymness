@@ -53,8 +53,10 @@ export interface PersonalRecord {
   weightKg: number | null;
   previousValue: number;
   newValue: number;
-  /** Positive improvement in the record's own unit (kg, reps or seconds). */
+  /** Positive improvement in the record's own unit (kg, reps or seconds). 0 for a first mark. */
   delta: number;
+  /** First time the exercise is logged: the mark is the starting point (previousValue/delta are 0). */
+  firstTime?: boolean;
 }
 
 interface CandidateSet {
@@ -79,7 +81,8 @@ function maxOf(values: number[]): number | null {
  *
  * Rules (deterministic, see FITGYMNESS_MASTER §5.3/§5.9):
  * - Warm-ups and incomplete sets never count.
- * - With no history, nothing is a record: the first session sets the baseline.
+ * - With no history, nothing is beaten: the first session sets the baseline
+ *   (shown as a "first mark" by detectFirstMarks).
  * - Weighted exercises: max weight, more reps at the same-or-heavier weight
  *   already lifted, and estimated 1RM (≤12 reps). At most one record per type.
  * - Bodyweight exercises: max reps. Duration exercises: max duration.
@@ -154,6 +157,29 @@ export function detectPersonalRecords(
     records.push({ exerciseId, type: 'max_duration', weightKg: null, previousValue: prev, newValue: cur, delta: cur - prev });
   }
   return records;
+}
+
+/**
+ * First marks for ONE exercise: when it has no counted history, the session's best
+ * set becomes a "first mark" (heaviest weight, most reps or longest time), so the
+ * first workout of an exercise also shows and keeps a record. Distance: none yet.
+ */
+export function detectFirstMarks(
+  exerciseId: string,
+  tracking: 'weight_reps' | 'bodyweight_reps' | 'duration' | 'distance_duration',
+  currentSets: readonly CandidateSet[],
+  history: readonly HistoricalSet[],
+): PersonalRecord[] {
+  if (history.some((h) => h.exerciseId === exerciseId && COUNTED_SET_TYPES.includes(h.setType))) return [];
+  const now = counted(currentSets.map((s) => ({ ...s })));
+  const first = (type: RecordType, value: number | null, weightKg: number | null = null): PersonalRecord[] =>
+    value != null && value > 0 ? [{ exerciseId, type, weightKg, previousValue: 0, newValue: value, delta: 0, firstTime: true }] : [];
+  if (tracking === 'weight_reps') {
+    return first('max_weight', maxOf(now.filter((s) => s.weightKg != null && s.weightKg > 0 && s.reps != null && s.reps > 0).map((s) => s.weightKg as number)));
+  }
+  if (tracking === 'bodyweight_reps') return first('max_reps', maxOf(now.map((s) => s.reps ?? 0)));
+  if (tracking === 'duration') return first('max_duration', maxOf(now.map((s) => s.durationSeconds ?? 0)));
+  return [];
 }
 
 function round2(n: number): number {

@@ -22,25 +22,30 @@ const bench: ProgressSetInput[] = [
 ];
 
 describe('recordTimeline', () => {
-  it('replays sessions in order with the end-of-workout rules (first session is the baseline)', () => {
+  it('replays sessions in order with the end-of-workout rules (first session is a first mark)', () => {
     const tl = recordTimeline('barbell_bench_press', 'weight_reps', [...bench].reverse());
     expect(tl.map((r) => [r.sessionId, r.type, r.newValue, r.previousValue])).toEqual([
+      ['s1', 'max_weight', 80, 0], // first mark: warm-up 100 kg ignored
       ['s2', 'max_weight', 82.5, 80],
       ['s2', 'reps_at_weight', 7, 5],
       ['s2', 'estimated_1rm', 98.67, 93.33], // 80 kg × 7 (Epley)
       ['s4', 'max_weight', 85, 82.5],
     ]);
-    expect(tl[0]?.date).toBe('2026-12-03T10:00:00.000Z');
+    expect(tl[0]?.firstTime).toBe(true);
+    expect(tl[1]?.firstTime).toBeUndefined();
+    expect(tl[1]?.date).toBe('2026-12-03T10:00:00.000Z');
   });
 
-  it('gives nothing for one session or no sets', () => {
-    expect(recordTimeline('x', 'weight_reps', bench.filter((s) => s.sessionId === 's1'))).toEqual([]);
+  it('gives only the first mark for one session, nothing without sets', () => {
+    expect(recordTimeline('x', 'weight_reps', bench.filter((s) => s.sessionId === 's1')).map((r) => [r.type, r.newValue, r.delta, r.firstTime])).toEqual([['max_weight', 80, 0, true]]);
+    expect(recordTimeline('x', 'weight_reps', [set('w', 1, 100, 1, { setType: 'warmup' })])).toEqual([]);
     expect(recordTimeline('x', 'weight_reps', [])).toEqual([]);
   });
 
   it('changes when a workout is deleted (derived, never stored)', () => {
     const withoutS2 = bench.filter((s) => s.sessionId !== 's2');
     expect(recordTimeline('b', 'weight_reps', withoutS2).map((r) => [r.sessionId, r.type, r.newValue])).toEqual([
+      ['s1', 'max_weight', 80],
       ['s3', 'max_weight', 82.5],
       ['s3', 'estimated_1rm', 93.5],
       ['s4', 'max_weight', 85], // 85 × 3 ties the 93.5 estimate: not a record
@@ -49,9 +54,15 @@ describe('recordTimeline', () => {
 
   it('handles bodyweight reps and duration', () => {
     const pushups = [set('a', 1, null, 10), set('b', 2, null, 12), set('c', 3, null, 11)];
-    expect(recordTimeline('push_up', 'bodyweight_reps', pushups).map((r) => [r.sessionId, r.type, r.newValue, r.delta])).toEqual([['b', 'max_reps', 12, 2]]);
+    expect(recordTimeline('push_up', 'bodyweight_reps', pushups).map((r) => [r.sessionId, r.type, r.newValue, r.delta])).toEqual([
+      ['a', 'max_reps', 10, 0],
+      ['b', 'max_reps', 12, 2],
+    ]);
     const plank = [set('a', 1, null, null, { durationSeconds: 60 }), set('b', 2, null, null, { durationSeconds: 75 })];
-    expect(recordTimeline('plank', 'duration', plank).map((r) => [r.type, r.newValue])).toEqual([['max_duration', 75]]);
+    expect(recordTimeline('plank', 'duration', plank).map((r) => [r.type, r.newValue])).toEqual([
+      ['max_duration', 60],
+      ['max_duration', 75],
+    ]);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { TrackingType } from '@/features/exercises/domain/types';
 
-import { detectPersonalRecords, estimateOneRepMax, isCountedSet, type PersonalRecord } from './calculations';
+import { detectFirstMarks, detectPersonalRecords, estimateOneRepMax, isCountedSet, type PersonalRecord } from './calculations';
 import type { ProgressSetInput } from './progress';
 import type { HistoricalSet } from './types';
 
@@ -31,14 +31,16 @@ function groupBySession(sets: readonly ProgressSetInput[]): { sessionId: string;
   return out;
 }
 
-/** Every record an exercise has had, oldest first, replaying its sessions in order. */
+/** Every record an exercise has had (its first mark included), oldest first, replaying its sessions in order. */
 export function recordTimeline(exerciseId: string, tracking: TrackingType, sets: readonly ProgressSetInput[]): DatedRecord[] {
   const sessions = groupBySession(sets);
   const history: HistoricalSet[] = [];
   const out: DatedRecord[] = [];
   for (const session of sessions) {
     const current = session.sets.map((s) => ({ setType: s.setType, completed: true, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds }));
-    for (const r of detectPersonalRecords(exerciseId, tracking, current, history)) out.push({ ...r, sessionId: session.sessionId, date: session.date });
+    for (const r of [...detectPersonalRecords(exerciseId, tracking, current, history), ...detectFirstMarks(exerciseId, tracking, current, history)]) {
+      out.push({ ...r, sessionId: session.sessionId, date: session.date });
+    }
     for (const s of session.sets) {
       history.push({ sessionId: s.sessionId, exerciseId, setType: s.setType, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds, completedAt: null });
     }

@@ -11,7 +11,7 @@ import { startOfWeek } from '@/lib/time';
 
 import { WorkoutRepository, type SessionSummaryRow, type SetPatch } from '../data/workoutRepository';
 import { linkWithNext, unlink } from '../domain/supersets';
-import { detectPersonalRecords, type PersonalRecord } from '../domain/calculations';
+import { detectFirstMarks, detectPersonalRecords, type PersonalRecord } from '../domain/calculations';
 import type { WorkoutSession, WorkoutSet } from '../domain/types';
 
 let repoPromise: Promise<WorkoutRepository> | null = null;
@@ -258,6 +258,7 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
             if (!meta) continue;
             const history = await repo.getExerciseHistory(ex.exerciseId, active.id);
             records.push(...detectPersonalRecords(ex.exerciseId, meta.tracking, ex.sets, history));
+            records.push(...detectFirstMarks(ex.exerciseId, meta.tracking, ex.sets, history));
           }
           await repo.finishSession(active.id);
           const result: FinishedWorkout = { sessionId: active.id, records };

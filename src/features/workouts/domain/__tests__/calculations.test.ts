@@ -1,6 +1,7 @@
 import {
   canCompleteSet,
   completedSetCount,
+  detectFirstMarks,
   detectPersonalRecords,
   estimateOneRepMax,
   sessionVolumeKg,
@@ -140,5 +141,39 @@ describe('canCompleteSet', () => {
     expect(canCompleteSet('bodyweight_reps', { weightKg: null, reps: 0, durationSeconds: null, distanceMeters: null })).toBe(false);
     expect(canCompleteSet('duration', { weightKg: null, reps: null, durationSeconds: 30, distanceMeters: null })).toBe(true);
     expect(canCompleteSet('distance_duration', { weightKg: null, reps: null, durationSeconds: null, distanceMeters: 1000 })).toBe(true);
+  });
+});
+
+describe('detectFirstMarks', () => {
+  const s = (weightKg: number | null, reps: number | null, extra: Partial<{ setType: 'working' | 'warmup'; completed: boolean; durationSeconds: number | null }> = {}) => ({
+    setType: 'working' as const,
+    completed: true,
+    weightKg,
+    reps,
+    durationSeconds: null,
+    ...extra,
+  });
+
+  it('gives the heaviest counted set when the exercise has no history', () => {
+    expect(detectFirstMarks('bench', 'weight_reps', [s(60, 8), s(70, 5), s(90, 1, { setType: 'warmup' }), s(80, 3, { completed: false })], [])).toEqual([
+      { exerciseId: 'bench', type: 'max_weight', weightKg: null, previousValue: 0, newValue: 70, delta: 0, firstTime: true },
+    ]);
+  });
+
+  it('gives nothing when there is counted history (records take over)', () => {
+    const history = [{ sessionId: 'old', exerciseId: 'bench', setType: 'working' as const, weightKg: 50, reps: 5, durationSeconds: null, completedAt: null }];
+    expect(detectFirstMarks('bench', 'weight_reps', [s(70, 5)], history)).toEqual([]);
+  });
+
+  it('a warm-up-only history still counts as first time', () => {
+    const history = [{ sessionId: 'old', exerciseId: 'bench', setType: 'warmup' as const, weightKg: 40, reps: 10, durationSeconds: null, completedAt: null }];
+    expect(detectFirstMarks('bench', 'weight_reps', [s(70, 5)], history)).toHaveLength(1);
+  });
+
+  it('covers bodyweight and duration; none for distance or empty sessions', () => {
+    expect(detectFirstMarks('push', 'bodyweight_reps', [s(null, 12), s(null, 15)], []).map((r) => [r.type, r.newValue])).toEqual([['max_reps', 15]]);
+    expect(detectFirstMarks('plank', 'duration', [s(null, null, { durationSeconds: 45 })], []).map((r) => [r.type, r.newValue])).toEqual([['max_duration', 45]]);
+    expect(detectFirstMarks('run', 'distance_duration', [s(null, null, { durationSeconds: 900 })], [])).toEqual([]);
+    expect(detectFirstMarks('bench', 'weight_reps', [s(70, 5, { completed: false })], [])).toEqual([]);
   });
 });

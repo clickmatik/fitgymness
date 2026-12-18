@@ -28,8 +28,9 @@ export function RecordCard({ record, unit, name, date, onPress }: { record: Pers
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const format = useRecordFormat(unit)(record);
-  const previously = t('summary.previously', { value: format.value(record.previousValue) });
-  const a11y = [name, format.label, format.value(record.newValue), format.delta(record.delta), previously, date].filter(Boolean).join('. ');
+  const previously = record.firstTime ? t('summary.firstMark') : t('summary.previously', { value: format.value(record.previousValue) });
+  const deltaText = record.firstTime ? t('summary.firstMarkBadge') : format.delta(record.delta);
+  const a11y = [name, format.label, format.value(record.newValue), deltaText, previously, date].filter(Boolean).join('. ');
   const body = (
     <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
       <Icon name="trophy" color={colors.accentText} size={26} />
@@ -49,7 +50,7 @@ export function RecordCard({ record, unit, name, date, onPress }: { record: Pers
           {format.value(record.newValue)}
         </AppText>
         <AppText variant="caption" tone="accent" tabular style={{ fontWeight: '800' }}>
-          {format.delta(record.delta)}
+          {deltaText}
         </AppText>
       </View>
     </Card>
