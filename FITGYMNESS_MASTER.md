@@ -104,14 +104,19 @@ Root
 
 ### 4.1 Brand tokens (provisional)
 
+Visual direction (redesign 2026-12-18): deep layered blacks, one disciplined green accent reserved for primary actions, progress and live data; white/greys for hierarchy. Support hues (blue, amber) only inside charts and legends (carbs/water, fat/habits).
+
 | Token | Dark | Light |
 |---|---|---|
-| `background` | `#101410` | `#F5F7F3` |
-| `surface` | `#202620` | `#FFFFFF` |
-| `surfaceElevated` | `#2A312A` | `#E9EDE6` |
-| `accent` | `#C6FA68` | `#4E7A00` (text) / `#C6FA68` (fills) |
-| `textPrimary` | `#F5F7F3` | `#101410` |
-| `textSecondary` | `#929D8D` | `#5B6557` |
+| `background` | `#060706` | `#F2F4F0` |
+| `surface` | `#121512` (+ 7 % white hairline) | `#FFFFFF` (+ soft shadow) |
+| `surfaceElevated` / `surfaceHighlight` | `#202420` / `#2A2F2A` | `#EAEEE7` / `#DEE3DA` |
+| `accent` (fills) | `#A3F05B` | `#A3F05B` |
+| `accentText` | `#A3F05B` | `#3B7A12` |
+| `progress` (rings, bars) | `#A3F05B` | `#4C9A1C` |
+| `textPrimary` / `textSecondary` / `textTertiary` | `#F4F6F2` / `#949C90` / `#6E776A` | `#0C0E0C` / `#566052` / `#7D8679` |
+
+Typography: **Barlow Semi Condensed** (display titles, numbers) + **Inter** (running text), loaded with `expo-font`. Radii: controls 14, cards 20, pills full. Elevation through `boxShadow` tokens (`card`, `raised`, `glow`).
 
 All colors, spacing, radii, typography and motion values live in `src/theme/tokens.ts`. Components never hard-code colors.
 
