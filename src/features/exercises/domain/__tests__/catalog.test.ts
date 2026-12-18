@@ -97,3 +97,14 @@ describe('avoided exercises', () => {
     expect(alternativesFor(squat, SEED_EXERCISES, 1, new Set(['goblet_squat'])).map((e) => e.id)).toEqual(['leg_press']);
   });
 });
+
+describe('onlyCustom filter ("Tuyos")', () => {
+  it('keeps only the user exercises and counts as an active filter', () => {
+    const mine = { ...SEED_EXERCISES[0]!, id: 'custom_1', custom: true };
+    const list = [...SEED_EXERCISES, mine];
+    expect(filterExercises(list, { onlyCustom: true }).map((e) => e.id)).toEqual(['custom_1']);
+    expect(filterExercises(list, { onlyCustom: false })).toHaveLength(list.length);
+    expect(activeFilterCount({ onlyCustom: true })).toBe(1);
+    expect(activeFilterCount({ onlyCustom: false })).toBe(0);
+  });
+});

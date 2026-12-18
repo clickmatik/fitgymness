@@ -58,6 +58,7 @@ export default function ExercisePickerScreen() {
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
   const [movement, setMovement] = useState<MovementPattern | null>(null);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [onlyCustom, setOnlyCustom] = useState(false);
   const declaredEquipment = useProfileStore((s) => s.preferences.equipment);
   const myEquipment = useMemo(() => availableEquipment(declaredEquipment), [declaredEquipment]);
   const [onlyMyEquipment, setOnlyMyEquipment] = useState(false);
@@ -74,15 +75,15 @@ export default function ExercisePickerScreen() {
     if (!favoritesLoaded) void useFavoritesStore.getState().refresh();
   }, [favoritesLoaded]);
 
-  const filter: ExerciseFilter = { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet, excludeIds };
+  const filter: ExerciseFilter = { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet, excludeIds, onlyCustom };
   const extraCount = activeFilterCount({ equipment, difficulty, movement });
   const anyFilter = activeFilterCount(filter) > 0;
 
   const results = useMemo(() => {
     void customVersion; // the library list changes when the user's own exercises do
-    const list = filterExercises(libraryExercises(), { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet, excludeIds });
+    const list = filterExercises(libraryExercises(), { query, muscle, equipment, difficulty, movement, onlyIds: onlyFavorites ? favorites : null, availableEquipment: equipmentSet, excludeIds, onlyCustom });
     return list.sort((a, b) => exerciseName(a, i18n.language).localeCompare(exerciseName(b, i18n.language), i18n.language));
-  }, [query, muscle, equipment, difficulty, movement, onlyFavorites, favorites, equipmentSet, excludeIds, i18n.language, customVersion]);
+  }, [query, muscle, equipment, difficulty, movement, onlyFavorites, favorites, equipmentSet, excludeIds, onlyCustom, i18n.language, customVersion]);
 
   const clearFilters = () => {
     setMuscle(null);
@@ -90,6 +91,7 @@ export default function ExercisePickerScreen() {
     setDifficulty(null);
     setMovement(null);
     setOnlyFavorites(false);
+    setOnlyCustom(false);
     setOnlyMyEquipment(false);
     setHideAvoided(false);
   };
@@ -125,6 +127,7 @@ export default function ExercisePickerScreen() {
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
           <Chip label={t('library.favorites')} selected={onlyFavorites} onPress={() => setOnlyFavorites(!onlyFavorites)} />
+          <Chip label={t('library.yours')} selected={onlyCustom} onPress={() => setOnlyCustom(!onlyCustom)} />
           {myEquipment ? (
             <Chip label={t('library.myEquipment')} selected={onlyMyEquipment} onPress={() => setOnlyMyEquipment(!onlyMyEquipment)} />
           ) : null}
@@ -187,7 +190,7 @@ export default function ExercisePickerScreen() {
         contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: insets.bottom + spacing.xxl }}
         ListEmptyComponent={
           <AppText variant="body" tone="secondary" style={{ marginTop: spacing.xl }}>
-            {onlyFavorites && favorites.size === 0 ? t('library.noFavorites') : t('library.noResults')}
+            {onlyCustom && !libraryExercises().some((e) => e.custom) ? t('library.noYours') : onlyFavorites && favorites.size === 0 ? t('library.noFavorites') : t('library.noResults')}
           </AppText>
         }
         ListFooterComponent={
