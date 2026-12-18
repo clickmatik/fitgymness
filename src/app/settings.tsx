@@ -121,6 +121,8 @@ export default function SettingsScreen() {
           description={t('privacy.export.settingsRowDesc')}
           onPress={() => router.push('/data-export')}
         />
+        <FeatureRow icon="shield-checkmark-outline" title={t('legal.privacy')} description={t('legal.settingsDesc')} onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })} />
+        <FeatureRow icon="document-text-outline" title={t('legal.terms')} description={t('legal.settingsDesc')} onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })} />
       </Card>
 
       <AppText variant="caption" tone="secondary" align="center" style={{ marginTop: spacing.xxl, color: colors.textSecondary }}>
