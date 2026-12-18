@@ -10,6 +10,24 @@ export const MAX_TARGET_SETS = 10;
 export const MIN_REPS = 1;
 export const MAX_REPS = 100;
 export const REST_OPTIONS = [60, 90, 120, 180] as const;
+/** Bounds for a custom rest (same as the database check: 15 s – 10 min). */
+export const MIN_REST_SECONDS = 15;
+export const MAX_REST_SECONDS = 600;
+
+export function isValidRestSeconds(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= MIN_REST_SECONDS && value <= MAX_REST_SECONDS;
+}
+
+/**
+ * Parses a custom rest typed by the user: seconds ("75") or minutes:seconds ("1:30").
+ * Returns the seconds, or null when empty, malformed or outside 15 s – 10 min.
+ */
+export function parseRestInput(text: string): number | null {
+  const t = text.trim();
+  const mmss = /^(\d{1,2}):([0-5]\d)$/.exec(t);
+  const seconds = mmss ? Number(mmss[1]) * 60 + Number(mmss[2]) : /^\d{1,3}$/.test(t) ? Number(t) : NaN;
+  return isValidRestSeconds(seconds) ? seconds : null;
+}
 export const ROUTINE_NAME_MAX = 80;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

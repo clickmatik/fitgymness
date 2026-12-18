@@ -6,7 +6,7 @@
 import { base64UrlDecode, base64UrlEncode } from '@/lib/base64url';
 import { utf8Decode, utf8Encode } from '@/lib/encryptedStorage';
 
-import { clampTargetSets, normalizeRepRange, REST_OPTIONS, ROUTINE_NAME_MAX } from './routine';
+import { clampTargetSets, isValidRestSeconds, normalizeRepRange, ROUTINE_NAME_MAX } from './routine';
 import type { Routine, RoutineDraft, RoutineExercise } from './types';
 
 export const SHARE_PREFIX = 'FGR1.';
@@ -104,7 +104,7 @@ export function decodeShareCode(text: string, opts: { isKnownExercise: (id: stri
       targetSets: clampTargetSets(isInt(e.s) ? e.s : 3),
       repMin: reps.repMin,
       repMax: reps.repMax,
-      restSeconds: isInt(e.t) && (REST_OPTIONS as readonly number[]).includes(e.t) ? e.t : null,
+      restSeconds: isValidRestSeconds(e.t) ? e.t : null,
       notes: cleanText(e.o, NOTE_MAX),
       supersetId,
     });

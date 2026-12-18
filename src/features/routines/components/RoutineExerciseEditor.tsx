@@ -8,7 +8,7 @@ import { parseDecimalInput } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
 
-import { MAX_TARGET_SETS, MIN_TARGET_SETS, normalizeRepRange, REST_OPTIONS } from '../domain/routine';
+import { MAX_TARGET_SETS, MIN_TARGET_SETS, normalizeRepRange, parseRestInput, REST_OPTIONS } from '../domain/routine';
 import type { RoutineExercise } from '../domain/types';
 
 export function RoutineExerciseEditor({
@@ -39,6 +39,9 @@ export function RoutineExerciseEditor({
   const { colors, spacing } = useTheme();
   const tracking = getExercise(exercise.exerciseId)?.tracking ?? 'weight_reps';
   const usesReps = tracking === 'weight_reps' || tracking === 'bodyweight_reps';
+  const isPresetRest = exercise.restSeconds == null || (REST_OPTIONS as readonly number[]).includes(exercise.restSeconds);
+  const [customOpen, setCustomOpen] = useState(!isPresetRest);
+  const showCustom = customOpen || !isPresetRest;
 
   return (
     <Card style={[{ gap: spacing.md, paddingHorizontal: spacing.md }, superset ? { borderLeftWidth: 4, borderLeftColor: colors.accent } : null]}>
@@ -106,11 +109,28 @@ export function RoutineExerciseEditor({
       <View style={{ gap: spacing.sm, paddingHorizontal: spacing.xs }}>
         <AppText variant="bodyStrong">{t('routines.rest')}</AppText>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-          <Chip label={t('routines.restDefault')} selected={exercise.restSeconds == null} onPress={() => onChange({ restSeconds: null })} />
+          <Chip
+            label={t('routines.restDefault')}
+            selected={!showCustom && exercise.restSeconds == null}
+            onPress={() => {
+              setCustomOpen(false);
+              onChange({ restSeconds: null });
+            }}
+          />
           {REST_OPTIONS.map((sec) => (
-            <Chip key={sec} label={t('routines.restChip', { seconds: sec })} selected={exercise.restSeconds === sec} onPress={() => onChange({ restSeconds: sec })} />
+            <Chip
+              key={sec}
+              label={t('routines.restChip', { seconds: sec })}
+              selected={!showCustom && exercise.restSeconds === sec}
+              onPress={() => {
+                setCustomOpen(false);
+                onChange({ restSeconds: sec });
+              }}
+            />
           ))}
+          <Chip label={isPresetRest ? t('routines.restCustom') : formatRest(exercise.restSeconds as number)} selected={showCustom} onPress={() => setCustomOpen(true)} />
         </ScrollView>
+        {showCustom ? <RestInput label={t('routines.restCustomLabel', { name: title })} value={isPresetRest ? null : exercise.restSeconds} onCommit={(sec) => onChange({ restSeconds: sec })} /> : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         {superset ? (
@@ -121,6 +141,69 @@ export function RoutineExerciseEditor({
         ) : null}
       </View>
     </Card>
+  );
+}
+
+function formatRest(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return m === 0 ? `${s} s` : `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/** Free rest time: seconds or m:ss, 15 s – 10 min. Commits on blur / submit; invalid input shows an error and keeps the last value. */
+function RestInput({ label, value, onCommit }: { label: string; value: number | null; onCommit: (seconds: number) => void }) {
+  const { t } = useTranslation();
+  const { colors, radii, spacing, typography } = useTheme();
+  const [text, setText] = useState(value == null ? '' : String(value));
+  const [invalid, setInvalid] = useState(false);
+  const commit = () => {
+    if (text.trim() === '') return setInvalid(false);
+    const sec = parseRestInput(text);
+    setInvalid(sec == null);
+    if (sec != null) onCommit(sec);
+  };
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <TextInput
+          accessibilityLabel={label}
+          accessibilityHint={t('routines.restCustomHint')}
+          value={text}
+          onChangeText={(v) => {
+            setText(v);
+            if (invalid) setInvalid(false);
+          }}
+          onBlur={commit}
+          onSubmitEditing={commit}
+          keyboardType="numbers-and-punctuation"
+          returnKeyType="done"
+          selectTextOnFocus
+          maxLength={5}
+          placeholder="75"
+          placeholderTextColor={colors.textSecondary}
+          style={{
+            width: 88,
+            height: touchTarget,
+            borderRadius: radii.sm,
+            backgroundColor: colors.surfaceElevated,
+            color: colors.textPrimary,
+            textAlign: 'center',
+            borderWidth: invalid ? 1 : 0,
+            borderColor: colors.danger,
+            ...typography.bodyStrong,
+            fontVariant: ['tabular-nums'],
+          }}
+        />
+        <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>
+          {t('routines.restCustomHint')}
+        </AppText>
+      </View>
+      {invalid ? (
+        <AppText variant="caption" tone="danger" accessibilityLiveRegion="assertive">
+          {t('routines.restCustomInvalid')}
+        </AppText>
+      ) : null}
+    </View>
   );
 }
 

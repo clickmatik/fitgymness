@@ -1,6 +1,6 @@
 import type { WorkoutSession, WorkoutSet } from '@/features/workouts/domain/types';
 
-import { clampTargetSets, moveItem, normalizeRepRange, planSets, reindex, routineExercisesFromSession, validateRoutineDraft } from '../routine';
+import { clampTargetSets, isValidRestSeconds, parseRestInput, moveItem, normalizeRepRange, planSets, reindex, routineExercisesFromSession, validateRoutineDraft } from '../routine';
 import type { RoutineExercise } from '../types';
 
 const set = (p: Partial<WorkoutSet> = {}): WorkoutSet => ({
@@ -106,5 +106,26 @@ describe('list helpers', () => {
     expect(moveItem([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
     const moved = reindex(moveItem([target({ id: 'a' }), target({ id: 'b', position: 1 })], 1, -1));
     expect(moved.map((e) => [e.id, e.position])).toEqual([['b', 0], ['a', 1]]);
+  });
+});
+
+describe('parseRestInput (custom rest)', () => {
+  it('accepts seconds and minutes:seconds within 15 s – 10 min', () => {
+    expect(parseRestInput('75')).toBe(75);
+    expect(parseRestInput(' 1:30 ')).toBe(90);
+    expect(parseRestInput('10:00')).toBe(600);
+    expect(parseRestInput('15')).toBe(15);
+  });
+
+  it('rejects empty, malformed or out-of-range input', () => {
+    for (const bad of ['', '10', '601', '10:01', '1:5', '1,5', 'abc', '-30', '1:60']) expect(parseRestInput(bad)).toBeNull();
+  });
+
+  it('isValidRestSeconds matches the database check', () => {
+    expect(isValidRestSeconds(15)).toBe(true);
+    expect(isValidRestSeconds(600)).toBe(true);
+    expect(isValidRestSeconds(14)).toBe(false);
+    expect(isValidRestSeconds(75.5)).toBe(false);
+    expect(isValidRestSeconds('75')).toBe(false);
   });
 });
