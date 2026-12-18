@@ -20,7 +20,6 @@ import { pendingToday } from '@/features/routines/domain/weekdays';
 import { useRoutineStore } from '@/features/routines/state/routineStore';
 import { useWeekPlan } from '@/features/routines/state/useWeekPlan';
 import { useSettingsStore } from '@/features/settings/settingsStore';
-import { ActiveWorkoutBanner } from '@/features/workouts/components/ActiveWorkoutBanner';
 import { WeekStrip } from '@/features/workouts/components/WeekStrip';
 import { useStartRoutine, useStartWorkout } from '@/features/workouts/state/useStartWorkout';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
@@ -54,7 +53,8 @@ export function WorkoutCard() {
     if (!routinesLoaded) void useRoutineStore.getState().refresh();
   }, [routinesLoaded]);
 
-  if (active) return <ActiveWorkoutBanner />;
+  // The in-progress workout is shown by the dock above the tab bar.
+  if (active) return <></>;
   const onStartRoutine = async (id: string) => {
     const result = await startRoutine(id);
     if (result === 'busy') notify(t('routines.busyTitle'), t('routines.busyBody'));

@@ -10,7 +10,6 @@ import { useRemindersStore } from '@/features/reminders/state/remindersStore';
 import { WeekPlanSection } from '@/features/routines/components/WeekPlanSection';
 import { useRoutineStore } from '@/features/routines/state/routineStore';
 import { useWeekPlan } from '@/features/routines/state/useWeekPlan';
-import { ActiveWorkoutBanner } from '@/features/workouts/components/ActiveWorkoutBanner';
 import { SessionHistoryList } from '@/features/workouts/components/SessionHistoryList';
 import { useStartWorkout } from '@/features/workouts/state/useStartWorkout';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
@@ -33,7 +32,7 @@ export default function GymScreen() {
 
   return (
     <TabScreen title={t('gym.title')}>
-      {active ? <ActiveWorkoutBanner /> : <Button label={t('gym.startEmpty')} icon="add" size="lg" onPress={() => void startWorkout()} />}
+      {active ? null : <Button label={t('gym.startEmpty')} icon="add" size="lg" onPress={() => void startWorkout()} />}
 
       {routines.length > 0 ? (
         <>

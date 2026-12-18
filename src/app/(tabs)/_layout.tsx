@@ -1,9 +1,11 @@
 import { Redirect } from 'expo-router';
-import { Tabs } from 'expo-router/js-tabs';
+import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Icon, type IconName } from '@/components/ui';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
+import { ActiveWorkoutDock } from '@/features/workouts/components/ActiveWorkoutDock';
 import { useStoresHydrated } from '@/lib/useStoresHydrated';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -25,6 +27,13 @@ export default function TabLayout() {
   if (!onboarded) return <Redirect href="/onboarding" />;
   return (
     <Tabs
+      // The in-progress workout card sits right above the tab bar on every tab.
+      tabBar={(props) => (
+        <View>
+          <ActiveWorkoutDock />
+          <BottomTabBar {...props} />
+        </View>
+      )}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.accentText,
