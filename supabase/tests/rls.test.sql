@@ -1337,6 +1337,45 @@ begin
   end;
 end $$;
 
+-- 9zb. apply_revenuecat_event: service role only, idempotent, stale-safe, patch keeps other fields
+do $$
+declare r text;
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    perform public.apply_revenuecat_event('evt_x', 'INITIAL_PURCHASE', array['22222222-2222-2222-2222-222222222222']::uuid[], 'upsert', '{"plan":"pro","status":"active","last_event_at":"2026-12-18T10:00:00Z"}');
+    raise exception 'FAILED: a client could apply a RevenueCat event';
+  exception when insufficient_privilege then
+    raise notice 'ok - clients cannot apply RevenueCat events';
+  end;
+  perform set_config('role', 'service_role', true);
+  r := public.apply_revenuecat_event('evt_b1', 'INITIAL_PURCHASE', array['99999999-9999-9999-9999-999999999999', '22222222-2222-2222-2222-222222222222']::uuid[], 'upsert',
+    '{"plan":"pro","status":"active","product_id":"pro_monthly","store":"app_store","period":"monthly","expires_at":"2027-01-18T10:00:00Z","will_renew":true,"last_event_at":"2026-12-18T10:00:00Z"}');
+  if r <> 'ok' then raise exception 'FAILED: purchase not applied (%)', r; end if;
+  if (select plan from public.subscription_entitlements where user_id = '22222222-2222-2222-2222-222222222222') <> 'pro' then raise exception 'FAILED: bob not pro'; end if;
+  raise notice 'ok - purchase grants pro to the first real user id';
+  if public.apply_revenuecat_event('evt_b1', 'INITIAL_PURCHASE', array['22222222-2222-2222-2222-222222222222']::uuid[], 'upsert', '{"plan":"pro","status":"active","last_event_at":"2026-12-18T10:00:00Z"}') <> 'duplicate' then
+    raise exception 'FAILED: duplicate event applied twice';
+  end if;
+  raise notice 'ok - duplicate event ignored';
+  r := public.apply_revenuecat_event('evt_b2', 'CANCELLATION', array['22222222-2222-2222-2222-222222222222']::uuid[], 'patch', '{"status":"cancelled","will_renew":false,"last_event_at":"2026-12-19T10:00:00Z"}');
+  if r <> 'ok' or (select plan || '/' || status || '/' || will_renew::text || '/' || product_id from public.subscription_entitlements where user_id = '22222222-2222-2222-2222-222222222222') <> 'pro/cancelled/false/pro_monthly' then
+    raise exception 'FAILED: cancellation patch wrong';
+  end if;
+  raise notice 'ok - cancellation keeps pro until expiry and other fields';
+  if public.apply_revenuecat_event('evt_b0', 'EXPIRATION', array['22222222-2222-2222-2222-222222222222']::uuid[], 'patch', '{"plan":"free","status":"expired","last_event_at":"2026-12-17T10:00:00Z"}') <> 'stale'
+     or (select plan from public.subscription_entitlements where user_id = '22222222-2222-2222-2222-222222222222') <> 'pro' then
+    raise exception 'FAILED: late event overwrote a newer one';
+  end if;
+  raise notice 'ok - late (stale) event ignored';
+  if public.apply_revenuecat_event('evt_b3', 'INITIAL_PURCHASE', array['99999999-9999-9999-9999-999999999999']::uuid[], 'upsert', '{"plan":"pro","status":"active","last_event_at":"2026-12-18T10:00:00Z"}') <> 'no_user' then
+    raise exception 'FAILED: unknown user accepted';
+  end if;
+  raise notice 'ok - unknown user ignored';
+  perform set_config('role', 'postgres', true);
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1366,7 +1405,8 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.shopping_items) = 0
   and (select count(*) from public.meal_plan_items) = 0
   and (select count(*) from public.pantry_items) = 0
-  and (select count(*) from public.subscription_entitlements) = 0 and (select count(*) from public.revenuecat_events) = 0
+  and (select count(*) from public.subscription_entitlements where user_id = :alice) = 0 and (select count(*) from public.revenuecat_events where user_id = :alice) = 0
+  and (select count(*) from public.subscription_entitlements where user_id = :bob) = 1
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

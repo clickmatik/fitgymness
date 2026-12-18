@@ -79,3 +79,13 @@ Two workflows let changes reach the hosted database without anyone pasting keys 
 Because the first three migrations were run by hand in the SQL editor, the hosted migration history is empty. After the first check shows "Schema check: all ok", run **Supabase apply** with `mark-existing` once; from then on new migrations go through `apply`.
 
 Note: the token and password are powerful. Anyone who can push workflow files to this repository could use them, so keep write access to the repository limited. Revoke the token in Supabase if it is ever exposed.
+
+## RevenueCat webhook (prepared, not deployed)
+
+`functions/revenuecat-webhook/` receives RevenueCat events and keeps `subscription_entitlements` up to date. The decision logic is in `functions/_shared/revenuecat.ts` (Jest-tested); the write is the SQL function `apply_revenuecat_event` (idempotent by event id, ignores late events, service role only; RLS-tested). The app must identify buyers with the Supabase user id (`Purchases.logIn(userId)`).
+
+When the RevenueCat account exists (founder):
+1. Supabase → Edge Functions → Secrets: `REVENUECAT_WEBHOOK_AUTH` (a long random value), optionally `REVENUECAT_ENTITLEMENT_ID` (default `pro`) and `REVENUECAT_ALLOW_SANDBOX` (`true` while TestFlight testers should get Pro).
+2. Deploy: `npx supabase functions deploy revenuecat-webhook --no-verify-jwt` (RevenueCat sends no Supabase token; the Authorization secret protects it).
+3. RevenueCat → Integrations → Webhooks: URL `https://<ref>.supabase.co/functions/v1/revenuecat-webhook`, Authorization header = the same secret value.
+

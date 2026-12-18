@@ -35,7 +35,7 @@ from info
 union all
 select 'fn:' || f, to_regprocedure('public.' || f) is not null, null, null, null, null,
        case when to_regprocedure('public.' || f) is null then 'MISSING' else 'ok' end
-from (values ('delete_my_account()'), ('skip_stale_update()'), ('set_server_updated_at()')) as fns(f)
+from (values ('delete_my_account()'), ('skip_stale_update()'), ('set_server_updated_at()'), ('apply_revenuecat_event(text,text,uuid[],text,jsonb)')) as fns(f)
 union all
 -- Server-only table: RLS on and deliberately no policies (invisible to clients).
 select 'server-only:revenuecat_events', to_regclass('public.revenuecat_events') is not null,
@@ -59,5 +59,5 @@ from (values ('workout_exercises', 'superset_id'), ('routine_exercises', 'supers
              ('training_preferences', 'water_goal_ml'), ('habits', 'paused'),
              ('habit_logs', 'log_date'), ('sleep_logs', 'quality'),
              ('saved_meal_items', 'external_id'), ('custom_foods', 'kcal_100g'), ('body_logs', 'weight_kg'),
-             ('recipes', 'servings'), ('recipe_ingredients', 'kcal_100g'), ('shopping_items', 'checked'), ('meal_plan_items', 'servings'), ('pantry_items', 'expires_on')) as cols(t, c)
+             ('recipes', 'servings'), ('recipe_ingredients', 'kcal_100g'), ('shopping_items', 'checked'), ('meal_plan_items', 'servings'), ('pantry_items', 'expires_on'), ('subscription_entitlements', 'last_event_at')) as cols(t, c)
 order by 1;
