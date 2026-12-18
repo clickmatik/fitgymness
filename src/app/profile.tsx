@@ -41,7 +41,7 @@ export default function ProfileScreen() {
           icon="star-outline"
           title={t('profile.subscription')}
           description={`${t('profile.subscriptionPlanned')} ${t('profile.pricePreview', { monthly: PRICING.proMonthly, annual: PRICING.proAnnual })}`}
-          badge={{ kind: 'planned', label: t('common.phase', { phase: 5 }) }}
+          onPress={() => router.push('/subscription')}
         />
       </View>
     </StackScreen>
