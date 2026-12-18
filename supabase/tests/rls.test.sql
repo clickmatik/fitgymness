@@ -1280,6 +1280,63 @@ update public.pantry_items set name = 'Viejo', updated_at = '2000-01-01' where i
 commit;
 select pg_temp.check((select name from public.pantry_items where id = 'aaaaaaaa-0000-0000-0000-0000000000f0') = 'Leche', 'stale pantry update ignored');
 
+-- 9za. Subscription entitlements: read own only; clients can never grant themselves Pro
+insert into public.subscription_entitlements (user_id, plan, status, store, period, expires_at, will_renew)
+  values (:alice, 'pro', 'active', 'app_store', 'monthly', now() + interval '30 days', true);
+insert into public.revenuecat_events (event_id, user_id, event_type) values ('evt_1', :alice, 'INITIAL_PURCHASE');
+begin;
+select pg_temp.as_user(:alice);
+select pg_temp.check((select plan from public.subscription_entitlements) = 'pro', 'alice reads her entitlement');
+commit;
+begin;
+select pg_temp.as_user(:bob);
+select pg_temp.check((select count(*) from public.subscription_entitlements) = 0, 'bob cannot see alice entitlement');
+commit;
+do $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    insert into public.subscription_entitlements (user_id, plan) values ('22222222-2222-2222-2222-222222222222', 'pro');
+    raise exception 'FAILED: bob granted himself pro';
+  exception when insufficient_privilege then
+    raise notice 'ok - client cannot insert an entitlement';
+  end;
+  perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+  begin
+    update public.subscription_entitlements set expires_at = now() + interval '100 years';
+    raise exception 'FAILED: alice extended her own entitlement';
+  exception when insufficient_privilege then
+    raise notice 'ok - client cannot update an entitlement';
+  end;
+  begin
+    perform count(*) from public.revenuecat_events;
+    raise exception 'FAILED: client could read revenuecat_events';
+  exception when insufficient_privilege then
+    raise notice 'ok - clients cannot read revenuecat_events';
+  end;
+  perform set_config('role', 'anon', true);
+  begin
+    perform count(*) from public.subscription_entitlements;
+    raise exception 'FAILED: anon could read subscription_entitlements';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read subscription_entitlements';
+  end;
+  perform set_config('role', 'postgres', true);
+  begin
+    update public.subscription_entitlements set plan = 'gold';
+    raise exception 'FAILED: unknown plan accepted';
+  exception when check_violation then
+    raise notice 'ok - plan enforced';
+  end;
+  begin
+    insert into public.revenuecat_events (event_id, event_type) values ('evt_1', 'RENEWAL');
+    raise exception 'FAILED: duplicate RevenueCat event accepted';
+  exception when unique_violation then
+    raise notice 'ok - RevenueCat events are processed once';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1309,6 +1366,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.shopping_items) = 0
   and (select count(*) from public.meal_plan_items) = 0
   and (select count(*) from public.pantry_items) = 0
+  and (select count(*) from public.subscription_entitlements) = 0 and (select count(*) from public.revenuecat_events) = 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

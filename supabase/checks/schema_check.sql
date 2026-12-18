@@ -7,7 +7,8 @@ with expected(table_name) as (
          ('routines'), ('routine_exercises'), ('diary_entries'),
          ('exercise_favorites'), ('custom_exercises'), ('nutrition_goals'), ('water_logs'),
          ('habits'), ('habit_logs'), ('sleep_logs'), ('saved_meals'), ('saved_meal_items'), ('custom_foods'), ('body_logs'),
-         ('recipes'), ('recipe_ingredients'), ('shopping_items'), ('meal_plan_items'), ('pantry_items')
+         ('recipes'), ('recipe_ingredients'), ('shopping_items'), ('meal_plan_items'), ('pantry_items'),
+         ('subscription_entitlements')
 ), info as (
   select e.table_name,
          c.oid,
@@ -35,6 +36,15 @@ union all
 select 'fn:' || f, to_regprocedure('public.' || f) is not null, null, null, null, null,
        case when to_regprocedure('public.' || f) is null then 'MISSING' else 'ok' end
 from (values ('delete_my_account()'), ('skip_stale_update()'), ('set_server_updated_at()')) as fns(f)
+union all
+-- Server-only table: RLS on and deliberately no policies (invisible to clients).
+select 'server-only:revenuecat_events', to_regclass('public.revenuecat_events') is not null,
+       coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.revenuecat_events')), false), null, null,
+       case when to_regclass('public.revenuecat_events') is null then false else has_table_privilege('authenticated', to_regclass('public.revenuecat_events'), 'select') end,
+       case when to_regclass('public.revenuecat_events') is null then 'MISSING'
+            when not (select relrowsecurity from pg_class where oid = to_regclass('public.revenuecat_events')) then 'NO_RLS'
+            when has_table_privilege('authenticated', to_regclass('public.revenuecat_events'), 'select') then 'CLIENT_READ'
+            else 'ok' end
 union all
 select 'col:' || t || '.' || c, exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = c),
        null, null, null, null,
