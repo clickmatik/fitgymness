@@ -26,7 +26,8 @@ import {
   type CoachRequest,
 } from '../_shared/coach.ts';
 
-const DEFAULT_MODEL = 'claude-opus-5-5';
+// Founder decision 2026-12-18: Claude Sonnet 5.5 (balance of quality and cost).
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',

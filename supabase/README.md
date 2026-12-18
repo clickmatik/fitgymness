@@ -99,4 +99,4 @@ Without `ANTHROPIC_API_KEY` the function runs in **development mode**: replies a
 To deploy (founder approval needed for the paid key):
 1. Migration `20261218000003_ai_usage.sql` applied to the hosted project.
 2. Deploy: `npx supabase functions deploy coach-chat` (JWT verification stays on).
-3. Supabase → Edge Functions → Secrets: `ANTHROPIC_API_KEY` (from the Claude Console; never in the app or the repo) and optionally `COACH_MODEL` (default `claude-opus-5-5`; e.g. `claude-sonnet-5-5` or `claude-haiku-5-5`).
+3. Supabase → Edge Functions → Secrets: `ANTHROPIC_API_KEY` (from the Claude Console; never in the app or the repo) and optionally `COACH_MODEL` (default `claude-sonnet-5-5`, founder decision 2026-12-18; e.g. `claude-haiku-5-5` to save cost).
