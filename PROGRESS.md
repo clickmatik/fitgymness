@@ -960,7 +960,8 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Tested:** `npm run typecheck` 0, `npm run lint` 0, `npm test` 603 pass (4 skipped; new: 9 server-logic, 10 domain, 5 store); `npm run test:db` ALL RLS TESTS PASSED (9 new checks); schema check on a fresh DB 60 rows all ok; `npm run test:api` 4/4; `deno check` of both Edge Functions clean. Web E2E (throwaway script, simulated Supabase, dark + light): sign in → Coach shows consent → summary preview → accept (records `ai_processing` granted) → suggestion chip → simulated reply with badge and banner → 502 → retry → 429 daily limit with "Ver Pro" → reload keeps the conversation.
 - **Not tested:** the deployed function, real Claude answers, on a phone.
 - **Founder steps:** choose the model; create a Claude Console account with a payment method and add `ANTHROPIC_API_KEY` (and `COACH_MODEL`) as Supabase Edge Function secrets; approve applying migration `20261218000003` and deploying `coach-chat`; confirm the provisional quotas.
-- **Next action:** deploy in test mode once the migration is applied; then proposals (routine suggestions the user accepts / edits / rejects).
+- **Hosted (same day, founder approved):** `coach-chat` deployed (version 1, JWT on, no AI key = test mode). Apply run 50403748469 (migrations 000002 + 000003) dispatched, waiting for founder approval.
+- **Next action:** founder approves the run, then test on the iPhone; then proposals (routine suggestions the user accepts / edits / rejects).
 
 
 ## Session 55 — 2026-12-18 — Premium visual redesign
