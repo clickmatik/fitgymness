@@ -4,7 +4,7 @@ Statuses: **Planned** · **In progress** · **Implemented** (code exists, not fu
 Priority: P0 (must, current phase) · P1 (next) · P2 (later).
 Full feature definitions: `FITGYMNESS_MASTER.md`. Session log: `PROGRESS.md`.
 
-_Last updated: 2026-12-18 (session 51)._
+_Last updated: 2026-12-18 (session 52)._
 
 ---
 
@@ -70,6 +70,7 @@ _Last updated: 2026-12-18 (session 51)._
 | Account deletion (server data) | Implemented (RPC tested in RLS suite; UI not run against real project) | P0 | auth | GDPR erasure end-to-end. |
 | Data export (device → JSON file, plus CSV tables for workout sets and the nutrition diary: share sheet on mobile, download on web) | Implemented (domain + repository unit tests, web E2E for JSON and both CSVs; not yet run on a device). The JSON includes the server consent history when signed in, with an explicit "unavailable" status when the server cannot be reached (PostgREST API test, web E2E signed out). | P0 | auth | Download of all personal data. |
 | Consent management (cloud storage consent recorded) | Implemented (final legal texts pending) | P0 | legal review | Versioned, auditable. |
+| Privacy policy + terms of use (in-app, Settings › Privacidad and the subscription screen) | Implemented as **DRAFT** (Session 52, `src/content/legal.ts`, ES/EN, written from what the app really does; placeholders for owner identity). Blocked on founder details + legal review + a public URL for the stores | P0 | legal review | Reviewed texts, public URL, version recorded with consent. |
 | Session storage hardening (encrypted at rest) | Implemented — logic unit-tested (real AES-GCM in Node); on-device check pending (iPhone) | P1 | — | Tokens not stored in plaintext. AES-256-GCM (expo-crypto), key in Keychain/Keystore (expo-secure-store, this device only). Web keeps plain localStorage (no secure key store). |
 | Sentry (privacy-scrubbed) | Planned | P1 | founder approval | No PII in events. |
 
@@ -115,6 +116,12 @@ Recipe library · ingredient search · AI-generated weekly meal plans · smart s
 Muscle map ("Músculos por semana": counted sets per muscle × week over 4 / 8 / 12 weeks, optional secondary muscles at ½ set, last time each muscle was trained, per-week detail; no targets) — **Tested** (unit + web E2E, Session 45; not tested on a phone). Advanced statistics · **Power Level / Power XP ledger** · PR animations · Victory achievements · recovery · shareable weekly reports · shareable cards — **all Planned**. Power XP depends on stored PRs + founder approval of thresholds/names.
 
 ## Phase 5 — Social & commercial release
+
+| Feature | Status | Pri | Depends on | Acceptance criteria |
+|---|---|---|---|---|
+| Free / Pro split (feature list per plan, `canUse`, locked list) | Tested (unit, Session 52). Only not-yet-built features are locked; existing free features (e.g. pantry) stay free until the founder decides | P0 | — | No free user loses an existing feature without a founder decision. |
+| Subscription screen (plans, prices from `src/config/pricing.ts`, renewal note, restore) | Tested (web E2E dark + light, Session 52). Buy / restore disabled and labelled "Pagos aún no activos"; dev-only plan simulator, never in release builds | P0 | RevenueCat | Real purchase + restore on TestFlight. |
+| Server entitlements (`subscription_entitlements` read-own only, `revenuecat_events` server-only idempotency) | Tested (RLS tests, schema check on a fresh DB, Session 52). Migration `20261218000001` **not applied** to the hosted project. Webhook Edge Function: Planned | P0 | RevenueCat account | Webhook writes entitlements; clients can never grant Pro. |
 
 Friends · activity feed · Support button · Friendly Rivalry · notifications · privacy controls · moderation · RevenueCat · subscription management · professional (medical/nutrition) review · security review · beta · store preparation · release — **all Planned**. RevenueCat **Blocked** on founder approval (paid/external account).
 

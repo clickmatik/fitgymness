@@ -8,6 +8,7 @@ import { useAuthStore } from '@/features/auth/state/authStore';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { useReminderSync } from '@/features/reminders/state/useReminderSync';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { useSubscriptionStore } from '@/features/subscription/state/subscriptionStore';
 import { isApplyingRemoteProfile, useSyncStore } from '@/features/sync/state/syncStore';
 import { useCustomExercisesStore } from '@/features/exercises/state/customExercisesStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
@@ -46,6 +47,12 @@ function RootNavigator() {
   useSyncTriggers();
   useReminderSync();
 
+  // The plan follows the signed-in account (no account = Free).
+  const userId = useAuthStore((s) => s.session?.user.id ?? null);
+  useEffect(() => {
+    void useSubscriptionStore.getState().refresh();
+  }, [userId]);
+
   const navTheme = useMemo(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
     return {
@@ -77,6 +84,8 @@ function RootNavigator() {
         <Stack.Screen name="auth" options={{ title: t('auth.title'), presentation: 'modal' }} />
         <Stack.Screen name="reset-password" options={{ title: t('auth.resetTitle') }} />
         <Stack.Screen name="auth-callback" options={{ title: t('auth.title') }} />
+        <Stack.Screen name="subscription" options={{ title: t('subscription.title') }} />
+        <Stack.Screen name="legal" options={{ title: t('legal.privacy') }} />
         <Stack.Screen name="profile" options={{ title: t('profile.title') }} />
         <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
         <Stack.Screen name="exercise-progress" options={{ title: t('progress.exerciseTitle') }} />
