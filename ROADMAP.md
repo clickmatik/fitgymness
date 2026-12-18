@@ -78,7 +78,7 @@ _Last updated: 2026-12-18 (session 52)._
 
 | Feature | Status | Pri | Depends on |
 |---|---|---|---|
-| Server-side AI layer (provider-agnostic, quotas, usage ledger) | Planned | P0 | Supabase Edge Functions, AI provider key |
+| Server-side AI layer (quotas, usage ledger) | Implemented for the coach (Session 54): Edge Function `coach-chat` (`deno check` clean, logic Jest-tested), `ai_usage_records` + atomic `reserve_ai_usage` (RLS-tested: no client writes, idempotent, daily/monthly limits, simulated counted apart, failures not counted). Claude via the official SDK; labelled simulated replies without a key. **Not deployed**; migration `20261218000003` not applied to the hosted project. Quotas provisional | P0 | Supabase Edge Functions, AI provider key (founder) |
 | AI meal photo (estimate → review → confirm) | Planned | P0 | AI layer, food DB |
 | AI text logging | Planned | P0 | AI layer, food DB |
 | Voice logging | Planned | P2 | text logging |
@@ -86,7 +86,8 @@ _Last updated: 2026-12-18 (session 52)._
 | Barcode scanning (Open Food Facts) | Implemented (barcode validation, v3 lookup, store and E2E with typed codes against live OFF; **camera scanning not yet run on a device**) | P1 | camera |
 | Validated food data (FDC/OFF) | Planned | P0 | licensing review |
 | Adaptive training & substitutions | Planned | P1 | library metadata, rules review |
-| Personalized coach (proposals, tool permissions) | Planned | P1 | AI layer |
+| Personalized coach — chat (first slice) | Implemented (Session 54): Coach tab with AI consent (`ai_processing`, draft text, recorded on the server), optional data summary the user can see before sending (goals, experience, equipment, limitations, this week, last 8 workouts), local-only conversation (≤ 100 messages, cleared for another account), quota left, simulated-reply labels, retry, clear, withdraw consent. Tested: unit (domain + store) and web E2E with a simulated server (dark + light); **not tested against the real server or on a phone; no real AI answers until the founder adds the key** | P1 | AI layer, AI key |
+| Personalized coach — proposals (create/adapt routines with accept / edit / reject), weekly report, data export of AI usage | Planned | P1 | coach chat |
 
 ## Phase 3 — Nutrition ecosystem
 

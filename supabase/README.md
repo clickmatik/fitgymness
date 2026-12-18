@@ -89,3 +89,14 @@ When the RevenueCat account exists (founder):
 2. Deploy: `npx supabase functions deploy revenuecat-webhook --no-verify-jwt` (RevenueCat sends no Supabase token; the Authorization secret protects it).
 3. RevenueCat → Integrations → Webhooks: URL `https://<ref>.supabase.co/functions/v1/revenuecat-webhook`, Authorization header = the same secret value.
 
+
+## AI coach (`coach-chat`, prepared, not deployed)
+
+`functions/coach-chat/` answers the Coach tab. Flow: verify the Supabase user (JWT on) → validate the body (≤ 20 turns, ≤ 2000 chars each, data summary ≤ 4000 chars) → require the latest `ai_processing` consent to be granted → plan from `subscription_entitlements` → `reserve_ai_usage` (atomic quota + idempotency by request id, service role only; RLS-tested) → call Claude → record token usage in `ai_usage_records`. Message text and the data summary are never stored or logged. Pure logic and the system prompt live in `functions/_shared/coach.ts` (Jest-tested). Quotas (`COACH_QUOTAS`) are provisional: Free 5/day · 10/month, Pro 40/day · 300/month.
+
+Without `ANTHROPIC_API_KEY` the function runs in **development mode**: replies are labelled "RESPUESTA SIMULADA" and counted apart from real usage (`simulated = true`).
+
+To deploy (founder approval needed for the paid key):
+1. Migration `20261218000003_ai_usage.sql` applied to the hosted project.
+2. Deploy: `npx supabase functions deploy coach-chat` (JWT verification stays on).
+3. Supabase → Edge Functions → Secrets: `ANTHROPIC_API_KEY` (from the Claude Console; never in the app or the repo) and optionally `COACH_MODEL` (default `claude-opus-5-5`; e.g. `claude-sonnet-5-5` or `claude-haiku-5-5`).

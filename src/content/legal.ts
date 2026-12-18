@@ -38,6 +38,7 @@ const es: Record<LegalDoc, LegalText> = {
           'Si creas una cuenta: tu email y tu contraseña (cifrada por nuestro proveedor de autenticación), tu fecha de nacimiento (para comprobar que eres mayor de 18 años), tus preferencias de entrenamiento y alimentación, y los datos que decidas sincronizar en la nube.',
           'Algunos datos pueden revelar información sobre tu salud (por ejemplo, objetivos de nutrición, peso o medidas corporales). Solo se suben a la nube si das un consentimiento específico, que puedes retirar en cualquier momento; al retirarlo se borra la copia del servidor.',
           'Si tienes Pro: el estado de tu suscripción (plan, renovación y caducidad). Los pagos los gestiona Apple o Google; nunca vemos los datos de tu tarjeta.',
+          'Si usas el Coach con IA: tus mensajes y, si lo permites, un resumen de tus datos de la app se envían para generar la respuesta. No guardamos el texto de la conversación en el servidor (se queda en tu dispositivo); solo registramos cuántos mensajes usas para aplicar los límites de tu plan.',
         ],
       },
       {
@@ -45,6 +46,7 @@ const es: Record<LegalDoc, LegalText> = {
         paragraphs: [
           'Para prestarte el servicio que pides (guardar y sincronizar tus datos entre dispositivos y gestionar tu cuenta y tu suscripción): ejecución del contrato.',
           'Para los datos relacionados con la salud: tu consentimiento explícito, que puedes retirar cuando quieras.',
+          'Para el Coach con IA: tu consentimiento explícito, que puedes retirar desde la pantalla del Coach.',
           'Para cumplir obligaciones legales (por ejemplo, fiscales en relación con las suscripciones): obligación legal.',
           'No usamos tus datos para publicidad, no los vendemos y no hacemos perfiles comerciales.',
         ],
@@ -55,6 +57,7 @@ const es: Record<LegalDoc, LegalText> = {
           'Supabase (alojamiento de la base de datos y autenticación), con servidores en la Unión Europea (Irlanda), como encargado del tratamiento.',
           'Open Food Facts: cuando buscas un alimento o escaneas un código de barras, se envía la búsqueda o el código (no tus datos personales) a su servicio público.',
           'Apple y Google, para gestionar las compras dentro de la app, según sus propias políticas. [RevenueCat, si se activa, como encargado para verificar suscripciones.]',
+          'Anthropic (proveedor del modelo de IA Claude), solo si usas el Coach con IA y lo has aceptado, como encargado del tratamiento. [Revisar ubicación de los servidores, transferencias internacionales y condiciones de conservación antes del lanzamiento.]',
           'No hay anuncios ni herramientas de analítica de terceros en la app.',
         ],
       },
@@ -156,6 +159,7 @@ const en: Record<LegalDoc, LegalText> = {
           'With an account: your email and password (encrypted by our authentication provider), your birth date (to check you are 18+), your training and food preferences, and the data you choose to sync to the cloud.',
           'Some data may reveal health information (e.g. nutrition goals, weight or body measurements). It is uploaded only with a specific consent you can withdraw at any time; withdrawing deletes the server copy.',
           'With Pro: your subscription status (plan, renewal, expiry). Payments are handled by Apple or Google; we never see your card details.',
+          'If you use the AI Coach: your messages and, if you allow it, a summary of your app data are sent to generate the answer. We do not store the conversation text on the server (it stays on your device); we only record how many messages you use to apply your plan limits.',
         ],
       },
       {
@@ -163,6 +167,7 @@ const en: Record<LegalDoc, LegalText> = {
         paragraphs: [
           'To provide the service you ask for (storing and syncing your data, managing your account and subscription): performance of a contract.',
           'Health-related data: your explicit consent, which you can withdraw at any time.',
+          'AI Coach: your explicit consent, which you can withdraw from the Coach screen.',
           'Legal obligations (e.g. tax rules for subscriptions): legal obligation.',
           'We do not use your data for advertising, do not sell it and do not build marketing profiles.',
         ],
@@ -173,6 +178,7 @@ const en: Record<LegalDoc, LegalText> = {
           'Supabase (database hosting and authentication), servers in the European Union (Ireland), as processor.',
           'Open Food Facts: when you search for a food or scan a barcode, the search or code (not your personal data) is sent to its public service.',
           'Apple and Google, for in-app purchases, under their own policies. [RevenueCat, if enabled, as processor to verify subscriptions.]',
+          'Anthropic (provider of the Claude AI model), only if you use the AI Coach and have agreed, as processor. [Check server location, international transfers and retention terms before launch.]',
           'There are no ads or third-party analytics in the app.',
         ],
       },

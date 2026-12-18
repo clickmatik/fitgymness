@@ -1376,6 +1376,62 @@ begin
   perform set_config('role', 'postgres', true);
 end $$;
 
+-- 9zc. AI usage ledger: read own only, no client writes; reserve_ai_usage is service-role only,
+-- idempotent, enforces daily / monthly limits, counts simulated and real usage apart, ignores errors
+do $$
+declare r jsonb;
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+  begin
+    perform public.reserve_ai_usage('a0000000-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 'coach', false, 5, 10);
+    raise exception 'FAILED: a client could reserve AI usage';
+  exception when insufficient_privilege then
+    raise notice 'ok - clients cannot reserve AI usage';
+  end;
+  begin
+    insert into public.ai_usage_records (id, user_id, feature, simulated) values ('a0000000-0000-4000-8000-000000000002', '22222222-2222-2222-2222-222222222222', 'coach', false);
+    raise exception 'FAILED: a client could write its own AI usage';
+  exception when insufficient_privilege then
+    raise notice 'ok - clients cannot write AI usage';
+  end;
+  perform set_config('role', 'service_role', true);
+  r := public.reserve_ai_usage('b0000000-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 'coach', false, 2, 3);
+  if r->>'result' <> 'reserved' or (r->>'used_today')::int <> 1 then raise exception 'FAILED: first reserve %', r; end if;
+  if public.reserve_ai_usage('b0000000-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 'coach', false, 2, 3)->>'result' <> 'duplicate' then
+    raise exception 'FAILED: a retried request was charged twice';
+  end if;
+  raise notice 'ok - retried request id is not charged twice';
+  r := public.reserve_ai_usage('b0000000-0000-4000-8000-000000000002', '22222222-2222-2222-2222-222222222222', 'coach', false, 2, 3);
+  if r->>'result' <> 'reserved' then raise exception 'FAILED: second reserve %', r; end if;
+  r := public.reserve_ai_usage('b0000000-0000-4000-8000-000000000003', '22222222-2222-2222-2222-222222222222', 'coach', false, 2, 3);
+  if r->>'result' <> 'over_daily' or exists (select 1 from public.ai_usage_records where id = 'b0000000-0000-4000-8000-000000000003') then
+    raise exception 'FAILED: daily limit not enforced %', r;
+  end if;
+  raise notice 'ok - daily limit enforced and nothing reserved';
+  update public.ai_usage_records set status = 'error' where id = 'b0000000-0000-4000-8000-000000000002';
+  r := public.reserve_ai_usage('b0000000-0000-4000-8000-000000000004', '22222222-2222-2222-2222-222222222222', 'coach', false, 2, 3);
+  if r->>'result' <> 'reserved' then raise exception 'FAILED: failed requests should not count %', r; end if;
+  raise notice 'ok - failed requests do not count';
+  -- Yesterday-in-this-month row: counts for the month, not for today (skipped on the 1st of a month).
+  if date_trunc('month', now() at time zone 'utc') < date_trunc('day', now() at time zone 'utc') then
+    insert into public.ai_usage_records (id, user_id, feature, status, simulated, created_at)
+    values ('b0000000-0000-4000-8000-000000000005', '22222222-2222-2222-2222-222222222222', 'coach', 'ok', false, now() - interval '1 day');
+    r := public.reserve_ai_usage('b0000000-0000-4000-8000-000000000006', '22222222-2222-2222-2222-222222222222', 'coach', false, 10, 3);
+    if r->>'result' <> 'over_monthly' then raise exception 'FAILED: monthly limit not enforced %', r; end if;
+    raise notice 'ok - monthly limit enforced';
+  end if;
+  r := public.reserve_ai_usage('b0000000-0000-4000-8000-000000000007', '22222222-2222-2222-2222-222222222222', 'coach', true, 2, 3);
+  if r->>'result' <> 'reserved' or (r->>'used_today')::int <> 1 then raise exception 'FAILED: simulated usage should be counted apart %', r; end if;
+  raise notice 'ok - simulated usage counted apart from real usage';
+  perform public.reserve_ai_usage('c0000000-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111', 'coach', true, 5, 10);
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+  if (select count(*) from public.ai_usage_records) <> 1 then raise exception 'FAILED: alice sees other users AI usage'; end if;
+  raise notice 'ok - AI usage readable only by its owner';
+  perform set_config('role', 'postgres', true);
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1407,6 +1463,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.pantry_items) = 0
   and (select count(*) from public.subscription_entitlements where user_id = :alice) = 0 and (select count(*) from public.revenuecat_events where user_id = :alice) = 0
   and (select count(*) from public.subscription_entitlements where user_id = :bob) = 1
+  and (select count(*) from public.ai_usage_records where user_id = :alice) = 0 and (select count(*) from public.ai_usage_records where user_id = :bob) > 0
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;
