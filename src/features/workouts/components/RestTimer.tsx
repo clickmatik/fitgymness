@@ -17,7 +17,7 @@ import { useTheme } from '@/theme/ThemeProvider';
  */
 export function RestTimer({ endsAt, onAdd, onSkip }: { endsAt: number; onAdd: () => void; onSkip: () => void }) {
   const { t } = useTranslation();
-  const { colors, spacing, radii } = useTheme();
+  const { colors, spacing, radii, shadows } = useTheme();
   const haptics = useHaptics();
   const [now, setNow] = useState(() => Date.now());
   const remaining = Math.max(0, Math.ceil((endsAt - now) / 1000));
@@ -50,7 +50,7 @@ export function RestTimer({ endsAt, onAdd, onSkip }: { endsAt: number; onAdd: ()
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceElevated, borderRadius: radii.lg, padding: spacing.md }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceElevated, borderRadius: radii.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.accentGlow, boxShadow: shadows.raised }}
     >
       <View style={{ flex: 1 }}>
         <AppText variant="overline" tone="secondary" uppercase>
@@ -60,8 +60,8 @@ export function RestTimer({ endsAt, onAdd, onSkip }: { endsAt: number; onAdd: ()
           {formatDuration(remaining)}
         </AppText>
       </View>
-      <Button label={t('workout.restAdd')} variant="secondary" onPress={onAdd} />
-      <Button label={t('workout.restSkip')} variant="ghost" onPress={onSkip} />
+      <Button label={t('workout.restAdd')} variant="outline" size="sm" onPress={onAdd} />
+      <Button label={t('workout.restSkip')} variant="ghost" size="sm" onPress={onSkip} />
     </View>
   );
 }

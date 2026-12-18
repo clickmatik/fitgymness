@@ -3,9 +3,9 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, FeatureRow, TabScreen } from '@/components/ui';
+import { AppText, FadeIn, FeatureRow, ListGroup, TabScreen } from '@/components/ui';
 import { messageOfTheDay, SLOGAN } from '@/content/phrases';
-import { LastWorkoutCard, HabitsTodayCard, NutritionTodayCard, QuickLogCard, SleepCard, WaterTodayCard, WeekCard, WorkoutCard } from '@/features/home/components/HomeCards';
+import { LastWorkoutCard, HabitsTodayCard, TodayCard, NutritionTodayCard, QuickLogCard, SleepCard, WaterTodayCard, WeekCard, WorkoutCard } from '@/features/home/components/HomeCards';
 import { visibleCards, type HomeCardId } from '@/features/home/domain/homeCards';
 import { useHomeLayoutStore } from '@/features/home/state/homeLayoutStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -18,6 +18,7 @@ function greetingKey(hour: number) {
 }
 
 const CARDS: Record<HomeCardId, () => ReactElement> = {
+  today: TodayCard,
   workout: WorkoutCard,
   nutrition: NutritionTodayCard,
   water: WaterTodayCard,
@@ -39,18 +40,22 @@ export default function HomeScreen() {
 
   return (
     <TabScreen title={greeting} eyebrow={SLOGAN}>
-      <AppText variant="body" tone="secondary" style={{ marginBottom: spacing.lg }}>
+      <AppText variant="body" tone="secondary" style={{ marginTop: -spacing.sm, marginBottom: spacing.xl }}>
         {messageOfTheDay(i18n.language)}
       </AppText>
-      <View style={{ gap: spacing.xl }}>
-        {visibleCards(layout).map((id) => {
+      <View style={{ gap: spacing.lg }}>
+        {visibleCards(layout).map((id, i) => {
           const Card = CARDS[id];
-          return <Card key={id} />;
+          return (
+            <FadeIn key={id} delay={Math.min(i, 5) * 60}>
+              <Card />
+            </FadeIn>
+          );
         })}
       </View>
-      <View style={{ marginTop: spacing.xl }}>
+      <ListGroup style={{ marginTop: spacing.xl }}>
         <FeatureRow icon="options-outline" title={t('home.customize')} description={t('home.customizeDesc')} onPress={() => router.push('/home-cards')} />
-      </View>
+      </ListGroup>
     </TabScreen>
   );
 }

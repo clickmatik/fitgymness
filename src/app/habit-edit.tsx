@@ -191,7 +191,7 @@ export default function HabitEditScreen() {
           accessibilityLabel={t('habits.pause')}
           value={paused}
           onValueChange={setPaused}
-          trackColor={{ true: colors.accent, false: colors.border }}
+          trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
         />
       </Card>
 
@@ -209,7 +209,7 @@ export default function HabitEditScreen() {
             setRemind(v);
             setRemindError(null);
           }}
-          trackColor={{ true: colors.accent, false: colors.border }}
+          trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
         />
       </Card>
       {remind ? (

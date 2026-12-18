@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type PressableProps } from 'react-native';
 
 import { useHaptics } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -6,36 +6,39 @@ import { touchTarget } from '@/theme/tokens';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import { PressableScale } from './PressableScale';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 
 export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   label: string;
   variant?: Variant;
   icon?: IconName;
+  /** Icon after the label (e.g. a chevron for "continue"). */
+  trailingIcon?: IconName;
   loading?: boolean;
   fullWidth?: boolean;
-  size?: 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg';
 }
 
-export function Button({ label, variant = 'primary', icon, loading, fullWidth, size = 'md', disabled, onPress, ...rest }: ButtonProps) {
-  const { colors, radii, spacing } = useTheme();
+/**
+ * Buttons by emphasis: `primary` (one per area: the main action, green),
+ * `secondary` (neutral raised), `outline`, `ghost` (text-only, green) and `danger`.
+ */
+export function Button({ label, variant = 'primary', icon, trailingIcon, loading, fullWidth, size = 'md', disabled, onPress, ...rest }: ButtonProps) {
+  const { colors, radii, spacing, shadows } = useTheme();
   const haptics = useHaptics();
-  const bg = {
-    primary: colors.accent,
-    secondary: colors.surfaceElevated,
-    ghost: 'transparent',
-    danger: 'transparent',
-  }[variant];
-  const fg = {
+  const isDisabled = disabled || loading;
+  const fg = isDisabled && variant === 'primary' ? colors.textTertiary : {
     primary: colors.textOnAccent,
     secondary: colors.textPrimary,
+    outline: colors.textPrimary,
     ghost: colors.accentText,
     danger: colors.danger,
   }[variant];
-  const isDisabled = disabled || loading;
+  const height = size === 'lg' ? 56 : size === 'sm' ? touchTarget : touchTarget + 4;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
@@ -47,13 +50,21 @@ export function Button({ label, variant = 'primary', icon, loading, fullWidth, s
       style={({ pressed }) => [
         styles.base,
         {
-          backgroundColor: bg,
-          borderRadius: radii.md,
-          paddingHorizontal: spacing.xl,
-          minHeight: size === 'lg' ? 56 : touchTarget + 4,
-          opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
+          backgroundColor: {
+            primary: isDisabled ? colors.surfaceElevated : pressed ? colors.accentPressed : colors.accent,
+            secondary: pressed ? colors.surfaceHighlight : colors.surfaceElevated,
+            outline: pressed ? colors.surfaceElevated : 'transparent',
+            ghost: pressed ? colors.accentMuted : 'transparent',
+            danger: pressed ? colors.dangerMuted : 'transparent',
+          }[variant],
+          borderRadius: size === 'lg' ? radii.lg : radii.md,
+          borderWidth: variant === 'outline' ? 1 : 0,
+          borderColor: colors.borderStrong,
+          paddingHorizontal: size === 'sm' ? spacing.md : spacing.xl,
+          minHeight: height,
+          opacity: isDisabled && variant !== 'primary' ? 0.45 : 1,
         },
+        variant === 'primary' && size === 'lg' && !isDisabled ? { boxShadow: shadows.glow } : null,
         fullWidth && styles.full,
       ]}
       {...rest}
@@ -62,18 +73,20 @@ export function Button({ label, variant = 'primary', icon, loading, fullWidth, s
         <ActivityIndicator color={fg} />
       ) : (
         <View style={[styles.row, { gap: spacing.sm }]}>
-          {icon ? <Icon name={icon} size={20} color={fg} /> : null}
-          <AppText variant="bodyStrong" style={{ color: fg }} numberOfLines={1}>
+          {icon ? <Icon name={icon} size={size === 'lg' ? 22 : 18} color={fg} /> : null}
+          <AppText variant="bodyStrong" style={[{ color: fg }, size === 'lg' && styles.lgLabel]} numberOfLines={1}>
             {label}
           </AppText>
+          {trailingIcon ? <Icon name={trailingIcon} size={18} color={fg} /> : null}
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   full: { alignSelf: 'stretch' },
+  lgLabel: { fontSize: 16, fontWeight: '700' },
 });

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Icon, SectionHeader, Stat, StackScreen } from '@/components/ui';
+import { AppText, Button, Card, FadeIn, Icon, PopIn, SectionHeader, Stat, StackScreen } from '@/components/ui';
 import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -20,7 +20,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 export default function WorkoutSummaryScreen() {
   const { t, i18n } = useTranslation();
   const getExercise = useExerciseLookup();
-  const { colors, spacing, radii } = useTheme();
+  const { colors, spacing, radii, shadows } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const unit = useSettingsStore((s) => s.weightUnit);
   const lastFinished = useWorkoutStore((s) => s.lastFinished);
@@ -45,15 +45,17 @@ export default function WorkoutSummaryScreen() {
       .then(setSession);
   }, [id]);
 
-  const records = lastFinished?.sessionId === id ? lastFinished.records : [];
+  const records = lastFinished && lastFinished.sessionId === id ? lastFinished.records : [];
 
   return (
     <StackScreen>
       <View style={{ alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xl }}>
-        <View style={{ width: 72, height: 72, borderRadius: radii.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="checkmark-done" size={36} color={colors.textOnAccent} />
-        </View>
-        <AppText variant="title" align="center" accessibilityRole="header">
+        <PopIn>
+          <View style={{ width: 88, height: 88, borderRadius: radii.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', boxShadow: shadows.glow, marginBottom: spacing.sm }}>
+            <Icon name="checkmark-done" size={44} color={colors.textOnAccent} />
+          </View>
+        </PopIn>
+        <AppText variant="display" align="center" accessibilityRole="header">
           {session?.name ?? t('summary.title')}
         </AppText>
         <AppText variant="body" tone="secondary" align="center">
@@ -62,11 +64,13 @@ export default function WorkoutSummaryScreen() {
       </View>
 
       {session ? (
-        <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
-          <Stat label={t('gym.duration')} value={session.endedAt ? formatDuration(secondsBetween(session.startedAt, session.endedAt)) : '—'} />
-          <Stat label={t('gym.volume')} value={formatWeight(sessionVolumeKg(session), unit, i18n.language)} unit={unit} />
-          <Stat label={t('workout.setsDone')} value={String(completedSetCount(session))} />
-        </Card>
+        <FadeIn delay={150}>
+          <Card variant="accent" style={{ flexDirection: 'row', gap: spacing.lg }}>
+            <Stat label={t('gym.duration')} value={session.endedAt ? formatDuration(secondsBetween(session.startedAt, session.endedAt)) : '—'} />
+            <Stat label={t('gym.volume')} value={formatWeight(sessionVolumeKg(session), unit, i18n.language)} unit={unit} />
+            <Stat label={t('workout.setsDone')} value={String(completedSetCount(session))} />
+          </Card>
+        </FadeIn>
       ) : null}
 
       <SectionHeader title={t('summary.records')} />

@@ -1,13 +1,15 @@
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card } from '@/components/ui';
+import { AppText, Button, Card, IconBadge, IconButton, type IconName } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
 
 import { sumNutrients } from '../domain/nutrients';
 import type { DiaryEntry, MealType } from '../domain/types';
 import { formatAmount } from './format';
+
+const MEAL_ICONS: Record<MealType, IconName> = { breakfast: 'sunny-outline', lunch: 'restaurant-outline', dinner: 'moon-outline', snack: 'cafe-outline' };
 
 export function entrySummary(e: Pick<DiaryEntry, 'kcal' | 'proteinG' | 'carbsG' | 'fatG'>, t: (k: string) => string, language: string): string {
   const parts: string[] = [];
@@ -42,18 +44,20 @@ export function MealSection({
   const total = sumNutrients(entries);
   return (
     <Card style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <AppText variant="heading" accessibilityRole="header">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <IconBadge icon={MEAL_ICONS[meal]} tone={entries.length > 0 ? 'accent' : 'neutral'} size={36} />
+        <AppText variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
           {title}
         </AppText>
         {!hideNumbers && total.missing.kcal < entries.length ? (
-          <AppText variant="caption" tone="secondary" tabular>
-            {formatAmount(total.kcal, i18n.language, 0)} {t('nutrition.kcal')}
+          <AppText variant="bodyStrong" tabular>
+            {formatAmount(total.kcal, i18n.language, 0)}
+            <AppText variant="caption" tone="tertiary">{` ${t('nutrition.kcal')}`}</AppText>
           </AppText>
         ) : null}
       </View>
       {entries.length === 0 ? (
-        <AppText variant="caption" tone="secondary">
+        <AppText variant="caption" tone="tertiary">
           {t('nutrition.emptyMeal')}
         </AppText>
       ) : (
@@ -95,15 +99,15 @@ export function MealSection({
           );
         })
       )}
-      <Button label={t('nutrition.addTo', { meal: title })} icon="add" variant="ghost" onPress={onAdd} />
-      {onCopy || (onSave && entries.length > 0) ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm }}>
-          {onCopy ? <Button label={t('copyMeal.open')} accessibilityLabel={t('copyMeal.openA11y', { meal: title })} icon="copy-outline" variant="ghost" onPress={onCopy} /> : null}
-          {onSave && entries.length > 0 ? (
-            <Button label={t('savedMeals.saveFrom')} accessibilityLabel={t('savedMeals.saveFromA11y', { meal: title })} icon="bookmark-outline" variant="ghost" onPress={onSave} />
-          ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs }}>
+        <View style={{ flex: 1 }}>
+          <Button label={t('nutrition.addTo', { meal: title })} icon="add" variant="secondary" size="sm" fullWidth onPress={onAdd} />
         </View>
-      ) : null}
+        {onCopy ? <IconButton icon="copy-outline" accessibilityLabel={t('copyMeal.openA11y', { meal: title })} onPress={onCopy} color={colors.textSecondary} /> : null}
+        {onSave && entries.length > 0 ? (
+          <IconButton icon="bookmark-outline" accessibilityLabel={t('savedMeals.saveFromA11y', { meal: title })} onPress={onSave} color={colors.textSecondary} />
+        ) : null}
+      </View>
     </Card>
   );
 }

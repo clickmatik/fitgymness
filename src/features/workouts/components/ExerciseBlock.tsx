@@ -89,7 +89,7 @@ export function ExerciseBlock({
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <AppText variant="heading" tone="accent" style={{ flex: 1, paddingLeft: spacing.xs }} accessibilityRole="header" numberOfLines={2}>
+        <AppText variant="title" style={{ flex: 1, paddingLeft: spacing.xs, fontSize: 21, lineHeight: 25 }} accessibilityRole="header" numberOfLines={2}>
           {title}
         </AppText>
         <IconButton icon="chevron-up" size={18} disabled={isFirst} accessibilityLabel={`${t('workout.moveUp')}: ${title}`} onPress={() => void moveExercise(workoutExercise.id, -1)} />
@@ -146,7 +146,7 @@ export function ExerciseBlock({
           </AppText>
         </View>
       ) : null}
-      <Button label={t('workout.addSet')} icon="add" variant="ghost" onPress={() => void addSet(workoutExercise.id)} />
+      <Button label={t('workout.addSet')} icon="add" variant="secondary" size="sm" onPress={() => void addSet(workoutExercise.id)} />
 
       {previousNote ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs, paddingHorizontal: spacing.xs }}>

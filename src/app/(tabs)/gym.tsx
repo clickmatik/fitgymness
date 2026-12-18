@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Card, FeatureRow, SectionHeader, TabScreen } from '@/components/ui';
+import { AppText, Button, Card, FeatureRow, IconBadge, ListGroup, SectionHeader, TabScreen } from '@/components/ui';
 import { RoutineList } from '@/features/routines/components/RoutineList';
 import { clockFromMinutes } from '@/features/onboarding/domain/dailyRoutine';
 import { useRemindersStore } from '@/features/reminders/state/remindersStore';
@@ -18,6 +18,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 export default function GymScreen() {
   const { t } = useTranslation();
   const { spacing } = useTheme();
+  const weekDates = useWorkoutStore((s) => s.weekDates);
   const active = useWorkoutStore((s) => s.active);
   const history = useWorkoutStore((s) => s.history);
   const startWorkout = useStartWorkout();
@@ -32,13 +33,27 @@ export default function GymScreen() {
 
   return (
     <TabScreen title={t('gym.title')}>
-      {active ? null : <Button label={t('gym.startEmpty')} icon="add" size="lg" onPress={() => void startWorkout()} />}
+      {active ? null : (
+        <Card variant="elevated" style={{ gap: spacing.lg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <IconBadge icon="flash" tone="solid" size={44} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="title">{t('gym.heroTitle')}</AppText>
+              <AppText variant="caption" tone="secondary">
+                {t('home.sessionsThisWeek', { count: weekDates.length })}
+              </AppText>
+            </View>
+          </View>
+          <Button label={t('gym.startEmpty')} icon="play" size="lg" onPress={() => void startWorkout()} />
+        </Card>
+      )}
 
       {routines.length > 0 ? (
         <>
           <SectionHeader title={t('weekPlan.title')} />
           <WeekPlanSection plan={plan} hasPlan={hasPlan} workoutActive={!!active} />
           {hasPlan ? (
+            <ListGroup style={{ marginTop: spacing.md }}>
             <FeatureRow
               icon="notifications-outline"
               title={t('reminders.workoutToggle')}
@@ -46,6 +61,7 @@ export default function GymScreen() {
               accessibilityLabel={`${t('reminders.workoutToggle')}: ${reminderText}`}
               onPress={() => router.push('/reminders')}
             />
+            </ListGroup>
           ) : null}
         </>
       ) : null}
@@ -53,7 +69,7 @@ export default function GymScreen() {
       <SectionHeader title={t('routines.title')} />
       <RoutineList routines={routines} workoutActive={!!active} />
 
-      <View style={{ marginTop: spacing.lg }}>
+      <ListGroup style={{ marginTop: spacing.lg }}>
         <FeatureRow
           icon="search-outline"
           title={t('gym.library')}
@@ -61,7 +77,7 @@ export default function GymScreen() {
           onPress={() => router.push({ pathname: '/workout/exercises', params: { mode: 'browse' } })}
         />
         <FeatureRow icon="git-branch-outline" title={t('gym.adaptive')} description={t('gym.adaptivePlanned')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
-      </View>
+      </ListGroup>
 
       <SectionHeader title={t('gym.history')} />
       <Card>

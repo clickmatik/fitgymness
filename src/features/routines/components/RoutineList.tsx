@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { AppText, Button, Card, Icon, IconButton } from "@/components/ui";
+import { AppText, Button, Card, EmptyState, Icon, IconBadge, IconButton } from "@/components/ui";
 import { useStartRoutine } from "@/features/workouts/state/useStartWorkout";
 import { notify } from "@/lib/dialogs";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -34,27 +34,19 @@ export function RoutineList({
 
   if (routines.length === 0) {
     return (
-      <Card style={{ gap: spacing.sm }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-          }}
-        >
-          <Icon name="list-outline" size={22} color={colors.accentText} />
-          <AppText variant="bodyStrong" style={{ flex: 1 }}>
-            {t("routines.emptyTitle")}
-          </AppText>
-        </View>
-        <AppText variant="caption" tone="secondary">
-          {t("routines.emptyBody")}
-        </AppText>
-        <Button
-          label={t("routines.create")}
-          icon="add"
-          variant="secondary"
-          onPress={() => router.push("/routine/edit")}
+      <Card style={{ gap: spacing.lg }}>
+        <EmptyState
+          icon="list-outline"
+          title={t("routines.emptyTitle")}
+          body={t("routines.emptyBody")}
+          action={
+            <Button
+              label={t("routines.create")}
+              icon="add"
+              variant="secondary"
+              onPress={() => router.push("/routine/edit")}
+            />
+          }
         />
         <MoreRoutineActions />
       </Card>
@@ -75,11 +67,12 @@ export function RoutineList({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: spacing.sm,
+        gap: spacing.md,
         paddingRight: spacing.sm,
       }}
     >
-      <View style={{ flex: 1 }}>
+      <IconBadge icon="barbell-outline" tone="accent" size={40} />
+      <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="bodyStrong" numberOfLines={1}>
           {r.name}
         </AppText>
@@ -114,6 +107,7 @@ export function RoutineList({
       <Button
         label={t("routines.start")}
         icon="play"
+        size="sm"
         disabled={workoutActive}
         accessibilityLabel={t("routines.startNamed", { name: r.name })}
         onPress={() => void onStart(r.id)}

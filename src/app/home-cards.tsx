@@ -41,12 +41,12 @@ export default function HomeCardsScreen() {
               <AppText variant="bodyStrong" tone={shown ? undefined : 'secondary'} style={{ flex: 1 }}>
                 {name}
               </AppText>
-              <IconButton icon="chevron-up" accessibilityLabel={t('homeCards.moveUp', { name })} disabled={i === 0} color={i === 0 ? colors.border : colors.textPrimary} onPress={() => move(id, -1)} />
+              <IconButton icon="chevron-up" accessibilityLabel={t('homeCards.moveUp', { name })} disabled={i === 0} color={i === 0 ? colors.textTertiary : colors.textPrimary} onPress={() => move(id, -1)} />
               <IconButton
                 icon="chevron-down"
                 accessibilityLabel={t('homeCards.moveDown', { name })}
                 disabled={i === layout.order.length - 1}
-                color={i === layout.order.length - 1 ? colors.border : colors.textPrimary}
+                color={i === layout.order.length - 1 ? colors.textTertiary : colors.textPrimary}
                 onPress={() => move(id, 1)}
               />
               <Switch
@@ -55,7 +55,7 @@ export default function HomeCardsScreen() {
                 value={shown}
                 disabled={locked}
                 onValueChange={(v) => setHidden(id, !v)}
-                trackColor={{ true: colors.accent, false: colors.border }}
+                trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
               />
             </View>
           );

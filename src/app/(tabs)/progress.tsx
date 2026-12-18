@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, FeatureRow, SectionHeader, TabScreen } from '@/components/ui';
+import { AppText, Card, EmptyState, FeatureRow, ListGroup, SectionHeader, TabScreen } from '@/components/ui';
 import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -29,7 +29,9 @@ export default function ProgressScreen() {
       {/* Real data from every completed workout on this device, for the chosen period. */}
       <SectionHeader title={t('stats.summary')} />
       <TrainingStatsSection />
-      <FeatureRow icon="grid-outline" title={t('muscleMap.title')} description={t('progress.muscleMapDesc')} onPress={() => router.push('/muscle-map')} />
+      <ListGroup style={{ marginTop: spacing.md }}>
+        <FeatureRow icon="grid-outline" title={t('muscleMap.title')} description={t('progress.muscleMapDesc')} onPress={() => router.push('/muscle-map')} />
+      </ListGroup>
 
       <SectionHeader title={t('records.recentTitle')} />
       {recent.error ? (
@@ -38,9 +40,7 @@ export default function ProgressScreen() {
         </AppText>
       ) : recent.loading ? null : recent.records.length === 0 ? (
         <Card>
-          <AppText variant="body" tone="secondary">
-            {t('records.recentEmpty')}
-          </AppText>
+          <EmptyState compact icon="trophy-outline" body={t('records.recentEmpty')} />
         </Card>
       ) : (
         <View style={{ gap: spacing.sm }}>
@@ -72,18 +72,18 @@ export default function ProgressScreen() {
       </Card>
 
       <SectionHeader title={t('progress.habitsTitle')} />
-      <View>
+      <ListGroup>
         <FeatureRow icon="calendar-outline" title={t('weekSummary.title')} description={t('progress.weekSummaryDesc')} onPress={() => router.push('/week-summary')} />
         <FeatureRow icon="checkbox-outline" title={t('habits.title')} description={t('progress.habitsDesc')} onPress={() => router.push('/habits')} />
         <FeatureRow icon="water-outline" title={t('hydration.title')} description={t('progress.waterDesc')} onPress={() => router.push('/hydration')} />
         <FeatureRow icon="moon-outline" title={t('sleep.title')} description={t('progress.sleepDesc')} onPress={() => router.push('/sleep')} />
         <FeatureRow icon="body-outline" title={t('body.title')} description={t('progress.bodyDesc')} onPress={() => router.push('/body')} />
-      </View>
+      </ListGroup>
 
-      <View style={{ marginTop: spacing.xl }}>
+      <ListGroup style={{ marginTop: spacing.xl }}>
         <FeatureRow icon="flash-outline" title={t('progress.powerLevel')} description={t('progress.powerPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />
         <FeatureRow icon="trophy-outline" title={t('progress.victory')} description={t('progress.victoryPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />
-      </View>
+      </ListGroup>
     </TabScreen>
   );
 }

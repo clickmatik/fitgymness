@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Icon, Stat } from '@/components/ui';
+import { AppText, Button, Card, EmptyState, Icon, Stat, StatusBadge } from '@/components/ui';
 import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -98,15 +98,27 @@ export default function ActiveWorkoutScreen() {
       <Stack.Screen
         options={{
           title: active.name,
-          headerLeft: () => <Button label={t('common.close')} variant="ghost" onPress={() => router.back()} />,
-          headerRight: () => <Button label={t('workout.finish')} loading={finishing} onPress={() => void onFinish()} />,
+          headerLeft: () => <Button label={t('common.close')} variant="ghost" size="sm" onPress={() => router.back()} />,
+          headerRight: () => <Button label={t('workout.finish')} icon="checkmark" size="sm" loading={finishing} onPress={() => void onFinish()} />,
         }}
       />
       <ScrollView contentContainerStyle={{ padding: spacing.xl, paddingBottom: insets.bottom + 140, gap: spacing.lg }} keyboardShouldPersistTaps="handled">
-        <Card style={{ flexDirection: 'row', gap: spacing.lg }}>
-          <Stat label={t('workout.elapsed')} value={formatDuration(elapsed)} />
-          <Stat label={t('workout.volume')} value={formatWeight(sessionVolumeKg(active), unit, i18n.language)} unit={unit} />
-          <Stat label={t('workout.setsDone')} value={String(completedSetCount(active))} />
+        <Card variant="accent" style={{ gap: spacing.lg }}>
+          <View accessible accessibilityLabel={`${t('workout.elapsed')}: ${formatDuration(elapsed)}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View>
+              <AppText variant="overline" tone="secondary" uppercase>
+                {t('workout.elapsed')}
+              </AppText>
+              <AppText variant="hero" tabular>
+                {formatDuration(elapsed)}
+              </AppText>
+            </View>
+            <StatusBadge kind="live" label={t('home.workoutInProgress')} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: spacing.lg, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border }}>
+            <Stat size="sm" label={t('workout.volume')} value={formatWeight(sessionVolumeKg(active), unit, i18n.language)} unit={unit} />
+            <Stat size="sm" label={t('workout.setsDone')} value={String(completedSetCount(active))} />
+          </View>
         </Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
           <Icon name="save-outline" size={14} color={colors.textSecondary} />
@@ -116,14 +128,8 @@ export default function ActiveWorkoutScreen() {
         </View>
 
         {active.exercises.length === 0 ? (
-          <Card style={{ alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxxl }}>
-            <Icon name="barbell-outline" size={36} color={colors.accentText} />
-            <AppText variant="heading" align="center">
-              {t('workout.emptyTitle')}
-            </AppText>
-            <AppText variant="body" tone="secondary" align="center">
-              {t('workout.emptyBody')}
-            </AppText>
+          <Card style={{ paddingVertical: spacing.xxl }}>
+            <EmptyState icon="barbell-outline" title={t('workout.emptyTitle')} body={t('workout.emptyBody')} />
           </Card>
         ) : (
           active.exercises.map((we, i) => {
@@ -158,10 +164,10 @@ export default function ActiveWorkoutScreen() {
             onChangeText={setNotes}
             onBlur={() => void setSessionNotes(notes)}
             placeholder={t('workout.notesPlaceholder')}
-            placeholderTextColor={colors.textSecondary}
+            placeholderTextColor={colors.textTertiary}
             multiline
             maxLength={2000}
-            style={{ minHeight: 88, borderRadius: radii.md, backgroundColor: colors.surface, color: colors.textPrimary, padding: spacing.md, textAlignVertical: 'top', ...typography.body }}
+            style={{ minHeight: 88, borderRadius: radii.md, backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.border, color: colors.textPrimary, padding: spacing.md, textAlignVertical: 'top', ...typography.body }}
           />
         </View>
 

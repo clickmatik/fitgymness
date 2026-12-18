@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -14,7 +15,7 @@ import type { HabitDay } from '../state/useHabitDay';
  * The day's habits as checkboxes. Shows what was done (today and this week) and never
  * marks anything as missed.
  */
-export function HabitDayList({ day }: { day: HabitDay }) {
+export function HabitDayList({ day, header }: { day: HabitDay; header?: ReactNode }) {
   const { t } = useTranslation();
   const { colors, spacing, radii } = useTheme();
   const setDone = useHabitStore((s) => s.setDone);
@@ -26,7 +27,8 @@ export function HabitDayList({ day }: { day: HabitDay }) {
 
   if (day.items.length === 0) {
     return (
-      <Card>
+      <Card style={{ gap: spacing.md }}>
+        {header}
         <AppText variant="body" tone="secondary">
           {day.hasHabits ? t('habits.nothingToday') : t('habits.none')}
         </AppText>
@@ -35,7 +37,8 @@ export function HabitDayList({ day }: { day: HabitDay }) {
   }
 
   return (
-    <Card style={{ paddingVertical: spacing.sm, gap: spacing.xs }}>
+    <Card style={{ gap: spacing.xs }}>
+      {header}
       <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite">
         {t('habits.dayProgress', { done: progress.done, total: progress.total })}
       </AppText>
@@ -69,7 +72,7 @@ export function HabitDayList({ day }: { day: HabitDay }) {
                 height: 28,
                 borderRadius: radii.sm,
                 borderWidth: 2,
-                borderColor: done ? colors.accent : colors.border,
+                borderColor: done ? colors.accent : colors.borderStrong,
                 backgroundColor: done ? colors.accent : 'transparent',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -77,7 +80,7 @@ export function HabitDayList({ day }: { day: HabitDay }) {
             >
               {done ? <Icon name="checkmark" size={18} color={colors.textOnAccent} /> : null}
             </View>
-            <Icon name={habit.icon} size={22} color={colors.accentText} />
+            <Icon name={habit.icon} size={22} color={done ? colors.accentText : colors.textSecondary} />
             <View style={{ flex: 1 }}>
               <AppText variant="bodyStrong">{habit.name}</AppText>
               {sub ? (

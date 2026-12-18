@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, FeatureRow, SectionHeader, TabScreen } from '@/components/ui';
+import { AppText, FeatureRow, ListGroup, SectionHeader, TabScreen } from '@/components/ui';
 import { WaterCard } from '@/features/hydration/components/WaterCard';
 import { DaySwitcher } from '@/features/nutrition/components/DaySwitcher';
 import { DayTotalsCard } from '@/features/nutrition/components/DayTotalsCard';
@@ -72,7 +72,7 @@ export default function NutritionScreen() {
       <WaterCard date={date} />
 
       <SectionHeader title={t('nutrition.logMethods')} />
-      <View>
+      <ListGroup>
         <FeatureRow
           icon="create-outline"
           title={t('customFoods.title')}
@@ -118,10 +118,12 @@ export default function NutritionScreen() {
         <FeatureRow icon="camera-outline" title={t('nutrition.photo')} description={t('nutrition.photoDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
         <FeatureRow icon="chatbox-ellipses-outline" title={t('nutrition.text')} description={t('nutrition.textDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
         {!wellbeingMode ? <FeatureRow icon="calculator-outline" title={t('nutrition.calculator')} description={t('nutrition.calculatorDesc')} onPress={openCalculator} /> : null}
-      </View>
+      </ListGroup>
 
       <SectionHeader title={t('nutrition.kitchen')} />
-      <FeatureRow icon="restaurant-outline" title={t('nutrition.kitchen')} description={t('nutrition.kitchenDesc')} badge={p(3)} />
+      <ListGroup>
+        <FeatureRow icon="restaurant-outline" title={t('nutrition.kitchen')} description={t('nutrition.kitchenDesc')} badge={p(3)} />
+      </ListGroup>
     </TabScreen>
   );
 }

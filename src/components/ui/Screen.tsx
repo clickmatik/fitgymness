@@ -28,14 +28,15 @@ export function TabScreen({ title, eyebrow, children, contentContainerStyle, ...
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={[{ paddingTop: insets.top + spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.huge }, contentContainerStyle]}
+      contentContainerStyle={[{ paddingTop: insets.top + spacing.lg, paddingHorizontal: spacing.xl, paddingBottom: spacing.huge * 2 }, contentContainerStyle]}
       keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
       {...rest}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg }}>
-        <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.xl }}>
+        <View style={{ flex: 1, gap: spacing.xs }}>
           {eyebrow ? (
-            <AppText variant="overline" tone="accent" uppercase>
+            <AppText variant="overline" tone="accent" uppercase numberOfLines={1}>
               {eyebrow}
             </AppText>
           ) : null}
@@ -56,7 +57,7 @@ export function ProfileButton() {
   const name = useSettingsStore((s) => s.displayName);
   const initial = name.trim().charAt(0).toUpperCase();
   if (!initial) {
-    return <IconButton icon="person-circle-outline" size={30} accessibilityLabel={t('header.openProfile')} onPress={() => router.push('/profile')} />;
+    return <IconButton icon="person-outline" filled size={22} accessibilityLabel={t('header.openProfile')} onPress={() => router.push('/profile')} />;
   }
   return (
     <Pressable
@@ -68,13 +69,15 @@ export function ProfileButton() {
         width: touchTarget,
         height: touchTarget,
         borderRadius: radii.pill,
-        backgroundColor: colors.accentMuted,
+        backgroundColor: colors.surfaceElevated,
+        borderWidth: 1.5,
+        borderColor: colors.accent,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <AppText variant="bodyStrong" tone="accent">
+      <AppText variant="metricSmall" tone="primary">
         {initial}
       </AppText>
     </Pressable>

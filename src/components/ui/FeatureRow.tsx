@@ -1,9 +1,11 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import { IconBadge } from './IconBadge';
+import { PressableScale } from './PressableScale';
 import { StatusBadge, type BadgeKind } from './StatusBadge';
 
 export interface FeatureRowProps {
@@ -17,14 +19,12 @@ export interface FeatureRowProps {
   accessibilityLabel?: string;
 }
 
-/** List row for navigating to a feature or showing a planned one. */
+/** List row for navigating to a feature or showing a planned one. Group several inside `ListGroup`. */
 export function FeatureRow({ icon, title, description, badge, onPress, accessibilityHint, accessibilityLabel }: FeatureRowProps) {
-  const { colors, spacing, radii } = useTheme();
+  const { colors, spacing } = useTheme();
   const content = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md }}>
-      <View style={{ width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={22} color={onPress ? colors.accentText : colors.textSecondary} />
-      </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, opacity: onPress ? 1 : 0.72 }}>
+      <IconBadge icon={icon} tone={onPress ? 'accent' : 'neutral'} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
           <AppText variant="bodyStrong">{title}</AppText>
@@ -36,7 +36,7 @@ export function FeatureRow({ icon, title, description, badge, onPress, accessibi
           </AppText>
         ) : null}
       </View>
-      {onPress ? <Icon name="chevron-forward" size={18} color={colors.textSecondary} /> : null}
+      {onPress ? <Icon name="chevron-forward" size={18} color={colors.textTertiary} /> : null}
     </View>
   );
   if (!onPress) {
@@ -47,8 +47,8 @@ export function FeatureRow({ icon, title, description, badge, onPress, accessibi
     );
   }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityHint={accessibilityHint} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+    <PressableScale accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityHint={accessibilityHint} onPress={onPress} scaleTo={0.985} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       {content}
-    </Pressable>
+    </PressableScale>
   );
 }

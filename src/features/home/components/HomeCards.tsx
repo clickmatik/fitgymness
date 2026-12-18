@@ -1,9 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Icon, type IconName } from '@/components/ui';
+import { AppText, Button, Card, Icon, IconBadge, PressableScale, ProgressRing, SkeletonCard, type IconName } from '@/components/ui';
+import { useProfileStore } from '@/features/onboarding/state/profileStore';
+import { useWaterDay } from '@/features/hydration/state/useWater';
+import { formatLitres } from '@/features/hydration/components/format';
+import { formatAmount } from '@/features/nutrition/components/format';
+import { todaySummary, type GoalTile } from '../domain/todaySummary';
 import { HabitDayList } from '@/features/habits/components/HabitDayList';
 import { useHabitDay } from '@/features/habits/state/useHabitDay';
 import { WaterCard } from '@/features/hydration/components/WaterCard';
@@ -30,11 +35,187 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const MAX_ROUTINE_SHORTCUTS = 3;
 
-function CardTitle({ children }: { children: string }) {
+/** Header inside a home card: icon, title and an optional text action on the right. */
+function CardHeader({ icon, title, action, onAction }: { icon: IconName; title: string; action?: string; onAction?: () => void }) {
+  const { colors, spacing } = useTheme();
   return (
-    <AppText variant="overline" tone="secondary" uppercase accessibilityRole="header">
-      {children}
-    </AppText>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <Icon name={icon} size={16} color={colors.textSecondary} />
+      <AppText variant="overline" tone="secondary" uppercase accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
+        {title}
+      </AppText>
+      {action && onAction ? (
+        <PressableScale accessibilityRole="button" accessibilityLabel={action} onPress={onAction} hitSlop={10} style={{ minHeight: 28, justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <AppText variant="caption" tone="accent" style={{ fontWeight: '600' }}>
+              {action}
+            </AppText>
+            <Icon name="chevron-forward" size={14} color={colors.accentText} />
+          </View>
+        </PressableScale>
+      ) : null}
+    </View>
+  );
+}
+
+function GoalTileView({
+  icon,
+  label,
+  tile,
+  value,
+  target,
+  color,
+  onPress,
+  wide,
+  suffix,
+}: {
+  wide?: boolean;
+  /** Extra context after the target line (e.g. the 7-day window). */
+  suffix?: string;
+  icon: IconName;
+  label: string;
+  tile: GoalTile;
+  value: string;
+  target: string | null;
+  color: string;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors, spacing, radii } = useTheme();
+  const a11y = target ? t('home.today.tileTargetA11y', { label, value, target }) : t('home.today.tileA11y', { label, value });
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityHint={t('home.today.open', { label })}
+      onPress={onPress}
+      scaleTo={0.96}
+      style={({ pressed }) => ({
+        width: wide ? '100%' : '48.5%',
+        gap: spacing.sm,
+        padding: spacing.md,
+        borderRadius: radii.md,
+        backgroundColor: pressed ? colors.surfaceHighlight : colors.surfaceElevated,
+      })}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <ProgressRing fraction={tile.fraction ?? 0} size={40} strokeWidth={4} color={color} trackColor={colors.surfaceHighlight} accessibilityLabel={a11y}>
+          <Icon name={tile.reached ? 'checkmark' : icon} size={16} color={tile.fraction != null ? color : colors.textTertiary} />
+        </ProgressRing>
+        <AppText variant="caption" tone="secondary" numberOfLines={1} style={{ flex: 1 }}>
+          {label}
+        </AppText>
+      </View>
+      <View>
+        <AppText variant="metricSmall" tabular numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </AppText>
+        <AppText variant="caption" tone="tertiary" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>
+          {[target ? t('home.today.ofTarget', { target }) : t('home.today.noTarget'), suffix].filter(Boolean).join(' · ')}
+        </AppText>
+      </View>
+    </PressableScale>
+  );
+}
+
+/** "Hoy": one ring per goal the user has (energy, water, workouts, habits), from real logs only. */
+export function TodayCard() {
+  const { t, i18n } = useTranslation();
+  const { colors, spacing } = useTheme();
+  const lang = i18n.language;
+  const todayKey = localDateKey(new Date());
+  const wellbeingMode = useSettingsStore((s) => s.wellbeingMode);
+  const targets = useNutritionGoalsStore((s) => s.targets);
+  const waterGoal = useProfileStore((s) => s.preferences.waterGoalMl);
+  const weeklyDays = useProfileStore((s) => s.preferences.weeklyDays);
+  const weekDates = useWorkoutStore((s) => s.weekDates);
+  const diary = useTodayDiary();
+  const water = useWaterDay(todayKey);
+  const habits = useHabitDay(todayKey);
+  if (!diary.loaded && !water.loaded) return <SkeletonCard lines={3} />;
+  const due = habits.items.filter((i) => !i.extra);
+  const summary = todaySummary({
+    kcal: wellbeingMode ? null : sumNutrients(diary.entries).kcal,
+    kcalTarget: targets?.kcal ?? null,
+    waterMl: water.totalMl,
+    waterGoalMl: waterGoal,
+    sessionsThisWeek: weekDates.length,
+    weeklyDays,
+    habitsDone: due.filter((i) => i.done).length,
+    habitsDue: due.length,
+  });
+  const n = (v: number) => formatAmount(v, lang, 0);
+  // With an odd number of tiles the last one spans the full row.
+  const oddCount = [summary.energy, summary.water, summary.training, summary.habits].filter(Boolean).length % 2 === 1;
+  const dateLabel = new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date());
+  return (
+    <Card variant="accent" style={{ gap: spacing.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md }}>
+        <View style={{ flex: 1 }}>
+          <AppText variant="overline" tone="secondary" uppercase>
+            {dateLabel}
+          </AppText>
+          <AppText variant="title" accessibilityRole="header">
+            {t('home.today.title')}
+          </AppText>
+        </View>
+        {summary.goalsWithTarget > 0 ? (
+          <AppText variant="caption" tone="accent" style={{ fontWeight: '600', textAlign: 'right', flexShrink: 1 }} accessibilityLiveRegion="polite">
+            {t('home.today.goalsReached', { done: summary.goalsReached, total: summary.goalsWithTarget })}
+          </AppText>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm }}>
+        {summary.energy ? (
+          <GoalTileView
+            icon="flame"
+            label={t('home.today.energy')}
+            tile={summary.energy}
+            value={`${n(summary.energy.value)}`}
+            target={summary.energy.target ? `${n(summary.energy.target)} ${t('nutrition.kcal')}` : null}
+            color={colors.progress}
+            onPress={() => router.push('/nutrition')}
+          />
+        ) : null}
+        <GoalTileView
+          icon="water"
+          label={t('home.today.water')}
+          tile={summary.water}
+          value={formatLitres(summary.water.value, lang)}
+          target={summary.water.target ? formatLitres(summary.water.target, lang) : null}
+          color={colors.water}
+          onPress={() => router.push({ pathname: '/hydration', params: { date: todayKey } })}
+        />
+        <GoalTileView
+          icon="barbell"
+          wide={oddCount && !summary.habits}
+          label={t('home.today.training')}
+          suffix={t('home.today.weekSuffix')}
+          tile={summary.training}
+          value={`${summary.training.value}`}
+          target={summary.training.target ? `${summary.training.target}` : null}
+          color={colors.textPrimary}
+          onPress={() => router.push('/week-summary')}
+        />
+        {summary.habits ? (
+          <GoalTileView
+            icon="checkbox"
+            wide={oddCount}
+            label={t('home.today.habits')}
+            tile={summary.habits}
+            value={`${summary.habits.value}`}
+            target={`${summary.habits.target}`}
+            color={colors.fat}
+            onPress={() => router.push('/habits')}
+          />
+        ) : null}
+      </View>
+      {summary.goalsWithTarget === 0 ? (
+        <AppText variant="caption" tone="secondary">
+          {t('home.today.noGoals')}
+        </AppText>
+      ) : null}
+    </Card>
   );
 }
 
@@ -68,9 +249,22 @@ export function WorkoutCard() {
     .filter((r) => !planned.has(r.id))
     .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
     .slice(0, Math.max(0, MAX_ROUTINE_SHORTCUTS - todayPending.length));
+  const headline = todayPending.length > 0 ? todayPending.map((r) => r.name).join(' · ') : t('home.todayWorkout');
   return (
-    <Card style={{ gap: spacing.md }}>
-      <CardTitle>{t('home.todayWorkout')}</CardTitle>
+    <Card variant="elevated" style={{ gap: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <IconBadge icon="barbell" tone="solid" size={44} />
+        <View style={{ flex: 1 }}>
+          {todayPending.length > 0 ? (
+            <AppText variant="overline" tone="accent" uppercase>
+              {t('home.todayWorkout')}
+            </AppText>
+          ) : null}
+          <AppText variant="title" numberOfLines={2} accessibilityRole="header">
+            {headline}
+          </AppText>
+        </View>
+      </View>
       {todayPending.map((r) => (
         <Button
           key={r.id}
@@ -93,19 +287,23 @@ export function WorkoutCard() {
         label={t('home.startWorkout')}
         icon={todayPending.length > 0 ? 'add' : 'play'}
         size="lg"
-        variant={todayPending.length > 0 ? 'secondary' : 'primary'}
+        variant={todayPending.length > 0 ? 'outline' : 'primary'}
         onPress={() => void startWorkout()}
       />
-      {shortcuts.map((r) => (
-        <Button
-          key={r.id}
-          label={t('home.startRoutine', { name: r.name })}
-          icon="list-outline"
-          variant="secondary"
-          accessibilityHint={t('home.startRoutineHint')}
-          onPress={() => void onStartRoutine(r.id)}
-        />
-      ))}
+      {shortcuts.length > 0 ? (
+        <View style={{ gap: spacing.sm }}>
+          {shortcuts.map((r) => (
+            <Button
+              key={r.id}
+              label={t('home.startRoutine', { name: r.name })}
+              icon="list-outline"
+              variant="secondary"
+              accessibilityHint={t('home.startRoutineHint')}
+              onPress={() => void onStartRoutine(r.id)}
+            />
+          ))}
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -119,51 +317,50 @@ export function NutritionTodayCard() {
   const today = useTodayDiary();
   const openDiary = () => router.push('/nutrition');
 
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <CardTitle>{t('home.nutritionToday')}</CardTitle>
-      {today.error ? (
+  const header = <CardHeader icon="restaurant-outline" title={t('home.nutritionToday')} action={t('home.openDiary')} onAction={openDiary} />;
+  if (today.error) {
+    return (
+      <Card style={{ gap: spacing.md }}>
+        {header}
         <AppText variant="caption" tone="danger">
           {t('home.loadError')}
         </AppText>
-      ) : !today.loaded ? null : today.entries.length === 0 ? (
-        <Card style={{ gap: spacing.md }}>
-          <AppText variant="body" tone="secondary">
-            {t('home.nutritionEmpty')}
-          </AppText>
-          <Button
-            label={t('home.quickManualLabel')}
-            icon="add"
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/diary-entry', params: { date: today.date, meal: mealForTime(new Date()) } })}
-          />
-        </Card>
-      ) : wellbeingMode ? (
-        <Card style={{ gap: spacing.md }}>
-          <AppText variant="body">{t('home.nutritionWellbeing', { count: today.entries.length })}</AppText>
-          <Button label={t('home.openDiary')} icon="restaurant-outline" variant="ghost" onPress={openDiary} />
-        </Card>
-      ) : (
-        <>
-          <DayTotalsCard totals={sumNutrients(today.entries)} targets={targets} onSetGoals={() => router.push('/nutrition-calculator')} />
-          <Button label={t('home.openDiary')} icon="restaurant-outline" variant="ghost" onPress={openDiary} />
-        </>
-      )}
-    </View>
-  );
+      </Card>
+    );
+  }
+  if (!today.loaded) return <SkeletonCard />;
+  if (today.entries.length === 0) {
+    return (
+      <Card style={{ gap: spacing.md }}>
+        {header}
+        <AppText variant="body" tone="secondary">
+          {t('home.nutritionEmpty')}
+        </AppText>
+        <Button
+          label={t('home.quickManualLabel')}
+          icon="add"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/diary-entry', params: { date: today.date, meal: mealForTime(new Date()) } })}
+        />
+      </Card>
+    );
+  }
+  if (wellbeingMode) {
+    return (
+      <Card style={{ gap: spacing.md }}>
+        {header}
+        <AppText variant="body">{t('home.nutritionWellbeing', { count: today.entries.length })}</AppText>
+      </Card>
+    );
+  }
+  return <DayTotalsCard header={header} totals={sumNutrients(today.entries)} targets={targets} onSetGoals={() => router.push('/nutrition-calculator')} />;
 }
 
 /** Today's water: total, goal progress and quick-add buttons (real logs only). */
 export function WaterTodayCard() {
   const { t } = useTranslation();
-  const { spacing } = useTheme();
   const today = localDateKey(new Date());
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <CardTitle>{t('home.waterToday')}</CardTitle>
-      <WaterCard date={today} />
-    </View>
-  );
+  return <WaterCard date={today} showDetails={false} header={<CardHeader icon="water-outline" title={t('home.waterToday')} action={t('hydration.open')} onAction={() => router.push({ pathname: '/hydration', params: { date: today } })} />} />;
 }
 
 /** Today's habits as checkboxes; only real marks, nothing shown as missed. */
@@ -171,28 +368,30 @@ export function HabitsTodayCard() {
   const { t } = useTranslation();
   const { spacing } = useTheme();
   const day = useHabitDay(localDateKey(new Date()));
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <CardTitle>{t('home.habitsToday')}</CardTitle>
-      {day.error ? (
+  const header = <CardHeader icon="checkbox-outline" title={t('home.habitsToday')} action={day.hasHabits ? t('home.openHabits') : undefined} onAction={() => router.push('/habits')} />;
+  if (day.error) {
+    return (
+      <Card style={{ gap: spacing.md }}>
+        {header}
         <AppText variant="caption" tone="danger">
           {t('home.loadError')}
         </AppText>
-      ) : !day.loaded ? null : !day.hasHabits ? (
-        <Card style={{ gap: spacing.md }}>
-          <AppText variant="body" tone="secondary">
-            {t('habits.none')}
-          </AppText>
-          <Button label={t('habits.new')} icon="add" variant="secondary" onPress={() => router.push('/habit-edit')} />
-        </Card>
-      ) : (
-        <>
-          <HabitDayList day={day} />
-          <Button label={t('home.openHabits')} icon="checkbox-outline" variant="ghost" onPress={() => router.push('/habits')} />
-        </>
-      )}
-    </View>
-  );
+      </Card>
+    );
+  }
+  if (!day.loaded) return <SkeletonCard />;
+  if (!day.hasHabits) {
+    return (
+      <Card style={{ gap: spacing.md }}>
+        {header}
+        <AppText variant="body" tone="secondary">
+          {t('habits.none')}
+        </AppText>
+        <Button label={t('habits.new')} icon="add" variant="secondary" onPress={() => router.push('/habit-edit')} />
+      </Card>
+    );
+  }
+  return <HabitDayList day={day} header={header} />;
 }
 
 /** Last night as the user logged it (time in bed and how it felt), or a prompt to log it. */
@@ -203,60 +402,69 @@ export function SleepCard() {
   const night = useSleepNights(today, 1);
   const log = night.logs[0] ?? null;
   const open = () => router.push({ pathname: '/sleep', params: { date: today } });
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <CardTitle>{t('home.sleepLastNight')}</CardTitle>
-      {night.error ? (
+  const header = <CardHeader icon="moon-outline" title={t('home.sleepLastNight')} action={log ? t('home.sleepEdit') : undefined} onAction={open} />;
+  if (night.error) {
+    return (
+      <Card style={{ gap: spacing.md }}>
+        {header}
         <AppText variant="caption" tone="danger">
           {t('home.loadError')}
         </AppText>
-      ) : !night.loaded && !log ? null : (
-        <Card style={{ gap: spacing.md }}>
-          {log ? (
-            <View accessible>
-              <AppText variant="metric" tabular>
-                {formatSleepDuration(durationOf(log), t)}
-              </AppText>
-              <AppText variant="caption" tone="secondary">
-                {log.quality ? t('home.sleepInBedQuality', { quality: t(`sleep.quality.${log.quality}`) }) : t('home.sleepInBed')}
-              </AppText>
-            </View>
-          ) : (
-            <AppText variant="body" tone="secondary">
-              {t('home.sleepEmpty')}
+      </Card>
+    );
+  }
+  if (!night.loaded && !log) return <SkeletonCard lines={1} />;
+  return (
+    <Card style={{ gap: spacing.md }}>
+      {header}
+      {log ? (
+        <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <IconBadge icon="moon" tone="info" size={44} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="metric" tabular>
+              {formatSleepDuration(durationOf(log), t)}
             </AppText>
-          )}
-          <Button label={log ? t('home.sleepEdit') : t('home.sleepLog')} icon="moon-outline" variant={log ? 'ghost' : 'secondary'} onPress={open} />
-        </Card>
+            <AppText variant="caption" tone="secondary">
+              {log.quality ? t('home.sleepInBedQuality', { quality: t(`sleep.quality.${log.quality}`) }) : t('home.sleepInBed')}
+            </AppText>
+          </View>
+        </View>
+      ) : (
+        <>
+          <AppText variant="body" tone="secondary">
+            {t('home.sleepEmpty')}
+          </AppText>
+          <Button label={t('home.sleepLog')} icon="moon-outline" variant="secondary" onPress={open} />
+        </>
       )}
-    </View>
+    </Card>
   );
 }
 
 function QuickAction({ icon, label, accessibilityLabel, onPress }: { icon: IconName; label: string; accessibilityLabel: string; onPress: () => void }) {
   const { colors, spacing, radii } = useTheme();
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
+      scaleTo={0.95}
       style={({ pressed }) => ({
         flex: 1,
-        minHeight: 72,
-        backgroundColor: colors.surface,
-        borderRadius: radii.lg,
-        paddingVertical: spacing.lg,
+        minHeight: 84,
+        backgroundColor: pressed ? colors.surfaceHighlight : colors.surfaceElevated,
+        borderRadius: radii.md,
+        paddingVertical: spacing.md,
         alignItems: 'center',
         justifyContent: 'center',
         gap: spacing.sm,
-        opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Icon name={icon} color={colors.accentText} size={24} />
-      <AppText variant="caption" align="center" numberOfLines={1}>
+      <IconBadge icon={icon} tone="accent" size={36} />
+      <AppText variant="caption" align="center" numberOfLines={1} style={{ fontWeight: '600' }}>
         {label}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -266,9 +474,9 @@ export function QuickLogCard() {
   const { spacing } = useTheme();
   const params = () => ({ date: localDateKey(new Date()), meal: mealForTime(new Date()) });
   return (
-    <View style={{ gap: spacing.sm }}>
-      <CardTitle>{t('home.quickLog')}</CardTitle>
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+    <Card style={{ gap: spacing.md }}>
+      <CardHeader icon="flash-outline" title={t('home.quickLog')} />
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <QuickAction
           icon="create-outline"
           label={t('home.quickManual')}
@@ -291,7 +499,7 @@ export function QuickLogCard() {
           }}
         />
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -300,13 +508,12 @@ export function WeekCard() {
   const { spacing } = useTheme();
   const weekDates = useWorkoutStore((s) => s.weekDates);
   return (
-    <Card style={{ gap: spacing.md }}>
-      <CardTitle>{t('home.weeklyConsistency')}</CardTitle>
+    <Card style={{ gap: spacing.lg }}>
+      <CardHeader icon="calendar-outline" title={t('home.weeklyConsistency')} action={t('weekSummary.open')} onAction={() => router.push('/week-summary')} />
       <WeekStrip dates={weekDates} />
       <AppText variant="caption" tone="secondary">
         {t('home.sessionsThisWeek', { count: weekDates.length })}
       </AppText>
-      <Button label={t('weekSummary.open')} icon="calendar-outline" variant="ghost" onPress={() => router.push('/week-summary')} />
     </Card>
   );
 }
@@ -314,14 +521,14 @@ export function WeekCard() {
 /** Summary of the latest completed workout (volume hidden in wellbeing mode). */
 export function LastWorkoutCard() {
   const { t, i18n } = useTranslation();
-  const { spacing } = useTheme();
+  const { colors, spacing } = useTheme();
   const last = useWorkoutStore((s) => s.history[0]);
   const unit = useSettingsStore((s) => s.weightUnit);
   const wellbeingMode = useSettingsStore((s) => s.wellbeingMode);
   if (!last) {
     return (
-      <Card style={{ gap: spacing.sm }}>
-        <CardTitle>{t('home.lastWorkout')}</CardTitle>
+      <Card style={{ gap: spacing.md }}>
+        <CardHeader icon="time-outline" title={t('home.lastWorkout')} />
         <AppText variant="body" tone="secondary">
           {t('home.noLastWorkout')}
         </AppText>
@@ -336,13 +543,25 @@ export function LastWorkoutCard() {
     !wellbeingMode && last.volumeKg > 0 ? `${formatWeight(last.volumeKg, unit, i18n.language)} ${unit}` : null,
   ].filter(Boolean);
   return (
-    <Card style={{ gap: spacing.xs }}>
-      <CardTitle>{t('home.lastWorkout')}</CardTitle>
-      <AppText variant="heading">{last.name}</AppText>
-      <AppText variant="caption" tone="secondary">
-        {date}
-      </AppText>
-      <AppText variant="body">{parts.join(' · ')}</AppText>
+    <Card style={{ gap: spacing.md }}>
+      <CardHeader icon="time-outline" title={t('home.lastWorkout')} action={t('home.viewWorkout')} onAction={() => router.push({ pathname: '/workout/session', params: { id: last.id } })} />
+      <View style={{ gap: 2 }}>
+        <AppText variant="title" numberOfLines={1}>
+          {last.name}
+        </AppText>
+        <AppText variant="caption" tone="secondary" style={{ textTransform: 'capitalize' }}>
+          {date}
+        </AppText>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        {parts.map((part) => (
+          <View key={part} style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2, borderRadius: 999, backgroundColor: colors.surfaceElevated }}>
+            <AppText variant="caption" tabular style={{ fontWeight: '600' }}>
+              {part}
+            </AppText>
+          </View>
+        ))}
+      </View>
     </Card>
   );
 }

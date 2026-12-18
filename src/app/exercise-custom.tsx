@@ -165,7 +165,7 @@ export default function CustomExerciseScreen() {
           accessibilityLabel={t('customExercise.unilateral')}
           value={form.unilateral}
           onValueChange={(unilateral) => update({ unilateral })}
-          trackColor={{ true: colors.accent, false: colors.border }}
+          trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
         />
       </View>
       {saveError ? (

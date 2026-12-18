@@ -35,6 +35,21 @@ const en = {
     openProfile: 'Open profile and settings',
   },
   home: {
+    today: {
+      title: 'Today',
+      goalsReached: '{{done}} of {{total}} goals reached',
+      noGoals: 'Set your goals to see your progress for the day here.',
+      energy: 'Energy',
+      water: 'Water',
+      training: 'Workouts',
+      habits: 'Habits',
+      ofTarget: 'of {{target}}',
+      noTarget: 'No goal',
+      weekSuffix: '7 days',
+      tileA11y: '{{label}}: {{value}}',
+      tileTargetA11y: '{{label}}: {{value}} of {{target}}',
+      open: 'Open {{label}}',
+    },
     greetingMorning: 'Good morning',
     greetingAfternoon: 'Good afternoon',
     greetingEvening: 'Good evening',
@@ -70,6 +85,7 @@ const en = {
     weeklyConsistency: 'This week',
     sessionsThisWeek_one: '{{count}} session in the last 7 days',
     sessionsThisWeek_other: '{{count}} sessions in the last 7 days',
+    viewWorkout: 'View details',
     lastWorkout: 'Last workout',
     noLastWorkout: 'Once you finish your first workout, its summary shows here.',
     sets_one: '{{count}} set',
@@ -84,6 +100,7 @@ const en = {
     title: 'Customize home',
     intro: 'Reorder cards with the arrows and hide the ones you don’t use. Saved on this device.',
     card: {
+      today: 'Today summary',
       workout: 'Today’s workout',
       nutrition: 'Today’s nutrition',
       water: 'Today’s water',
@@ -100,6 +117,7 @@ const en = {
     reset: 'Restore default order',
   },
   gym: {
+    heroTitle: 'Train today',
     title: 'Gym',
     startEmpty: 'Start empty workout',
     resume: 'Resume workout',
@@ -1249,6 +1267,12 @@ const en = {
     dayA11y: '{{day}}: {{amount}}',
   },
   nutrition: {
+    ring: {
+      left: 'kcal left',
+      over: 'kcal over',
+      eaten: 'kcal eaten',
+      goal: 'Goal {{value}}',
+    },
     barcodeScan: {
       title: 'Scan barcode',
       open: 'Scan barcode',

@@ -43,7 +43,7 @@ export function ProgressBarChart({
                 height: Math.round((fractions[i] ?? 0) * CHART_HEIGHT),
                 borderTopLeftRadius: radii.sm,
                 borderTopRightRadius: radii.sm,
-                backgroundColor: i === last ? colors.accent : colors.accentMuted,
+                backgroundColor: i === last ? colors.progress : colors.surfaceHighlight,
                 borderWidth: i === last ? 0 : 1,
                 borderColor: colors.border,
               }}

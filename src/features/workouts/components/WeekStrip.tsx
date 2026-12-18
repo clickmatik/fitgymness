@@ -33,7 +33,7 @@ export function WeekStrip({ dates }: { dates: string[] }) {
                 width: 30,
                 height: 30,
                 borderRadius: radii.pill,
-                backgroundColor: done ? colors.accent : colors.surfaceElevated,
+                backgroundColor: done ? colors.progress : colors.surfaceElevated,
                 borderWidth: isToday && !done ? 2 : 0,
                 borderColor: colors.accentText,
               }}

@@ -1,3 +1,13 @@
+import { BarlowSemiCondensed_500Medium } from '@expo-google-fonts/barlow-semi-condensed/500Medium';
+import { BarlowSemiCondensed_600SemiBold } from '@expo-google-fonts/barlow-semi-condensed/600SemiBold';
+import { BarlowSemiCondensed_700Bold } from '@expo-google-fonts/barlow-semi-condensed/700Bold';
+import { BarlowSemiCondensed_800ExtraBold } from '@expo-google-fonts/barlow-semi-condensed/800ExtraBold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
@@ -15,8 +25,22 @@ import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 // Importing the i18n module also initializes i18next before the first render.
 import { resolveLanguage } from '@/i18n';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { fontFamilies } from '@/theme/tokens';
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+    BarlowSemiCondensed_500Medium,
+    BarlowSemiCondensed_600SemiBold,
+    BarlowSemiCondensed_700Bold,
+    BarlowSemiCondensed_800ExtraBold,
+  });
+  // Keep the splash until fonts are ready; if loading fails, fall back to system fonts.
+  if (!fontsLoaded && !fontError) return null;
   return (
     <ThemeProvider>
       <RootNavigator />
@@ -75,6 +99,8 @@ function RootNavigator() {
         screenOptions={{
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.textPrimary,
+          headerTitleStyle: { fontFamily: fontFamilies.text['600'], fontSize: 17 },
+          headerBackTitleStyle: { fontFamily: fontFamilies.text['500'] },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.background },
         }}

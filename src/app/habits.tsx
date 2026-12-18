@@ -78,14 +78,14 @@ export default function HabitsScreen() {
                 icon="chevron-up"
                 accessibilityLabel={t('habits.moveUp', { name: h.name })}
                 disabled={i === 0}
-                color={i === 0 ? colors.border : colors.textPrimary}
+                color={i === 0 ? colors.textTertiary : colors.textPrimary}
                 onPress={() => void onMove(h.id, -1)}
               />
               <IconButton
                 icon="chevron-down"
                 accessibilityLabel={t('habits.moveDown', { name: h.name })}
                 disabled={i === habits.length - 1}
-                color={i === habits.length - 1 ? colors.border : colors.textPrimary}
+                color={i === habits.length - 1 ? colors.textTertiary : colors.textPrimary}
                 onPress={() => void onMove(h.id, 1)}
               />
             </View>

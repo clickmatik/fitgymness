@@ -1,26 +1,18 @@
 import { Redirect } from 'expo-router';
-import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
+import { Tabs } from 'expo-router/js-tabs';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Icon, type IconName } from '@/components/ui';
+import { AppTabBar } from '@/components/navigation/AppTabBar';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { ActiveWorkoutDock } from '@/features/workouts/components/ActiveWorkoutDock';
 import { useStoresHydrated } from '@/lib/useStoresHydrated';
-import { useTheme } from '@/theme/ThemeProvider';
-
-const TAB_ICONS: Record<string, { active: IconName; inactive: IconName }> = {
-  index: { active: 'home', inactive: 'home-outline' },
-  gym: { active: 'barbell', inactive: 'barbell-outline' },
-  nutrition: { active: 'nutrition', inactive: 'nutrition-outline' },
-  coach: { active: 'sparkles', inactive: 'sparkles-outline' },
-  progress: { active: 'stats-chart', inactive: 'stats-chart-outline' },
-};
+import { useReducedMotion } from '@/lib/useReducedMotion';
 
 /** Exactly five tabs (FITGYMNESS_MASTER §3.1). Do not add more. */
 export default function TabLayout() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const reduced = useReducedMotion();
   const hydrated = useStoresHydrated();
   const onboarded = useProfileStore((s) => !!s.onboardingCompletedAt);
   if (!hydrated) return null; // wait for saved profile before deciding (web loads storage async)
@@ -31,20 +23,14 @@ export default function TabLayout() {
       tabBar={(props) => (
         <View>
           <ActiveWorkoutDock />
-          <BottomTabBar {...props} />
+          <AppTabBar {...props} />
         </View>
       )}
-      screenOptions={({ route }) => ({
+      screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accentText,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: { backgroundColor: colors.tabBar, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontWeight: '700', fontSize: 11 },
-        tabBarIcon: ({ focused, color }) => {
-          const icons = TAB_ICONS[route.name];
-          return icons ? <Icon name={focused ? icons.active : icons.inactive} color={typeof color === 'string' ? color : undefined} size={24} /> : null;
-        },
-      })}
+        // Short cross-fade between tabs; none when the OS asks for reduced motion.
+        animation: reduced ? 'none' : 'fade',
+      }}
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home') }} />
       <Tabs.Screen name="gym" options={{ title: t('tabs.gym') }} />

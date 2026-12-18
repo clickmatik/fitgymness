@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, SegmentedControl, Stat } from '@/components/ui';
+import { AppText, Card, EmptyState, Icon, SegmentedControl, SkeletonCard, Stat, type IconName } from '@/components/ui';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { formatWeight } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -36,11 +36,11 @@ export function TrainingStatsSection() {
         <AppText variant="caption" tone="danger">
           {t('stats.loadError')}
         </AppText>
-      ) : loading || !stats ? null : stats.workouts === 0 ? (
+      ) : loading || !stats ? (
+        <SkeletonCard lines={3} />
+      ) : stats.workouts === 0 ? (
         <Card>
-          <AppText variant="body" tone="secondary">
-            {t(period === 'all' ? 'progress.noData' : 'stats.emptyPeriod')}
-          </AppText>
+          <EmptyState icon="stats-chart-outline" body={t(period === 'all' ? 'progress.noData' : 'stats.emptyPeriod')} />
         </Card>
       ) : (
         <StatsBody stats={stats} />
@@ -74,18 +74,14 @@ function StatsBody({ stats }: { stats: TrainingStats }) {
 
   return (
     <View style={{ gap: spacing.md }}>
-      <Card style={{ gap: spacing.lg }}>
-        <View style={{ flexDirection: 'row', gap: spacing.lg }}>
-          <Stat label={t('progress.workoutsLogged')} value={String(stats.workouts)} />
-          <Stat label={t('progress.setsLogged')} value={String(stats.sets)} />
-          <Stat label={t('progress.totalVolume')} value={formatWeight(stats.volumeKg, unit, i18n.language)} unit={unit} />
-        </View>
-        <View style={{ flexDirection: 'row', gap: spacing.lg }}>
-          <Stat label={t('stats.totalTime')} value={hours(stats.totalSeconds)} />
-          <Stat label={t('stats.averageTime')} value={stats.averageSeconds == null ? '—' : hours(stats.averageSeconds)} />
-          <Stat label={t('stats.activeWeeks')} value={t('stats.weeksOf', { active: stats.activeWeeks, total: stats.totalWeeks })} />
-        </View>
-      </Card>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm }}>
+        <StatTile icon="barbell-outline" label={t('progress.workoutsLogged')} value={String(stats.workouts)} highlight />
+        <StatTile icon="layers-outline" label={t('progress.setsLogged')} value={String(stats.sets)} />
+        <StatTile icon="trending-up-outline" label={t('progress.totalVolume')} value={formatWeight(stats.volumeKg, unit, i18n.language)} unit={unit} />
+        <StatTile icon="time-outline" label={t('stats.totalTime')} value={hours(stats.totalSeconds)} />
+        <StatTile icon="stopwatch-outline" label={t('stats.averageTime')} value={stats.averageSeconds == null ? '—' : hours(stats.averageSeconds)} />
+        <StatTile icon="calendar-outline" label={t('stats.activeWeeks')} value={t('stats.weeksOf', { active: stats.activeWeeks, total: stats.totalWeeks })} />
+      </View>
 
       <Card style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
@@ -130,6 +126,27 @@ function StatsBody({ stats }: { stats: TrainingStats }) {
   );
 }
 
+/** One number in a compact tile (two per row). */
+function StatTile({ icon, label, value, unit, highlight }: { icon: IconName; label: string; value: string; unit?: string; highlight?: boolean }) {
+  const { colors, spacing, radii } = useTheme();
+  return (
+    <View
+      style={{
+        width: '48.8%',
+        padding: spacing.md,
+        gap: spacing.sm,
+        borderRadius: radii.lg,
+        borderWidth: 1,
+        borderColor: highlight ? colors.accentGlow : colors.border,
+        backgroundColor: colors.surface,
+      }}
+    >
+      <Icon name={icon} size={18} color={highlight ? colors.accentText : colors.textSecondary} />
+      <Stat label={label} value={value} unit={unit} size="sm" />
+    </View>
+  );
+}
+
 /** Horizontal bars, one hue (magnitude), longest first; values in text ink, never the bar color. */
 function MuscleBars({ rows }: { rows: MuscleShare[] }) {
   const { t } = useTranslation();
@@ -148,7 +165,7 @@ function MuscleBars({ rows }: { rows: MuscleShare[] }) {
               </AppText>
             </View>
             <View style={{ height: 8, borderRadius: radii.pill, backgroundColor: colors.surfaceElevated, overflow: 'hidden' }}>
-              <View style={{ width: `${Math.max(2, (r.sets / max) * 100)}%`, height: '100%', borderRadius: radii.pill, backgroundColor: colors.accent }} />
+              <View style={{ width: `${Math.max(2, (r.sets / max) * 100)}%`, height: '100%', borderRadius: radii.pill, backgroundColor: colors.progress }} />
             </View>
           </View>
         );

@@ -20,7 +20,7 @@ import { useElapsed } from './ActiveWorkoutBanner';
  */
 export function ActiveWorkoutDock() {
   const { t } = useTranslation();
-  const { colors, spacing, radii } = useTheme();
+  const { colors, spacing, radii, shadows } = useTheme();
   const active = useWorkoutStore((s) => s.active);
   const elapsed = useElapsed(active?.startedAt ?? null);
   const restEndsAt = useRestTimerStore((s) => s.endsAt);
@@ -48,8 +48,9 @@ export function ActiveWorkoutDock() {
         gap: spacing.md,
         borderRadius: radii.lg,
         backgroundColor: colors.surfaceElevated,
-        borderWidth: 2,
-        borderColor: colors.accent,
+        borderWidth: 1,
+        borderColor: colors.accentGlow,
+        boxShadow: shadows.raised,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }} accessible accessibilityLabel={`${t('home.workoutInProgress')}: ${active.name}. ${summary}`}>
@@ -74,12 +75,12 @@ export function ActiveWorkoutDock() {
             <AppText variant="overline" tone="secondary" uppercase>
               {t('workout.rest')}
             </AppText>
-            <AppText variant="heading" tone="accent" tabular>
+            <AppText variant="metric" tone="accent" tabular>
               {formatDuration(restLeft)}
             </AppText>
           </View>
-          <Button label={t('workout.restAdd')} variant="secondary" onPress={() => void extendRest()} />
-          <Button label={t('workout.dockRestRemove')} variant="ghost" onPress={() => void stopRest()} />
+          <Button label={t('workout.restAdd')} variant="outline" size="sm" onPress={() => void extendRest()} />
+          <Button label={t('workout.dockRestRemove')} variant="ghost" size="sm" onPress={() => void stopRest()} />
         </View>
       ) : null}
       <Button label={t('workout.dockContinue')} icon="play" size="lg" accessibilityLabel={`${t('workout.dockContinue')}: ${active.name}`} onPress={() => router.push('/workout/active')} />

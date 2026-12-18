@@ -200,7 +200,7 @@ function ToggleRow({ label, description, value, onChange }: { label: string; des
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: colors.accent, false: colors.surfaceElevated }}
+        trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
         thumbColor={colors.textPrimary}
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden

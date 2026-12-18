@@ -37,6 +37,21 @@ const es: TranslationShape = {
     openProfile: 'Abrir perfil y ajustes',
   },
   home: {
+    today: {
+      title: 'Hoy',
+      goalsReached: '{{done}} de {{total}} objetivos cumplidos',
+      noGoals: 'Fija tus objetivos para ver aquí tu progreso del día.',
+      energy: 'Energía',
+      water: 'Agua',
+      training: 'Entrenos',
+      habits: 'Hábitos',
+      ofTarget: 'de {{target}}',
+      noTarget: 'Sin objetivo',
+      weekSuffix: '7 días',
+      tileA11y: '{{label}}: {{value}}',
+      tileTargetA11y: '{{label}}: {{value}} de {{target}}',
+      open: 'Abrir {{label}}',
+    },
     greetingMorning: 'Buenos días',
     greetingAfternoon: 'Buenas tardes',
     greetingEvening: 'Buenas noches',
@@ -72,6 +87,7 @@ const es: TranslationShape = {
     weeklyConsistency: 'Esta semana',
     sessionsThisWeek_one: '{{count}} sesión en los últimos 7 días',
     sessionsThisWeek_other: '{{count}} sesiones en los últimos 7 días',
+    viewWorkout: 'Ver detalle',
     lastWorkout: 'Último entrenamiento',
     noLastWorkout: 'Cuando termines tu primer entrenamiento, verás aquí su resumen.',
     sets_one: '{{count}} serie',
@@ -86,6 +102,7 @@ const es: TranslationShape = {
     title: 'Personalizar inicio',
     intro: 'Ordena las tarjetas con las flechas y oculta las que no uses. Se guarda en este dispositivo.',
     card: {
+      today: 'Resumen de hoy',
       workout: 'Entrenamiento de hoy',
       nutrition: 'Nutrición de hoy',
       water: 'Agua de hoy',
@@ -102,6 +119,7 @@ const es: TranslationShape = {
     reset: 'Restablecer orden original',
   },
   gym: {
+    heroTitle: 'Entrena hoy',
     title: 'Gym',
     startEmpty: 'Empezar entrenamiento libre',
     resume: 'Continuar entrenamiento',
@@ -1251,6 +1269,12 @@ const es: TranslationShape = {
     dayA11y: '{{day}}: {{amount}}',
   },
   nutrition: {
+    ring: {
+      left: 'kcal restantes',
+      over: 'kcal de más',
+      eaten: 'kcal consumidas',
+      goal: 'Objetivo {{value}}',
+    },
     barcodeScan: {
       title: 'Escanear código',
       open: 'Escanear código',

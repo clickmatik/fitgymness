@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { useSettingsStore } from '@/features/settings/settingsStore';
-import { colors, motion, radii, spacing, typography, type ColorScheme, type ThemeColors } from './tokens';
+import { colors, motion, radii, shadows, spacing, typography, type ColorScheme, type ThemeColors } from './tokens';
 
 export interface Theme {
   scheme: ColorScheme;
@@ -11,6 +11,7 @@ export interface Theme {
   radii: typeof radii;
   typography: typeof typography;
   motion: typeof motion;
+  shadows: (typeof shadows)['dark'];
 }
 
 const ThemeContext = createContext<Theme | null>(null);
@@ -22,7 +23,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     preference === 'system' ? (system === 'light' ? 'light' : 'dark') : preference;
 
   const value = useMemo<Theme>(
-    () => ({ scheme, colors: colors[scheme], spacing, radii, typography, motion }),
+    () => ({ scheme, colors: colors[scheme], spacing, radii, typography, motion, shadows: shadows[scheme] }),
     [scheme],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

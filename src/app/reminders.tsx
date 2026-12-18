@@ -88,7 +88,7 @@ export default function RemindersScreen() {
           accessibilityLabel={t('reminders.waterToggle')}
           value={water.enabled}
           onValueChange={(v) => void setWater({ enabled: v })}
-          trackColor={{ true: colors.accent, false: colors.border }}
+          trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
         />
       </Card>
       {water.enabled ? (
@@ -125,7 +125,7 @@ export default function RemindersScreen() {
           accessibilityLabel={t('reminders.workoutToggle')}
           value={workout.enabled}
           onValueChange={(v) => void setWorkout({ enabled: v })}
-          trackColor={{ true: colors.accent, false: colors.border }}
+          trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
         />
       </Card>
       {workout.enabled ? (
