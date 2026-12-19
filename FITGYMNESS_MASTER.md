@@ -227,7 +227,7 @@ Central gamification. A cumulative, personal progression score.
 
 ### 5.10 Fitgymness Victory
 
-Personal victories; badges; consistency/strength milestones; first workout / week / month; PRs; returning after a break; recovery achievements; custom goals; weekly/monthly challenges; journey timeline; shareable cards; configurable messages. No shame-based streaks. **Weekly streak (founder decision 2026-12-19):** counts weeks (not days) that reach the user's training-days goal; rest days never break it, training more never counts more, earned rest weeks cover a lighter week, the current week can only add, and a reset is never shown as a failure. Final names/phrases approved by the founder.
+Personal victories; badges; consistency/strength milestones; first workout / week / month; PRs; returning after a break; recovery achievements; custom goals; weekly/monthly challenges; journey timeline; shareable cards; configurable messages. No shame-based streaks. **Day streak (founder decisions 2026-12-19):** counts days in a row and rest days are part of it: resting as many days in a row as the user's weekly training goal leaves free never breaks it; saved rest days (earned by training) cover longer breaks; today never breaks it; a reset is never shown as a failure. Final names/phrases approved by the founder.
 
 ### 5.11 Healthy habits & recovery
 

@@ -13,7 +13,7 @@ import { recentRecords } from '@/features/workouts/domain/records';
 import { getWorkoutRepository, useWorkoutStore } from '@/features/workouts/state/workoutStore';
 
 import { qualifyingSessions, type VictoryInput } from '../domain/achievements';
-import { weeklyStreak, type WeeklyStreak } from '../domain/streak';
+import { dayStreak, type DayStreak } from '../domain/streak';
 import { computeVictory, victoryGain, type Victory, type VictoryGain } from '../domain/powerLevel';
 
 const ALL_FROM = '0000-01-01';
@@ -23,8 +23,8 @@ export interface VictoryState {
   victory: Victory | null;
   /** What the workout `sessionId` added (only when a session id was given). */
   gain: VictoryGain | null;
-  /** Weekly streak (training weeks in a row, with rest weeks). */
-  streak: WeeklyStreak | null;
+  /** Day streak (rest days inside the allowance count). */
+  streak: DayStreak | null;
   loaded: boolean;
   error: boolean;
 }
@@ -86,7 +86,7 @@ export function useVictory(sessionId?: string): VictoryState {
             gain = victoryGain(before, victory);
           }
           const trainingDays = qualifyingSessions(workouts.stats).map((s) => localDateKey(new Date(s.startedAt)));
-          const streak = weeklyStreak(trainingDays, weeklyDays, localDateKey(new Date()));
+          const streak = dayStreak(trainingDays, weeklyDays, localDateKey(new Date()));
           if (!cancelled) setState({ victory, gain, streak, loaded: true, error: false });
         })
         .catch(() => {

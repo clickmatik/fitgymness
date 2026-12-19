@@ -1,51 +1,50 @@
 import { addDays } from '@/features/nutrition/domain/dates';
 
-import { streakGoal, weeklyStreak } from '../streak';
+import { allowedRest, dayStreak, streakGoal } from '../streak';
 
-// 2026-01-05 is a Monday.
-const MON = '2026-01-05';
-/** Training days for `n` weeks from `start`, `perWeek` days each (Mon, Tue, Wed…). */
-const weeks = (start: string, n: number, perWeek: number) =>
-  Array.from({ length: n }, (_, w) => Array.from({ length: perWeek }, (_, d) => addDays(start, w * 7 + d))).flat();
+const D0 = '2026-01-05';
+const day = (n: number) => addDays(D0, n);
 
-describe('weeklyStreak', () => {
-  it('uses the profile goal, clamped, or 2 by default', () => {
-    expect([streakGoal(null), streakGoal(0), streakGoal(3), streakGoal(9)]).toEqual([2, 1, 3, 7]);
+describe('dayStreak', () => {
+  it('goal from the profile (3 by default) and the rest it allows', () => {
+    expect([streakGoal(null), streakGoal(0), streakGoal(9)]).toEqual([3, 1, 7]);
+    expect([1, 2, 3, 4, 5, 6, 7].map(allowedRest)).toEqual([6, 3, 2, 1, 1, 1, 0]);
   });
 
-  it('counts weeks that reach the goal, and days up to the goal only', () => {
-    const s = weeklyStreak(weeks(MON, 3, 5), 3, addDays(MON, 21)); // today: Monday of week 4
-    expect(s).toMatchObject({ weeks: 3, days: 9, thisWeekDays: 0, thisWeekMet: false });
+  it('no workouts, no streak', () => {
+    expect(dayStreak([], 3, D0)).toMatchObject({ days: 0, trainedDays: 0, restLeft: 0 });
   });
 
-  it('the current week never breaks the streak, it only adds when reached', () => {
-    const days = weeks(MON, 3, 3);
-    expect(weeklyStreak(days, 3, addDays(MON, 20)).weeks).toBe(3); // Sunday of week 3: goal reached
-    const running = weeklyStreak(days.slice(0, 7), 3, addDays(MON, 20)); // week 3 has 1 day so far
-    expect(running).toMatchObject({ weeks: 2, thisWeekDays: 1, thisWeekMet: false, restWeeksUsed: 0 });
+  it('rest days inside the allowance count as streak days', () => {
+    // Goal 3: Mon, Thu, Sat (2 and 1 rest days between) → today Sat: 6 days, 3 trained.
+    const s = dayStreak([day(0), day(3), day(5)], 3, day(5));
+    expect(s).toMatchObject({ days: 6, trainedDays: 3, trainedToday: true, restLeft: 3 }); // 2 free + 1 saved
   });
 
-  it('a week below the goal uses a saved rest week instead of breaking the streak', () => {
-    const days = [...weeks(MON, 2, 3), addDays(MON, 14), ...weeks(addDays(MON, 21), 1, 3)]; // week 3: only 1 day
-    const s = weeklyStreak(days, 3, addDays(MON, 28));
-    expect(s).toMatchObject({ weeks: 3, restWeeksUsed: 1, restWeeks: 0, days: 10 });
+  it('today never breaks it: the streak runs through yesterday while today is open', () => {
+    const s = dayStreak([day(0), day(1)], 3, day(3)); // rested day 2, today day 3 not trained yet
+    expect(s).toMatchObject({ days: 3, trainedToday: false, restLeft: 2 });
   });
 
-  it('without rest weeks left, a week below the goal starts a new streak', () => {
-    const days = [...weeks(MON, 1, 3), ...weeks(addDays(MON, 21), 1, 3)]; // weeks 2 and 3 empty
-    const s = weeklyStreak(days, 3, addDays(MON, 28));
-    expect(s).toMatchObject({ weeks: 1, bestWeeks: 1, restWeeks: 1 });
+  it('a longer break uses saved rest days, then a new streak starts', () => {
+    // Gap of 3 rest days with goal 3 (2 free): uses the 1 saved day.
+    expect(dayStreak([day(0), day(4)], 3, day(4))).toMatchObject({ days: 5, savedRest: 0 });
+    // Gap of 4 rest days: not enough → new streak from day 5.
+    expect(dayStreak([day(0), day(5)], 3, day(5))).toMatchObject({ days: 1, trainedDays: 1, bestDays: 1 });
   });
 
-  it('earns a rest week every 4 counted weeks, up to 2', () => {
-    expect(weeklyStreak(weeks(MON, 4, 2), 2, addDays(MON, 28)).restWeeks).toBe(2);
-    expect(weeklyStreak(weeks(MON, 12, 2), 2, addDays(MON, 84)).restWeeks).toBe(2);
+  it('ends when the rest so far goes beyond what is left, keeping the best', () => {
+    const s = dayStreak([day(0), day(1), day(2)], 3, day(7)); // rested days 3–6 (4 days) > 2 + 1
+    expect(s).toMatchObject({ days: 0, bestDays: 3 });
   });
 
-  it('keeps the best run', () => {
-    const days = [...weeks(MON, 5, 2), ...weeks(addDays(MON, 7 * 9), 1, 2)]; // 5 weeks, 3 empty, 1 week
-    const s = weeklyStreak(days, 2, addDays(MON, 7 * 10));
-    expect(s.bestWeeks).toBe(5);
-    expect(s.weeks).toBe(1);
+  it('earns a saved rest day every 7 training days, up to 3', () => {
+    const daily = Array.from({ length: 30 }, (_, i) => day(i));
+    expect(dayStreak(daily.slice(0, 7), 3, day(6)).savedRest).toBe(2);
+    expect(dayStreak(daily, 3, day(29))).toMatchObject({ savedRest: 3, days: 30 });
+  });
+
+  it('training twice a day counts once', () => {
+    expect(dayStreak([day(0), day(0)], 3, day(0))).toMatchObject({ days: 1, trainedDays: 1 });
   });
 });

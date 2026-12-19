@@ -1014,3 +1014,9 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** on a phone.
 - **Next action:** founder reviews goal/rest-week values.
 
+## Session 60 — 2026-12-19 — Streak counted in days
+- **Context:** founder: "Cambia de semanas a dias" (after the weekly streak of Session 59).
+- **Decision:** `dayStreak` replaces `weeklyStreak`: the streak counts calendar days in a row and rest days are part of it. Free rest in a row = ceil((7 − goal) / goal) from the Profile "días por semana" (default 3 → 2 days). Longer breaks use saved rest days (start 1, +1 every 7 training days, max 3); only then a new streak starts. Today never breaks it (the streak runs through yesterday until you train today). Shows days, training days, rest left from today, saved rest days, best streak.
+- **Tested:** typecheck 0, lint 0, `npm test` 656 pass (4 skipped; streak tests rewritten: 8). Web E2E dark + light: after training today "Racha de 1 día · Hoy ya has entrenado. Puedes descansar hasta 3 días seguidos sin perderla"; 0 console errors.
+- **Not tested:** on a phone.
+

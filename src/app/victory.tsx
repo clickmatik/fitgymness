@@ -49,7 +49,7 @@ export default function VictoryScreen() {
         <Card style={{ gap: spacing.md }}>
           <StreakBlock streak={streak} />
           <AppText variant="caption" tone="tertiary">
-            {t('streak.how', { goal: streak.goal })}
+            {t('streak.how', { goal: streak.goal, rest: streak.allowedRest })}
           </AppText>
         </Card>
       ) : null}

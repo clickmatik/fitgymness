@@ -24,16 +24,16 @@ export const POWER_LEVELS = {
 } as const;
 
 /**
- * Weekly streak (founder decision 2026-12-19). PROVISIONAL values.
- * A week counts when the user trains on as many different days as their weekly goal.
- * Every `earnRestEvery` weeks that count earn one rest week (at most `maxRestWeeks` saved),
- * which covers a week below the goal without breaking the streak.
+ * Day streak (founder decisions 2026-12-19: a streak of days that keeps adding up and respects rest).
+ * PROVISIONAL values. Rest days count as streak days as long as the rest in a row stays within
+ * what the user's weekly goal implies; extra rest days saved from training cover longer breaks.
  */
-export const WEEKLY_STREAK = {
+export const DAY_STREAK = {
   /** Goal used when the profile has no "días por semana". */
-  defaultGoal: 2,
-  earnRestEvery: 4,
-  maxRestWeeks: 2,
-  /** Everyone starts with one rest week saved, so a first bad week never breaks it. */
-  startingRestWeeks: 1,
+  defaultGoal: 3,
+  /** One extra rest day saved for every this many training days. */
+  earnRestEvery: 7,
+  maxSavedRest: 3,
+  /** Everyone starts with one saved rest day. */
+  startingSavedRest: 1,
 } as const;

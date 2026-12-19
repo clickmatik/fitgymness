@@ -7,7 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import type { AchievementCategory, AchievementState } from '../domain/achievements';
 import type { LevelInfo } from '../domain/powerLevel';
-import type { WeeklyStreak } from '../domain/streak';
+import type { DayStreak } from '../domain/streak';
 
 export const CATEGORY_ICON: Record<AchievementCategory, IconName> = {
   training: 'barbell-outline',
@@ -106,35 +106,38 @@ export function AchievementList({ items, dateFormat }: { items: readonly Achieve
   );
 }
 
-/** Weekly streak: weeks in a row, days trained in them, this week and saved rest weeks. */
-export function StreakBlock({ streak, compact = false }: { streak: WeeklyStreak; compact?: boolean }) {
+/** Day streak: days in a row (rest days included), training days, and how much rest is left. */
+export function StreakBlock({ streak, compact = false }: { streak: DayStreak; compact?: boolean }) {
   const { t } = useTranslation();
   const { spacing } = useTheme();
-  const title = streak.weeks > 0 ? t('streak.weeks', { count: streak.weeks }) : t('streak.none');
-  const week = streak.thisWeekMet ? t('streak.weekDone', { goal: streak.goal }) : t('streak.thisWeek', { done: streak.thisWeekDays, goal: streak.goal });
+  const active = streak.days > 0;
+  const title = active ? t('streak.days', { count: streak.days }) : t('streak.none');
+  const sub = active ? t('streak.trained', { count: streak.trainedDays }) : t('streak.start');
+  const today = !active ? null : streak.trainedToday ? t('streak.doneToday', { count: streak.restLeft }) : t('streak.restLeft', { count: streak.restLeft });
   return (
     <View style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <IconBadge icon="flame" tone={streak.weeks > 0 ? 'solid' : 'neutral'} size={compact ? 32 : 48} />
+        <IconBadge icon="flame" tone={active ? 'solid' : 'neutral'} size={compact ? 32 : 48} />
         <View style={{ flex: 1 }}>
           <AppText variant={compact ? 'bodyStrong' : 'title'}>{title}</AppText>
           <AppText variant="caption" tone="secondary">
-            {streak.weeks > 0 ? t('streak.days', { count: streak.days }) : t('streak.start', { goal: streak.goal })}
+            {sub}
           </AppText>
         </View>
       </View>
-      <ProgressBar fraction={Math.min(1, streak.thisWeekDays / streak.goal)} height={compact ? 4 : 8} accessibilityLabel={week} />
-      <AppText variant="caption" tone="secondary">
-        {week}
-      </AppText>
+      {today ? (
+        <AppText variant="caption" tone="secondary">
+          {today}
+        </AppText>
+      ) : null}
       {compact ? null : (
         <>
           <AppText variant="caption" tone="secondary">
-            {t('streak.rest', { count: streak.restWeeks })}
+            {t('streak.saved', { count: streak.savedRest })}
           </AppText>
-          {streak.bestWeeks > streak.weeks ? (
+          {streak.bestDays > streak.days ? (
             <AppText variant="caption" tone="tertiary">
-              {t('streak.best', { count: streak.bestWeeks })}
+              {t('streak.best', { count: streak.bestDays })}
             </AppText>
           ) : null}
         </>
