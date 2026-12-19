@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 import { parseAuthCallback } from '../domain/callback';
-import { authErrorKey, normalizeEmail, normalizeOtp } from '../domain/validation';
+import { authErrorKey, isExistingAccountSignUp, normalizeEmail, normalizeOtp } from '../domain/validation';
 
 /**
  * Where the link in the confirmation email should send the user: back into the app
@@ -71,6 +71,9 @@ export const useAuthStore = create<AuthState>()((set) => ({
     try {
       const { data, error } = await supabase.auth.signUp({ email: normalizeEmail(email), password, options: { emailRedirectTo: authRedirectUrl() } });
       if (error) return { ok: false, errorKey: authErrorKey(error) };
+      // An email that already has a confirmed account gets a fake success with no identities
+      // (Supabase hides which emails exist) and no email is sent: tell the user to sign in instead.
+      if (isExistingAccountSignUp(data.user)) return { ok: false, errorKey: 'auth.errors.alreadyRegistered' };
       // With email confirmation enabled (Supabase default) no session is returned yet.
       return { ok: true, needsEmailConfirmation: !data.session };
     } catch (e) {

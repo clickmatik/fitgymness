@@ -42,3 +42,11 @@ export function authErrorKey(error: { code?: string; message?: string; status?: 
   if (msg.includes('network') || msg.includes('fetch')) return 'auth.errors.network';
   return 'auth.errors.generic';
 }
+
+/**
+ * Supabase answers a sign-up for an email that already has an account with a user that has
+ * no identities (and sends nothing), so the screen can say "you already have an account".
+ */
+export function isExistingAccountSignUp(user: { identities?: unknown[] | null } | null | undefined): boolean {
+  return !!user && Array.isArray(user.identities) && user.identities.length === 0;
+}

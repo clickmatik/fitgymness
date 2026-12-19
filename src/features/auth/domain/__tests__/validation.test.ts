@@ -1,4 +1,4 @@
-import { authErrorKey, normalizeEmail, normalizeOtp, validateEmail, validateOtp, validatePassword } from '../validation';
+import { authErrorKey, isExistingAccountSignUp, normalizeEmail, normalizeOtp, validateEmail, validateOtp, validatePassword } from '../validation';
 
 describe('auth validation', () => {
   it('validates and normalizes emails', () => {
@@ -30,5 +30,14 @@ describe('auth validation', () => {
     expect(authErrorKey({ code: 'otp_expired', message: 'Token has expired or is invalid' })).toBe('auth.errors.codeInvalid');
     expect(authErrorKey({ code: 'same_password' })).toBe('auth.errors.samePassword');
     expect(authErrorKey({ code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' })).toBe('auth.errors.rateLimited');
+  });
+});
+
+describe('isExistingAccountSignUp', () => {
+  it('detects the obfuscated answer for an existing account', () => {
+    expect(isExistingAccountSignUp({ identities: [] })).toBe(true);
+    expect(isExistingAccountSignUp({ identities: [{ provider: 'email' }] })).toBe(false);
+    expect(isExistingAccountSignUp({ identities: null })).toBe(false);
+    expect(isExistingAccountSignUp(null)).toBe(false);
   });
 });
