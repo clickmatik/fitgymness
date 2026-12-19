@@ -4,13 +4,16 @@ import { useCallback, useState } from 'react';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { getHabitRepository, useHabitStore } from '@/features/habits/state/habitStore';
 import { getWaterRepository, useHydrationStore } from '@/features/hydration/state/hydrationStore';
+import { localDateKey } from '@/features/nutrition/domain/dates';
 import { getDiaryRepository } from '@/features/nutrition/state/diaryStore';
+import { useProfileStore } from '@/features/onboarding/state/profileStore';
 import { getSleepRepository, useSleepStore } from '@/features/sleep/state/sleepStore';
 import type { ProgressSetInput } from '@/features/workouts/domain/progress';
 import { recentRecords } from '@/features/workouts/domain/records';
 import { getWorkoutRepository, useWorkoutStore } from '@/features/workouts/state/workoutStore';
 
-import type { VictoryInput } from '../domain/achievements';
+import { qualifyingSessions, type VictoryInput } from '../domain/achievements';
+import { weeklyStreak, type WeeklyStreak } from '../domain/streak';
 import { computeVictory, victoryGain, type Victory, type VictoryGain } from '../domain/powerLevel';
 
 const ALL_FROM = '0000-01-01';
@@ -20,6 +23,8 @@ export interface VictoryState {
   victory: Victory | null;
   /** What the workout `sessionId` added (only when a session id was given). */
   gain: VictoryGain | null;
+  /** Weekly streak (training weeks in a row, with rest weeks). */
+  streak: WeeklyStreak | null;
   loaded: boolean;
   error: boolean;
 }
@@ -49,7 +54,8 @@ export function useVictory(sessionId?: string): VictoryState {
   const habits = useHabitStore((s) => s.version);
   const sleep = useSleepStore((s) => s.version);
   const getExercise = useExerciseLookup();
-  const [state, setState] = useState<VictoryState>({ victory: null, gain: null, loaded: false, error: false });
+  const weeklyDays = useProfileStore((s) => s.preferences.weeklyDays);
+  const [state, setState] = useState<VictoryState>({ victory: null, gain: null, streak: null, loaded: false, error: false });
 
   useFocusEffect(
     useCallback(() => {
@@ -79,7 +85,9 @@ export function useVictory(sessionId?: string): VictoryState {
             });
             gain = victoryGain(before, victory);
           }
-          if (!cancelled) setState({ victory, gain, loaded: true, error: false });
+          const trainingDays = qualifyingSessions(workouts.stats).map((s) => localDateKey(new Date(s.startedAt)));
+          const streak = weeklyStreak(trainingDays, weeklyDays, localDateKey(new Date()));
+          if (!cancelled) setState({ victory, gain, streak, loaded: true, error: false });
         })
         .catch(() => {
           if (!cancelled) setState((s) => ({ ...s, loaded: true, error: true }));
@@ -88,7 +96,7 @@ export function useVictory(sessionId?: string): VictoryState {
         cancelled = true;
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- the store versions are reload triggers
-    }, [history, water, habits, sleep, getExercise, sessionId]),
+    }, [history, water, habits, sleep, getExercise, sessionId, weeklyDays]),
   );
 
   return state;

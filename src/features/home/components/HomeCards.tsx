@@ -27,7 +27,7 @@ import { useWeekPlan } from '@/features/routines/state/useWeekPlan';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { WeekStrip } from '@/features/workouts/components/WeekStrip';
 import { achievementText } from '@/content/achievements';
-import { PowerLevelBlock } from '@/features/victory/components/VictoryParts';
+import { PowerLevelBlock, StreakBlock } from '@/features/victory/components/VictoryParts';
 import { recentAchievements } from '@/features/victory/domain/achievements';
 import { useVictory } from '@/features/victory/state/useVictory';
 import { useStartRoutine, useStartWorkout } from '@/features/workouts/state/useStartWorkout';
@@ -527,7 +527,7 @@ export function WeekCard() {
 export function VictoryCard() {
   const { t, i18n } = useTranslation();
   const { spacing } = useTheme();
-  const { victory, loaded } = useVictory();
+  const { victory, streak, loaded } = useVictory();
   if (!loaded) return <SkeletonCard lines={2} />;
   if (!victory) {
     return (
@@ -544,6 +544,7 @@ export function VictoryCard() {
     <Card style={{ gap: spacing.md }}>
       <CardHeader icon="flash-outline" title={t('victory.homeTitle')} action={t('victory.open')} onAction={() => router.push('/victory')} />
       <PowerLevelBlock level={victory.level} />
+      {streak ? <StreakBlock streak={streak} compact /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <IconBadge icon={latest ? 'trophy' : 'trophy-outline'} tone={latest ? 'accent' : 'neutral'} size={32} />
         <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>

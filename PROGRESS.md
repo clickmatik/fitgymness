@@ -1006,3 +1006,11 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Not tested:** on a phone. Not built yet: shareable achievement cards, PR animation beyond the existing pop-in, challenges, custom goals, recovery achievements.
 - **Next action:** founder reviews achievement names, rank names and XP values; next candidates without cost: shareable achievement/week cards, social groundwork (friends, support button) design.
 
+## Session 59 — 2026-12-19 — Weekly streak that respects rest
+- **Context:** founder: "Sí que quiero que haya una racha de días semanalmente y que se vaya acumulando pero respetando el descanso del usuario."
+- **Decision:** the streak counts WEEKS that reach the Profile "días por semana" goal (default 2 when unset), so rest days inside a week never break it; extra training days never count more (no reason to skip rest); the days trained accumulate (each week adds up to the goal). Rest weeks: start with 1, +1 every 4 weeks reached (max 2), used automatically for a week below the goal. The current week can only add. Recorded in MASTER §5.10 as a founder decision (overrides the earlier "no streaks" line only for this rest-friendly form). No XP or achievements tied to the streak yet.
+- **Implemented:** `src/features/victory/domain/streak.ts`, `WEEKLY_STREAK` in `src/config/powerLevel.ts`, `useVictory` returns `streak`, `StreakBlock` on the Victory screen (with explanation) and compact on the Home card; ES/EN texts.
+- **Tested:** typecheck 0, lint 0, `npm test` 655 pass (4 skipped; new: 7 streak). Web E2E dark + light: two workouts the same day → "Esta semana: 1 de 2 días", "1 semana de descanso guardada"; 0 console errors.
+- **Not tested:** on a phone.
+- **Next action:** founder reviews goal/rest-week values.
+

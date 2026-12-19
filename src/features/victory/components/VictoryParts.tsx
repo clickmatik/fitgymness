@@ -7,6 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import type { AchievementCategory, AchievementState } from '../domain/achievements';
 import type { LevelInfo } from '../domain/powerLevel';
+import type { WeeklyStreak } from '../domain/streak';
 
 export const CATEGORY_ICON: Record<AchievementCategory, IconName> = {
   training: 'barbell-outline',
@@ -102,5 +103,42 @@ export function AchievementList({ items, dateFormat }: { items: readonly Achieve
         </View>
       ))}
     </Card>
+  );
+}
+
+/** Weekly streak: weeks in a row, days trained in them, this week and saved rest weeks. */
+export function StreakBlock({ streak, compact = false }: { streak: WeeklyStreak; compact?: boolean }) {
+  const { t } = useTranslation();
+  const { spacing } = useTheme();
+  const title = streak.weeks > 0 ? t('streak.weeks', { count: streak.weeks }) : t('streak.none');
+  const week = streak.thisWeekMet ? t('streak.weekDone', { goal: streak.goal }) : t('streak.thisWeek', { done: streak.thisWeekDays, goal: streak.goal });
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <IconBadge icon="flame" tone={streak.weeks > 0 ? 'solid' : 'neutral'} size={compact ? 32 : 48} />
+        <View style={{ flex: 1 }}>
+          <AppText variant={compact ? 'bodyStrong' : 'title'}>{title}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {streak.weeks > 0 ? t('streak.days', { count: streak.days }) : t('streak.start', { goal: streak.goal })}
+          </AppText>
+        </View>
+      </View>
+      <ProgressBar fraction={Math.min(1, streak.thisWeekDays / streak.goal)} height={compact ? 4 : 8} accessibilityLabel={week} />
+      <AppText variant="caption" tone="secondary">
+        {week}
+      </AppText>
+      {compact ? null : (
+        <>
+          <AppText variant="caption" tone="secondary">
+            {t('streak.rest', { count: streak.restWeeks })}
+          </AppText>
+          {streak.bestWeeks > streak.weeks ? (
+            <AppText variant="caption" tone="tertiary">
+              {t('streak.best', { count: streak.bestWeeks })}
+            </AppText>
+          ) : null}
+        </>
+      )}
+    </View>
   );
 }

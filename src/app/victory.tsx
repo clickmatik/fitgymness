@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Card, SectionHeader, SkeletonCard, StackScreen, StatusBadge } from '@/components/ui';
 import { POWER_XP } from '@/config/powerLevel';
-import { AchievementList, PowerLevelBlock } from '@/features/victory/components/VictoryParts';
+import { AchievementList, PowerLevelBlock, StreakBlock } from '@/features/victory/components/VictoryParts';
 import { nextAchievements, recentAchievements, type AchievementCategory } from '@/features/victory/domain/achievements';
 import { useVictory } from '@/features/victory/state/useVictory';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -17,7 +17,7 @@ const CATEGORIES: AchievementCategory[] = ['training', 'strength', 'wellbeing'];
 export default function VictoryScreen() {
   const { t, i18n } = useTranslation();
   const { spacing } = useTheme();
-  const { victory, loaded, error } = useVictory();
+  const { victory, streak, loaded, error } = useVictory();
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
 
   if (error) {
@@ -45,6 +45,14 @@ export default function VictoryScreen() {
       <Card variant="accent" style={{ gap: spacing.md }}>
         <PowerLevelBlock level={victory.level} />
       </Card>
+      {streak ? (
+        <Card style={{ gap: spacing.md }}>
+          <StreakBlock streak={streak} />
+          <AppText variant="caption" tone="tertiary">
+            {t('streak.how', { goal: streak.goal })}
+          </AppText>
+        </Card>
+      ) : null}
       <Card style={{ gap: spacing.sm }}>
         <StatusBadge kind="sample" label={t('victory.provisional')} />
         <AppText variant="bodyStrong">{t('victory.howTitle')}</AppText>
