@@ -450,6 +450,20 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_pantry_items_sync ON pantry_items (sync_status, updated_at);
   `,
+  // 23: private journal: one entry per local date with optional mood / energy / stress (1–5) and a note.
+  // Device-only for now (no sync_status): it never leaves the phone except in the user's own export.
+  `
+  CREATE TABLE IF NOT EXISTS journal_entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    entry_date TEXT NOT NULL UNIQUE CHECK (entry_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    mood INTEGER CHECK (mood IS NULL OR mood BETWEEN 1 AND 5),
+    energy INTEGER CHECK (energy IS NULL OR energy BETWEEN 1 AND 5),
+    stress INTEGER CHECK (stress IS NULL OR stress BETWEEN 1 AND 5),
+    note TEXT CHECK (note IS NULL OR length(note) <= 2000),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

@@ -109,6 +109,7 @@ export default function DataExportScreen() {
                   plan: status.summary.plannedMeals,
                   pantry: status.summary.pantryItems,
                   body: status.summary.bodyEntries,
+                  journal: status.summary.journalDays,
                 })
               : t(`privacy.export.csv.done.${status.exportKind}`, { rows: status.rows })}
           </AppText>

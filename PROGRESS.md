@@ -1030,3 +1030,10 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Tested:** typecheck 0, lint 0, `npm test` 665 pass (4 skipped; new: 3 share, 6 streak/pause, 1 achievement). Web E2E dark + light: the three share screens render and download `fitgymness-workout-2026-12-19.png`, `fitgymness-achievement-…`, `fitgymness-week-2026-12-14.png` (images checked visually); pause → "Racha en pausa" + "Reanudar racha" → resume → "Racha de 1 día"; 0 console errors.
 - **Not tested:** native share sheet and image quality on a phone.
 
+## Session 62 — 2026-12-19 — Private journal and guided breathing
+- **Context:** continuing the no-cost items of MASTER §5.11 (mood / energy / stress, private journal, guided breathing).
+- **Decision:** the journal is device-only (no server table, no sync, not in the Coach summary): it is the most private data in the app and needs no new hosted migration. It is in the JSON export (GDPR access). Deleting a day removes the row for good.
+- **Implemented:** migration 23 `journal_entries` (one row per date, CHECKs 1–5 and note ≤ 2000); `features/journal` (domain validate/averages, repository, store + `useJournalEntries`); `/journal` screen; `features/breathing/domain` (`breathAt`, `sessionSeconds`) and `/breathing` screen; Progress rows; export `journal` + `journalDays` in the summary; ES/EN texts.
+- **Tested:** typecheck 0, lint 0, `npm test` 672+ pass (new: journal domain 2, repository 2, breathing 3, export assertion). Web E2E dark + light: empty save shows the error → mood 4, stress 2, note → "Guardado", "Media de 1 día escrito · Ánimo 4 · Energía — · Estrés 2" → reload keeps it; breathing 4-7-8 1 min: "Coge aire" at 1.5 s, "Aguanta" at 5 s, "Quedan 1:15", stop; JSON export contains the journal entry; 0 console errors.
+- **Not tested:** on a phone.
+
