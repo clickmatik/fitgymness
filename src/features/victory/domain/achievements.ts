@@ -8,7 +8,8 @@
 import { isCountedSet } from '@/features/workouts/domain/calculations';
 import type { DatedRecord } from '@/features/workouts/domain/records';
 import type { StatsSession, StatsSet } from '@/features/workouts/domain/stats';
-import { dateFromKey, localDateKey } from '@/features/nutrition/domain/dates';
+import { addDays, dateFromKey, localDateKey } from '@/features/nutrition/domain/dates';
+import { streakRuns } from './streak';
 import { weekStartKey } from '@/features/habits/domain/habits';
 
 export type AchievementCategory = 'training' | 'strength' | 'wellbeing';
@@ -18,6 +19,7 @@ type Metric =
   | 'fullWeeks'
   | 'activeWeeks'
   | 'comebacks'
+  | 'streakDays'
   | 'records'
   | 'exercises'
   | 'sets'
@@ -39,6 +41,9 @@ export const ACHIEVEMENTS = [
   { id: 'active_weeks_26', category: 'training', metric: 'activeWeeks', target: 26 },
   { id: 'active_weeks_52', category: 'training', metric: 'activeWeeks', target: 52 },
   { id: 'comeback', category: 'training', metric: 'comebacks', target: 1 },
+  { id: 'streak_7', category: 'training', metric: 'streakDays', target: 7 },
+  { id: 'streak_30', category: 'training', metric: 'streakDays', target: 30 },
+  { id: 'streak_100', category: 'training', metric: 'streakDays', target: 100 },
   { id: 'first_record', category: 'strength', metric: 'records', target: 1 },
   { id: 'records_10', category: 'strength', metric: 'records', target: 10 },
   { id: 'records_50', category: 'strength', metric: 'records', target: 50 },
@@ -77,6 +82,9 @@ export interface VictoryInput {
   sleepNights: readonly string[];
   /** One local date per habit ticked on a day. */
   habitChecks: readonly string[];
+  /** Profile training days per week (streak rest allowance) and today's local date. Without `today` streaks are not evaluated. */
+  weeklyDays?: number | null;
+  today?: string;
 }
 
 export interface AchievementState {
@@ -131,6 +139,19 @@ function metricEvents(input: VictoryInput): Record<Metric, string[]> {
   }
   const exercises = [...firstDayOfExercise.values()];
 
+  // streakDays[n − 1] = first day any streak run reached n days.
+  const streakDays: string[] = [];
+  if (input.today) {
+    for (const run of streakRuns(sessionDays, input.weeklyDays, input.today)) {
+      const length = daysBetween(run.start, run.end) + 1;
+      for (let n = 1; n <= length; n++) {
+        const day = addDays(run.start, n - 1);
+        const cur = streakDays[n - 1];
+        if (!cur || day < cur) streakDays[n - 1] = day;
+      }
+    }
+  }
+
   const records = input.records.filter((r) => !r.firstTime).map((r) => dayKey(r.date));
   const uniq = (days: readonly string[]) => [...new Set(days)];
   const sorted = (days: string[]) => days.sort();
@@ -139,6 +160,7 @@ function metricEvents(input: VictoryInput): Record<Metric, string[]> {
     fullWeeks,
     activeWeeks,
     comebacks,
+    streakDays,
     records: sorted(records),
     exercises: sorted(exercises),
     sets: sorted(sets),

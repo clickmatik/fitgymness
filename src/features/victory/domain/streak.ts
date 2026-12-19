@@ -40,21 +40,13 @@ export function allowedRest(goal: number): number {
 
 const between = (a: string, b: string) => Math.round((dateFromKey(b).getTime() - dateFromKey(a).getTime()) / 86_400_000);
 
-/**
- * @param trainingDays local dates (YYYY-MM-DD) with at least one counted workout, any order
- * @param today today's local date
- */
-export function dayStreak(trainingDays: readonly string[], weeklyDays: number | null | undefined, today: string): DayStreak {
-  const goal = streakGoal(weeklyDays);
-  const free = allowedRest(goal);
-  const days = [...new Set(trainingDays)].filter((d) => d <= today).sort();
-  const empty: DayStreak = { goal, allowedRest: free, days: 0, trainedDays: 0, bestDays: 0, trainedToday: false, savedRest: DAY_STREAK.startingSavedRest, restLeft: 0 };
-  if (days.length === 0) return empty;
-
+/** Replays training days: where the current run started, its training days, saved rest, and the best finished run. */
+function walk(days: readonly string[], free: number): { start: string; trained: number; saved: number; best: number; segments: { start: string; end: string }[] } {
   let start = days[0] as string;
   let trained = 0;
   let saved: number = DAY_STREAK.startingSavedRest;
   let best = 0;
+  const segments: { start: string; end: string }[] = [];
   const earn = () => {
     trained += 1;
     if (trained % DAY_STREAK.earnRestEvery === 0) saved = Math.min(DAY_STREAK.maxSavedRest, saved + 1);
@@ -67,13 +59,47 @@ export function dayStreak(trainingDays: readonly string[], weeklyDays: number | 
     if (extra > 0 && extra <= saved) saved -= extra;
     else if (extra > 0) {
       best = Math.max(best, between(start, prev) + 1);
+      segments.push({ start, end: prev });
       start = day;
       trained = 0;
       saved = DAY_STREAK.startingSavedRest;
     }
     earn();
   }
+  return { start, trained, saved, best, segments };
+}
 
+/**
+ * Every streak run, oldest first, from its first day to its last counted day. Runs that ended
+ * stop at their last training day; the current one runs through today (or yesterday while today
+ * is still open). Used to date streak achievements.
+ */
+export function streakRuns(trainingDays: readonly string[], weeklyDays: number | null | undefined, today: string): { start: string; end: string }[] {
+  const free = allowedRest(streakGoal(weeklyDays));
+  const days = [...new Set(trainingDays)].filter((d) => d <= today).sort();
+  if (days.length === 0) return [];
+  const { start, saved, segments } = walk(days, free);
+  const last = days[days.length - 1] as string;
+  const restSoFar = last === today ? 0 : between(last, today) - 1;
+  const alive = restSoFar <= free + saved;
+  const end = !alive ? last : last === today ? today : addDays(today, -1);
+  return [...segments, { start, end: end < start ? start : end }];
+}
+
+/**
+ * @param trainingDays local dates (YYYY-MM-DD) with at least one counted workout, any order
+ * @param today today's local date
+ */
+export function dayStreak(trainingDays: readonly string[], weeklyDays: number | null | undefined, today: string): DayStreak {
+  const goal = streakGoal(weeklyDays);
+  const free = allowedRest(goal);
+  const days = [...new Set(trainingDays)].filter((d) => d <= today).sort();
+  const empty: DayStreak = { goal, allowedRest: free, days: 0, trainedDays: 0, bestDays: 0, trainedToday: false, savedRest: DAY_STREAK.startingSavedRest, restLeft: 0 };
+  if (days.length === 0) return empty;
+
+  const walked = walk(days, free);
+  const { start, trained, saved } = walked;
+  let best = walked.best;
   const last = days[days.length - 1] as string;
   const trainedToday = last === today;
   // Rest days already taken since the last workout, not counting today (today is still open).

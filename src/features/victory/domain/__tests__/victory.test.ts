@@ -94,6 +94,13 @@ describe('evaluateAchievements', () => {
     expect(a.get('habits_25')?.progress).toBe(25);
   });
 
+  it('streak achievements count rest days and are dated when the run reached the length', () => {
+    // Goal 3 (2 free rest days): Mon, Thu, Sun, Wed… every 3 days for 4 workouts → day 0..9.
+    const input = { ...empty, ...workouts(4, '2026-01-05', 3), weeklyDays: 3, today: '2026-01-14' };
+    expect(byId(input).get('streak_7')).toMatchObject({ unlockedOn: '2026-01-11', progress: 7 });
+    expect(byId({ ...input, today: undefined }).get('streak_7')?.progress).toBe(0);
+  });
+
   it('recent and next lists are ordered and limited', () => {
     const states = evaluateAchievements({ ...empty, ...workouts(10) });
     expect(recentAchievements(states, 2).map((a) => a.id)).toEqual(['workouts_10', 'full_week']);

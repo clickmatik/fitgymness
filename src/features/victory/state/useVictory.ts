@@ -73,6 +73,8 @@ export function useVictory(sessionId?: string): VictoryState {
             waterDays: Object.keys(waterTotals).filter((d) => (waterTotals[d] ?? 0) > 0),
             sleepNights: nights.map((n) => n.date),
             habitChecks: [...habitDone.values()].flatMap((days) => [...days]),
+            weeklyDays,
+            today: localDateKey(new Date()),
           };
           const victory = computeVictory({ ...base, ...workouts.stats, records: allRecords(workouts.progress, getExercise) });
           let gain: VictoryGain | null = null;
