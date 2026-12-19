@@ -124,6 +124,7 @@ function RootNavigator() {
         <Stack.Screen name="sleep" options={{ title: t('sleep.title') }} />
         <Stack.Screen name="body" options={{ title: t('body.title') }} />
         <Stack.Screen name="muscle-map" options={{ title: t('muscleMap.title') }} />
+        <Stack.Screen name="victory" options={{ title: t('victory.title') }} />
         <Stack.Screen name="week-summary" options={{ title: t('weekSummary.title') }} />
         <Stack.Screen name="reminders" options={{ title: t('reminders.title') }} />
         <Stack.Screen name="saved-meals" options={{ title: t('savedMeals.title') }} />

@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, FadeIn, Icon, PopIn, SectionHeader, Stat, StackScreen } from '@/components/ui';
+import { AppText, Button, Card, FadeIn, Icon, PopIn, SectionHeader, Stat, StackScreen, StatusBadge } from '@/components/ui';
+import { AchievementList, PowerLevelBlock } from '@/features/victory/components/VictoryParts';
+import { useVictory } from '@/features/victory/state/useVictory';
 import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -45,6 +47,8 @@ export default function WorkoutSummaryScreen() {
       .then(setSession);
   }, [id]);
 
+  const { victory, gain } = useVictory(id);
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
   const records = lastFinished && lastFinished.sessionId === id ? lastFinished.records : [];
 
   return (
@@ -86,11 +90,38 @@ export default function WorkoutSummaryScreen() {
           {records.map((r) => (
             <RecordCard key={`${r.exerciseId}-${r.type}`} record={r} unit={unit} name={exerciseName(getExercise(r.exerciseId), i18n.language)} />
           ))}
-          <AppText variant="caption" tone="secondary">
-            {t('summary.powerXpPending')}
-          </AppText>
         </View>
       )}
+
+      {gain ? (
+        <FadeIn delay={250}>
+          <SectionHeader title={t('victory.title')} />
+          <Card variant="elevated" style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <AppText variant="title" tone="accent">
+                {t('victory.gainXp', { xp: gain.xp })}
+              </AppText>
+              {gain.level.level > gain.levelBefore ? <StatusBadge kind="live" label={t('victory.levelUp', { level: gain.level.level })} /> : null}
+            </View>
+            <AppText variant="caption" tone="secondary">
+              {[
+                gain.bySource.workout ? t('victory.gainWorkout', { xp: gain.bySource.workout }) : null,
+                gain.bySource.record ? t('victory.gainRecords', { xp: gain.bySource.record }) : null,
+                gain.bySource.achievement ? t('victory.gainAchievements', { xp: gain.bySource.achievement }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ') || t('victory.gainNone')}
+            </AppText>
+            <PowerLevelBlock level={gain.level} />
+          </Card>
+          {gain.newAchievements.length > 0 ? (
+            <View style={{ marginTop: spacing.md }}>
+              <SectionHeader title={t('victory.newAchievements')} />
+              <AchievementList items={victory?.achievements.filter((a) => gain.newAchievements.includes(a.id)) ?? []} dateFormat={dateFormat} />
+            </View>
+          ) : null}
+        </FadeIn>
+      ) : null}
 
       <View style={{ marginTop: spacing.xxl, gap: spacing.md }}>
         {session && !session.routineId ? (

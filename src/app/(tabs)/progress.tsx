@@ -12,6 +12,7 @@ import { TrainedExerciseList } from '@/features/workouts/components/TrainedExerc
 import { SessionHistoryList } from '@/features/workouts/components/SessionHistoryList';
 import { useRecentRecords, useTrainedExercises } from '@/features/workouts/state/useExerciseProgress';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
+import { useVictory } from '@/features/victory/state/useVictory';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function ProgressScreen() {
@@ -23,6 +24,7 @@ export default function ProgressScreen() {
   const history = useWorkoutStore((s) => s.history);
   const unit = useSettingsStore((s) => s.weightUnit);
   const trained = useTrainedExercises();
+  const victory = useVictory();
 
   return (
     <TabScreen title={t('progress.title')}>
@@ -31,6 +33,20 @@ export default function ProgressScreen() {
       <TrainingStatsSection />
       <ListGroup style={{ marginTop: spacing.md }}>
         <FeatureRow icon="grid-outline" title={t('muscleMap.title')} description={t('progress.muscleMapDesc')} onPress={() => router.push('/muscle-map')} />
+      </ListGroup>
+
+      <SectionHeader title={t('victory.title')} />
+      <ListGroup>
+        <FeatureRow
+          icon="flash-outline"
+          title={t('victory.rowTitle')}
+          description={
+            victory.victory
+              ? t('victory.rowDesc', { level: victory.victory.level.level, unlocked: victory.victory.achievements.filter((a) => a.unlockedOn).length, total: victory.victory.achievements.length })
+              : t('victory.rowDescLoading')
+          }
+          onPress={() => router.push('/victory')}
+        />
       </ListGroup>
 
       <SectionHeader title={t('records.recentTitle')} />
@@ -80,10 +96,6 @@ export default function ProgressScreen() {
         <FeatureRow icon="body-outline" title={t('body.title')} description={t('progress.bodyDesc')} onPress={() => router.push('/body')} />
       </ListGroup>
 
-      <ListGroup style={{ marginTop: spacing.xl }}>
-        <FeatureRow icon="flash-outline" title={t('progress.powerLevel')} description={t('progress.powerPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />
-        <FeatureRow icon="trophy-outline" title={t('progress.victory')} description={t('progress.victoryPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 4 }) }} />
-      </ListGroup>
     </TabScreen>
   );
 }

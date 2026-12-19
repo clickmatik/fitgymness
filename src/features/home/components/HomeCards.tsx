@@ -26,6 +26,10 @@ import { useRoutineStore } from '@/features/routines/state/routineStore';
 import { useWeekPlan } from '@/features/routines/state/useWeekPlan';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { WeekStrip } from '@/features/workouts/components/WeekStrip';
+import { achievementText } from '@/content/achievements';
+import { PowerLevelBlock } from '@/features/victory/components/VictoryParts';
+import { recentAchievements } from '@/features/victory/domain/achievements';
+import { useVictory } from '@/features/victory/state/useVictory';
 import { useStartRoutine, useStartWorkout } from '@/features/workouts/state/useStartWorkout';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 import { notify } from '@/lib/dialogs';
@@ -519,6 +523,37 @@ export function WeekCard() {
 }
 
 /** Summary of the latest completed workout (volume hidden in wellbeing mode). */
+/** Power Level and the latest achievement (derived from local data). */
+export function VictoryCard() {
+  const { t, i18n } = useTranslation();
+  const { spacing } = useTheme();
+  const { victory, loaded } = useVictory();
+  if (!loaded) return <SkeletonCard lines={2} />;
+  if (!victory) {
+    return (
+      <Card style={{ gap: spacing.md }}>
+        <CardHeader icon="flash-outline" title={t('victory.homeTitle')} />
+        <AppText variant="caption" tone="danger">
+          {t('victory.loadError')}
+        </AppText>
+      </Card>
+    );
+  }
+  const latest = recentAchievements(victory.achievements, 1)[0];
+  return (
+    <Card style={{ gap: spacing.md }}>
+      <CardHeader icon="flash-outline" title={t('victory.homeTitle')} action={t('victory.open')} onAction={() => router.push('/victory')} />
+      <PowerLevelBlock level={victory.level} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <IconBadge icon={latest ? 'trophy' : 'trophy-outline'} tone={latest ? 'accent' : 'neutral'} size={32} />
+        <AppText variant="caption" tone="secondary" style={{ flex: 1 }}>
+          {latest ? t('victory.latest', { name: achievementText(latest.id, i18n.language).title }) : t('victory.noneYet')}
+        </AppText>
+      </View>
+    </Card>
+  );
+}
+
 export function LastWorkoutCard() {
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();

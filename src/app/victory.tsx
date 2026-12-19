@@ -1,0 +1,92 @@
+import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { AppText, Card, SectionHeader, SkeletonCard, StackScreen, StatusBadge } from '@/components/ui';
+import { POWER_XP } from '@/config/powerLevel';
+import { AchievementList, PowerLevelBlock } from '@/features/victory/components/VictoryParts';
+import { nextAchievements, recentAchievements, type AchievementCategory } from '@/features/victory/domain/achievements';
+import { useVictory } from '@/features/victory/state/useVictory';
+import { useTheme } from '@/theme/ThemeProvider';
+
+const CATEGORIES: AchievementCategory[] = ['training', 'strength', 'wellbeing'];
+
+/**
+ * Power Level and achievements (Victory), derived from what the user logged on this device.
+ * Values and names are provisional until the founder approves them.
+ */
+export default function VictoryScreen() {
+  const { t, i18n } = useTranslation();
+  const { spacing } = useTheme();
+  const { victory, loaded, error } = useVictory();
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
+
+  if (error) {
+    return (
+      <StackScreen>
+        <AppText tone="danger">{t('victory.loadError')}</AppText>
+      </StackScreen>
+    );
+  }
+  if (!loaded || !victory) {
+    return (
+      <StackScreen contentContainerStyle={{ gap: spacing.md }}>
+        <SkeletonCard lines={3} />
+        <SkeletonCard lines={4} />
+      </StackScreen>
+    );
+  }
+
+  const unlocked = victory.achievements.filter((a) => a.unlockedOn).length;
+  const recent = recentAchievements(victory.achievements, 3);
+  const next = nextAchievements(victory.achievements, 3);
+
+  return (
+    <StackScreen contentContainerStyle={{ gap: spacing.md }}>
+      <Card variant="accent" style={{ gap: spacing.md }}>
+        <PowerLevelBlock level={victory.level} />
+      </Card>
+      <Card style={{ gap: spacing.sm }}>
+        <StatusBadge kind="sample" label={t('victory.provisional')} />
+        <AppText variant="bodyStrong">{t('victory.howTitle')}</AppText>
+        <AppText variant="caption" tone="secondary">
+          {t('victory.howWorkout', { xp: POWER_XP.workout })}
+        </AppText>
+        <AppText variant="caption" tone="secondary">
+          {t('victory.howRecord', { xp: POWER_XP.record, max: POWER_XP.maxRecordsPerWorkout })}
+        </AppText>
+        <AppText variant="caption" tone="secondary">
+          {t('victory.howAchievement', { xp: POWER_XP.achievement })}
+        </AppText>
+        <AppText variant="caption" tone="secondary">
+          {t('victory.howSafe')}
+        </AppText>
+      </Card>
+
+      {recent.length > 0 ? (
+        <View>
+          <SectionHeader title={t('victory.recent')} />
+          <AchievementList items={recent} dateFormat={dateFormat} />
+        </View>
+      ) : null}
+      {next.length > 0 ? (
+        <View>
+          <SectionHeader title={t('victory.next')} />
+          <AchievementList items={next} dateFormat={dateFormat} />
+        </View>
+      ) : null}
+
+      <AppText variant="caption" tone="secondary">
+        {t('victory.count', { unlocked, total: victory.achievements.length })}
+      </AppText>
+      {CATEGORIES.map((c) => (
+        <View key={c}>
+          <SectionHeader title={t(`victory.category.${c}`)} />
+          <AchievementList items={victory.achievements.filter((a) => a.category === c)} dateFormat={dateFormat} />
+        </View>
+      ))}
+      <AppText variant="caption" tone="tertiary">
+        {t('victory.localNote')}
+      </AppText>
+    </StackScreen>
+  );
+}

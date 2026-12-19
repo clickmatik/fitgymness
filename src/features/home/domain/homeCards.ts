@@ -2,7 +2,7 @@
  * Home dashboard layout: which cards show, in what order. Pure and defensive:
  * stored layouts from older app versions (unknown or missing ids) are repaired.
  */
-export const HOME_CARDS = ['today', 'workout', 'nutrition', 'water', 'habits', 'sleep', 'quickLog', 'week', 'lastWorkout'] as const;
+export const HOME_CARDS = ['today', 'workout', 'nutrition', 'water', 'habits', 'sleep', 'quickLog', 'week', 'victory', 'lastWorkout'] as const;
 export type HomeCardId = (typeof HOME_CARDS)[number];
 
 export interface HomeLayout {
