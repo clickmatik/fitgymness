@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 
 import { recordAiConsent, sendCoachMessage } from '../data/coachRemote';
 import { appendMessages, turnsForRequest, validateDraft, type CoachMessage } from '../domain/conversation';
+import type { ProposalStatus } from '../domain/proposal';
 import type { CoachErrorKind, CoachPlanName, CoachRemaining } from '../domain/response';
 
 interface CoachState {
@@ -32,6 +33,8 @@ interface CoachState {
   withdrawConsent: () => Promise<boolean>;
   /** Sends a message. `context` is the data summary ('' when not shared). Returns true when a reply arrived. */
   send: (text: string, locale: 'es' | 'en', context: string) => Promise<boolean>;
+  /** Records what the user did with a proposal (routineId when accepted). */
+  setProposalStatus: (messageId: string, status: ProposalStatus, routineId?: string) => void;
   clearConversation: () => void;
   dismissError: () => void;
 }
@@ -95,6 +98,10 @@ export const useCoachStore = create<CoachState>()(
         const outcome = await sendCoachMessage(supabase, { requestId: newId(), locale, messages: turns, context });
         if (outcome.ok) {
           const reply: CoachMessage = { id: newId(), role: 'assistant', text: outcome.reply, createdAt: new Date().toISOString(), simulated: outcome.simulated || undefined };
+          if (outcome.proposal) {
+            reply.proposal = outcome.proposal;
+            reply.proposalStatus = 'pending';
+          }
           set((s) => ({ messages: appendMessages(s.messages, reply), sending: false, remaining: outcome.remaining, plan: outcome.plan }));
           return true;
         }
@@ -108,6 +115,8 @@ export const useCoachStore = create<CoachState>()(
         }));
         return false;
       },
+      setProposalStatus: (messageId, status, routineId) =>
+        set((s) => ({ messages: s.messages.map((m) => (m.id === messageId && m.proposal ? { ...m, proposalStatus: status, routineId: routineId ?? m.routineId } : m)) })),
       clearConversation: () => set({ messages: [], error: null }),
       dismissError: () => set({ error: null }),
     }),

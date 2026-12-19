@@ -1,13 +1,21 @@
+import { SEED_EXERCISES } from '@/features/exercises/data/seedExercises';
+
 import {
+  asksForRoutine,
   COACH_LIMITS,
   coachContextBlock,
   coachSystemPrompt,
   hasAiConsent,
+  normalizeProposal,
   planFromEntitlement,
+  PROPOSAL_LIMITS,
+  PROPOSE_ROUTINE_TOOL,
   remaining,
+  simulatedProposal,
   simulatedReply,
   validateCoachRequest,
 } from '../coach';
+import { COACH_EXERCISES } from '../exerciseCatalog';
 
 const ID = '6fcc7d7e-e1b9-4401-ba83-cf8e2e8ffe5c';
 const NOW = Date.parse('2026-12-18T12:00:00Z');
@@ -84,5 +92,57 @@ describe('prompts', () => {
     if (!r.ok) throw new Error('invalid');
     expect(simulatedReply('es', r.request)).toMatch(/^\[RESPUESTA SIMULADA/);
     expect(simulatedReply('en', { ...r.request, context: '' })).toMatch(/^\[SIMULATED REPLY[\s\S]*No data summary/);
+  });
+});
+
+describe('routine proposals', () => {
+  it('keeps the coach catalog in step with the app seed catalog', () => {
+    const app = SEED_EXERCISES.map((e) => [e.id, e.name.es, e.name.en, e.equipment, e.tracking]);
+    expect(COACH_EXERCISES.map((e) => [...e])).toEqual(app);
+  });
+
+  it('puts the catalog in the system prompt and the ids in the tool schema', () => {
+    expect(coachSystemPrompt('es')).toContain('goblet_squat — Sentadilla goblet — dumbbell');
+    expect(coachSystemPrompt('en')).toContain('goblet_squat — Goblet Squat — dumbbell');
+    expect(PROPOSE_ROUTINE_TOOL.input_schema.properties.exercises.items.properties.exercise_id.enum).toHaveLength(COACH_EXERCISES.length);
+  });
+
+  it('validates and clamps a proposal', () => {
+    const p = normalizeProposal({
+      name: '  Pierna   45 min ',
+      exercises: [
+        { exercise_id: 'back_squat', sets: 25, rep_min: 12, rep_max: 6, rest_seconds: 5, notes: ' baja   controlado ' },
+        { exercise_id: 'made_up', sets: 3 },
+        { exercise_id: 'plank', sets: 3 },
+        { exercise_id: 'leg_press', sets: 3.4, rep_max: 200 },
+        'nope',
+      ],
+    });
+    expect(p).toEqual({
+      name: 'Pierna 45 min',
+      notes: '',
+      exercises: [
+        { exerciseId: 'back_squat', sets: 10, repMin: 6, repMax: 12, restSeconds: 15, notes: 'baja controlado' },
+        { exerciseId: 'plank', sets: 3, repMin: null, repMax: null, restSeconds: null, notes: '' },
+        { exerciseId: 'leg_press', sets: 3, repMin: 100, repMax: 100, restSeconds: null, notes: '' },
+      ],
+    });
+  });
+
+  it('rejects proposals with nothing usable and caps the length', () => {
+    expect(normalizeProposal(null)).toBeNull();
+    expect(normalizeProposal({ name: '', exercises: [{ exercise_id: 'plank', sets: 3 }] })).toBeNull();
+    expect(normalizeProposal({ name: 'X', exercises: [{ exercise_id: 'nope', sets: 3 }] })).toBeNull();
+    const many = Array.from({ length: 30 }, () => ({ exercise_id: 'plank', sets: 2 }));
+    expect(normalizeProposal({ name: 'X', exercises: many })?.exercises).toHaveLength(PROPOSAL_LIMITS.exercisesMax);
+  });
+
+  it('simulated mode proposes a valid, labelled routine only when asked for one', () => {
+    const ask = (text: string) => ({ requestId: ID, locale: 'es' as const, context: '', messages: [{ role: 'user' as const, text }] });
+    expect(asksForRoutine(ask('Dame una rutina de pierna'))).toBe(true);
+    expect(asksForRoutine(ask('¿Cómo voy?'))).toBe(false);
+    const p = simulatedProposal('es');
+    expect(p.name).toContain('simulada');
+    expect(normalizeProposal({ name: p.name, notes: p.notes, exercises: p.exercises.map((e) => ({ exercise_id: e.exerciseId, sets: e.sets, rep_min: e.repMin ?? undefined, rep_max: e.repMax ?? undefined, rest_seconds: e.restSeconds })) })).toEqual(p);
   });
 });

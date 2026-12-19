@@ -1,4 +1,5 @@
 /** Interprets the coach-chat Edge Function response. Pure: anything unexpected is an error. */
+import { parseProposal, type CoachProposal } from './proposal';
 
 export type CoachPlanName = 'free' | 'pro';
 
@@ -19,7 +20,7 @@ export type CoachErrorKind =
   | 'invalid';
 
 export type CoachOutcome =
-  | { ok: true; reply: string; simulated: boolean; plan: CoachPlanName; remaining: CoachRemaining | null }
+  | { ok: true; reply: string; simulated: boolean; plan: CoachPlanName; remaining: CoachRemaining | null; proposal: CoachProposal | null }
   | { ok: false; error: CoachErrorKind; plan?: CoachPlanName; remaining?: CoachRemaining | null };
 
 function parseRemaining(v: unknown): CoachRemaining | null {
@@ -31,12 +32,14 @@ function parseRemaining(v: unknown): CoachRemaining | null {
 
 const planOf = (v: unknown): CoachPlanName => (v === 'pro' ? 'pro' : 'free');
 
-/** Maps an HTTP status + JSON body to an outcome. */
-export function coachOutcome(status: number, body: unknown): CoachOutcome {
+const ANY_EXERCISE = () => true;
+
+/** Maps an HTTP status + JSON body to an outcome. `knownExercise` filters proposal exercises. */
+export function coachOutcome(status: number, body: unknown, knownExercise: (id: string) => boolean = ANY_EXERCISE): CoachOutcome {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   if (status === 200) {
     if (typeof b.reply !== 'string' || !b.reply.trim()) return { ok: false, error: 'invalid' };
-    return { ok: true, reply: b.reply.trim(), simulated: b.simulated === true, plan: planOf(b.plan), remaining: parseRemaining(b.remaining) };
+    return { ok: true, reply: b.reply.trim(), simulated: b.simulated === true, plan: planOf(b.plan), remaining: parseRemaining(b.remaining), proposal: parseProposal(b.proposal, knownExercise) };
   }
   if (status === 401) return { ok: false, error: 'signedOut' };
   if (status === 403 && b.error === 'no_consent') return { ok: false, error: 'noConsent' };

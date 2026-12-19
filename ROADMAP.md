@@ -87,7 +87,8 @@ _Last updated: 2026-12-18 (session 52)._
 | Validated food data (FDC/OFF) | Planned | P0 | licensing review |
 | Adaptive training & substitutions | Planned | P1 | library metadata, rules review |
 | Personalized coach — chat (first slice) | Implemented (Session 54): Coach tab with AI consent (`ai_processing`, draft text, recorded on the server), optional data summary the user can see before sending (goals, experience, equipment, limitations, this week, last 8 workouts), local-only conversation (≤ 100 messages, cleared for another account), quota left, simulated-reply labels, retry, clear, withdraw consent. Tested: unit (domain + store) and web E2E with a simulated server (dark + light); **not tested against the real server or on a phone; no real AI answers until the founder adds the key** | P1 | AI layer, AI key |
-| Personalized coach — proposals (create/adapt routines with accept / edit / reject), weekly report, data export of AI usage | Planned | P1 | coach chat |
+| Personalized coach — routine proposals (accept / edit / reject) | Implemented (Session 55): the model proposes one routine through the `propose_routine` tool using only catalog exercises (catalog copied to `_shared/exerciseCatalog.ts`, Jest-checked against the app seed); validated and clamped on the server and again in the app; card with Accept (saves to Mis rutinas), Edit (opens the routine editor unsaved) and Reject (with undo); the decision is fed back to the coach in later turns. Tested: unit + web E2E with a simulated server (dark + light); **real-AI proposals not tested yet (no key)** | P1 | coach chat |
+| Personalized coach — adapt existing routines / today's workout, weekly report, data export of AI usage | Planned | P1 | proposals |
 
 ## Phase 3 — Nutrition ecosystem
 

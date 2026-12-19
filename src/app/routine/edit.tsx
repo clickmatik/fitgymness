@@ -17,12 +17,12 @@ import { useRoutineDraftStore, useRoutineStore } from '@/features/routines/state
 import { confirmAsync, notify } from '@/lib/dialogs';
 import { useTheme } from '@/theme/ThemeProvider';
 
-/** Create (no id) or edit (id) a routine. */
+/** Create (no id), edit (id) or finish a prepared draft (prefilled=1, e.g. from the coach) a routine. */
 export default function RoutineEditScreen() {
   const { t, i18n } = useTranslation();
   const getExercise = useExerciseLookup();
   const { colors, spacing } = useTheme();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, prefilled } = useLocalSearchParams<{ id?: string; prefilled?: string }>();
   const draft = useRoutineDraftStore((s) => s.draft);
   const dirty = useRoutineDraftStore((s) => s.dirty);
   const { load, setName, setFolder, toggleWeekday, updateExercise, removeExercise, moveExercise, linkWithNext, unlinkSuperset, markSaved } = useRoutineDraftStore.getState();
@@ -60,7 +60,8 @@ export default function RoutineEditScreen() {
 
   useEffect(() => {
     if (!id) {
-      load(null);
+      // A prepared draft (loadDraft) is already in the store: keep it.
+      if (prefilled !== '1') load(null);
       return;
     }
     let cancelled = false;
@@ -72,7 +73,7 @@ export default function RoutineEditScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, getRoutine, load]);
+  }, [id, prefilled, getRoutine, load]);
 
   usePreventRemove(dirty && !leaving, ({ repeat }) => {
     void confirmAsync({

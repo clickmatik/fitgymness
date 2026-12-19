@@ -3,6 +3,7 @@ import type { WeekSummary } from '@/features/wellbeing/domain/weekSummary';
 
 import { buildCoachContext, COACH_CONTEXT_MAX_CHARS, type CoachContextInput } from '../context';
 import { appendMessages, COACH_MAX_MESSAGE_CHARS, COACH_MAX_STORED, COACH_MAX_TURNS, turnsForRequest, validateDraft, type CoachMessage } from '../conversation';
+import { parseProposal, proposalMemory, proposalToDraft } from '../proposal';
 import { coachOutcome } from '../response';
 
 const week: WeekSummary = {
@@ -103,7 +104,7 @@ describe('conversation', () => {
 
 describe('coachOutcome', () => {
   it('reads a reply', () => {
-    expect(coachOutcome(200, { reply: ' Hola ', simulated: true, plan: 'free', remaining: { today: 4, month: 9 } })).toEqual({ ok: true, reply: 'Hola', simulated: true, plan: 'free', remaining: { today: 4, month: 9 } });
+    expect(coachOutcome(200, { reply: ' Hola ', simulated: true, plan: 'free', remaining: { today: 4, month: 9 } })).toEqual({ ok: true, reply: 'Hola', simulated: true, plan: 'free', remaining: { today: 4, month: 9 }, proposal: null });
     expect(coachOutcome(200, { reply: '' })).toEqual({ ok: false, error: 'invalid' });
     expect(coachOutcome(200, { reply: 'x', remaining: { today: -1, month: 2 } })).toMatchObject({ ok: true, plan: 'free', simulated: false, remaining: null });
   });
@@ -116,5 +117,54 @@ describe('coachOutcome', () => {
     expect(coachOutcome(429, { error: 'over_daily' })).toMatchObject({ error: 'quotaDaily', plan: 'free' });
     expect(coachOutcome(409, {})).toEqual({ ok: false, error: 'invalid' });
     expect(coachOutcome(502, { error: 'ai_unavailable' })).toEqual({ ok: false, error: 'unavailable' });
+  });
+});
+
+describe('proposals', () => {
+  const raw = {
+    name: ' Pierna ',
+    notes: 'Calienta 5 min',
+    exercises: [
+      { exerciseId: 'back_squat', sets: 4, repMin: 6, repMax: 8, restSeconds: 150, notes: '' },
+      { exerciseId: 'unknown_x', sets: 3 },
+      { exerciseId: 'plank', sets: 30, repMin: null, repMax: null, restSeconds: 5 },
+    ],
+  };
+  const known = (id: string) => id !== 'unknown_x';
+
+  it('keeps only known exercises with editor limits', () => {
+    expect(parseProposal(raw, known)).toEqual({
+      name: 'Pierna',
+      notes: 'Calienta 5 min',
+      exercises: [
+        { exerciseId: 'back_squat', sets: 4, repMin: 6, repMax: 8, restSeconds: 150, notes: '' },
+        { exerciseId: 'plank', sets: 10, repMin: null, repMax: null, restSeconds: null, notes: '' },
+      ],
+    });
+    expect(parseProposal({ name: 'X', exercises: [{ exerciseId: 'unknown_x', sets: 3 }] }, known)).toBeNull();
+    expect(parseProposal(undefined, known)).toBeNull();
+  });
+
+  it('becomes an unsaved routine draft', () => {
+    let n = 0;
+    const draft = proposalToDraft(parseProposal(raw, known)!, () => `id${++n}`);
+    expect(draft).toMatchObject({ id: null, name: 'Pierna', notes: 'Calienta 5 min', weekdays: 0, folder: '' });
+    expect(draft.exercises.map((e) => [e.id, e.exerciseId, e.position, e.targetSets, e.repMin, e.repMax, e.restSeconds, e.supersetId])).toEqual([
+      ['id1', 'back_squat', 0, 4, 6, 8, 150, null],
+      ['id2', 'plank', 1, 10, null, null, null, null],
+    ]);
+  });
+
+  it('is remembered in later turns with the user decision', () => {
+    const p = parseProposal(raw, known)!;
+    const turns = turnsForRequest([msg('user', 'rutina'), msg('assistant', 'Toma', { proposal: p, proposalStatus: 'rejected' })], 'otra');
+    expect(turns[1]?.text).toBe('Toma\n[Routine proposed: "Pierna" — back_squat 4x6-8, plank 10 sets — user rejected it]');
+    expect(proposalMemory(p, 'accepted')).toContain('user accepted and saved it');
+  });
+
+  it('comes with the reply', () => {
+    const out = coachOutcome(200, { reply: 'Toma', proposal: raw }, known);
+    expect(out.ok && out.proposal?.exercises).toHaveLength(2);
+    expect(coachOutcome(200, { reply: 'Hola' })).toMatchObject({ ok: true, proposal: null });
   });
 });

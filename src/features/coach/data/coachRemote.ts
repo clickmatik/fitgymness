@@ -1,6 +1,10 @@
 import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError, type SupabaseClient } from '@supabase/supabase-js';
 
+import { getExercise } from '@/features/exercises/domain/catalog';
+
 import { coachOutcome, type CoachOutcome } from '../domain/response';
+
+const known = (id: string) => !!getExercise(id);
 
 /** Version of the (draft) AI consent text shown on the Coach screen. Pending legal review. */
 export const AI_CONSENT_VERSION = 'draft-2026-12';
@@ -18,7 +22,7 @@ export interface CoachPayload {
 export async function sendCoachMessage(client: Client, payload: CoachPayload): Promise<CoachOutcome> {
   try {
     const { data, error } = await client.functions.invoke('coach-chat', { body: payload });
-    if (!error) return coachOutcome(200, data);
+    if (!error) return coachOutcome(200, data, known);
     if (error instanceof FunctionsHttpError) {
       const res = error.context as Response;
       let body: unknown = null;
@@ -27,7 +31,7 @@ export async function sendCoachMessage(client: Client, payload: CoachPayload): P
       } catch {
         body = null;
       }
-      return coachOutcome(res.status, body);
+      return coachOutcome(res.status, body, known);
     }
     if (error instanceof FunctionsRelayError) return { ok: false, error: 'unavailable' };
     if (error instanceof FunctionsFetchError) return { ok: false, error: 'offline' };

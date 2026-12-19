@@ -106,6 +106,8 @@ interface RoutineDraftState {
   draft: RoutineDraft;
   dirty: boolean;
   load: (routine: Routine | null) => void;
+  /** Opens a new, unsaved routine prepared elsewhere (e.g. a coach proposal) for editing. */
+  loadDraft: (draft: RoutineDraft) => void;
   setName: (name: string) => void;
   toggleWeekday: (index: number) => void;
   setFolder: (folder: string) => void;
@@ -128,6 +130,7 @@ export const useRoutineDraftStore = create<RoutineDraftState>()((set) => ({
       draft: routine ? { id: routine.id, name: routine.name, notes: routine.notes, weekdays: routine.weekdays, folder: routine.folder, exercises: routine.exercises } : EMPTY,
       dirty: false,
     }),
+  loadDraft: (draft) => set({ draft: { ...draft, id: null }, dirty: true }),
   setName: (name) => set((s) => ({ draft: { ...s.draft, name }, dirty: true })),
   setFolder: (folder) => set((s) => ({ draft: { ...s.draft, folder }, dirty: true })),
   toggleWeekday: (index) => set((s) => ({ draft: { ...s.draft, weekdays: toggleWeekday(s.draft.weekdays, index) }, dirty: true })),

@@ -28,7 +28,7 @@ describe('coachStore', () => {
   });
 
   it('sends the turns and the context, then stores the reply', async () => {
-    mockSend.mockResolvedValue({ ok: true, reply: 'Vamos', simulated: true, plan: 'free', remaining: { today: 4, month: 9 } });
+    mockSend.mockResolvedValue({ ok: true, reply: 'Vamos', simulated: true, plan: 'free', remaining: { today: 4, month: 9 }, proposal: null });
     expect(await useCoachStore.getState().send(' hola ', 'es', 'ctx')).toBe(true);
     expect(mockSend.mock.calls[0]?.[1]).toMatchObject({ messages: [{ role: 'user', text: 'hola' }], context: 'ctx' });
     const s = useCoachStore.getState();
@@ -46,6 +46,18 @@ describe('coachStore', () => {
     expect(s.error).toBe('noConsent');
     expect(s.consentAt).toBeNull();
     expect(s.messages).toHaveLength(1);
+  });
+
+  it('stores a proposal as pending and records the decision', async () => {
+    const proposal = { name: 'Pierna', notes: '', exercises: [{ exerciseId: 'back_squat', sets: 3, repMin: 8, repMax: 10, restSeconds: 120, notes: '' }] };
+    mockSend.mockResolvedValue({ ok: true, reply: 'Toma', simulated: false, plan: 'free', remaining: null, proposal });
+    await useCoachStore.getState().send('rutina', 'es', '');
+    const reply = useCoachStore.getState().messages[1]!;
+    expect(reply).toMatchObject({ proposal, proposalStatus: 'pending' });
+    useCoachStore.getState().setProposalStatus(reply.id, 'accepted', 'routine-1');
+    expect(useCoachStore.getState().messages[1]).toMatchObject({ proposalStatus: 'accepted', routineId: 'routine-1' });
+    useCoachStore.getState().setProposalStatus(useCoachStore.getState().messages[0]!.id, 'rejected');
+    expect(useCoachStore.getState().messages[0]?.proposalStatus).toBeUndefined();
   });
 
   it('does not send empty messages', async () => {

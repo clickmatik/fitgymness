@@ -3,6 +3,8 @@
  * sends the most recent turns (the server rejects more than COACH_MAX_TURNS or longer texts).
  */
 
+import { proposalMemory, type CoachProposal, type ProposalStatus } from './proposal';
+
 /** Mirrors COACH_LIMITS in supabase/functions/_shared/coach.ts. */
 export const COACH_MAX_TURNS = 20;
 export const COACH_MAX_MESSAGE_CHARS = 2000;
@@ -18,6 +20,11 @@ export interface CoachMessage {
   createdAt: string;
   /** True for development replies made without a real AI (no provider key on the server). */
   simulated?: boolean;
+  /** A routine the coach proposed with this reply, and what the user did with it. */
+  proposal?: CoachProposal;
+  proposalStatus?: ProposalStatus;
+  /** Routine created when the user accepted the proposal. */
+  routineId?: string;
 }
 
 export type DraftError = 'empty' | 'tooLong';
@@ -38,7 +45,8 @@ export function turnsForRequest(history: readonly CoachMessage[], newText: strin
   const turns: { role: CoachRole; text: string }[] = [];
   for (const m of history) {
     if (m.simulated) continue;
-    const text = m.text.trim().slice(0, COACH_MAX_MESSAGE_CHARS);
+    const memory = m.role === 'assistant' && m.proposal ? `\n${proposalMemory(m.proposal, m.proposalStatus ?? 'pending')}` : '';
+    const text = `${m.text.trim()}${memory}`.trim().slice(0, COACH_MAX_MESSAGE_CHARS);
     if (!text) continue;
     const last = turns[turns.length - 1];
     // Two user messages in a row (an earlier send failed): keep the latest only.

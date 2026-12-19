@@ -13,6 +13,7 @@ import { touchTarget } from '@/theme/tokens';
 
 import { COACH_MAX_MESSAGE_CHARS, validateDraft, type CoachMessage } from '../domain/conversation';
 import { useCoachStore } from '../state/coachStore';
+import { ProposalCard } from './ProposalCard';
 import { useCoachContext } from '../state/useCoachContext';
 
 /**
@@ -291,7 +292,12 @@ function Conversation() {
             </Card>
           </View>
         ) : (
-          messages.map((m) => <Bubble key={m.id} message={m} />)
+          messages.map((m) => (
+            <View key={m.id} style={{ gap: spacing.sm }}>
+              <Bubble message={m} />
+              {m.role === 'assistant' && m.proposal ? <ProposalCard message={{ ...m, proposal: m.proposal }} /> : null}
+            </View>
+          ))
         )}
         {sending ? (
           <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite">

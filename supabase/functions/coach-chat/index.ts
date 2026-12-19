@@ -1,4 +1,4 @@
-// AI coach chat (Deno Edge Function). FITGYMNESS_MASTER §5.7 / §7.4. NOT deployed yet.
+// AI coach chat (Deno Edge Function). FITGYMNESS_MASTER §5.7 / §7.4. Deployed in test mode (no key) 2026-12-18.
 // Deploy (JWT verification ON: only signed-in users):
 //   npx supabase functions deploy coach-chat
 // Secrets (Supabase › Edge Functions › Secrets), never in the app or the repo:
@@ -14,16 +14,22 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.22.0';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
+  asksForRoutine,
   COACH_QUOTAS,
   coachContextBlock,
   coachSystemPrompt,
   hasAiConsent,
+  normalizeProposal,
   planFromEntitlement,
+  PROPOSE_ROUTINE_TOOL,
+  proposalIntro,
   refusalReply,
   remaining,
+  simulatedProposal,
   simulatedReply,
   validateCoachRequest,
   type CoachRequest,
+  type RoutineProposal,
 } from '../_shared/coach.ts';
 
 // Founder decision 2026-12-18: Claude Sonnet 5.5 (balance of quality and cost).
@@ -39,6 +45,7 @@ const json = (status: number, body: Record<string, unknown>) =>
 
 interface ModelResult {
   text: string;
+  proposal: RoutineProposal | null;
   model: string;
   inputTokens: number;
   outputTokens: number;
@@ -57,6 +64,9 @@ async function askClaude(apiKey: string, model: string, request: CoachRequest): 
       { type: 'text' as const, text: coachContextBlock(request.locale, request.context) },
     ],
     messages: request.messages.map((m) => ({ role: m.role, content: m.text })),
+    // The model may propose a routine; it is returned to the app, never executed here.
+    tools: [PROPOSE_ROUTINE_TOOL],
+    tool_choice: { type: 'auto' as const, disable_parallel_tool_use: true },
   };
   // Haiku has no server-side fallback; the larger models fall back on a policy decline.
   const response = model.startsWith('claude-haiku')
@@ -65,13 +75,16 @@ async function askClaude(apiKey: string, model: string, request: CoachRequest): 
 
   const usage = response.usage;
   const tokens = { inputTokens: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), outputTokens: usage.output_tokens ?? 0 };
-  if (response.stop_reason === 'refusal') return { text: refusalReply(request.locale), model: response.model, ...tokens };
-  const text = response.content
-    .map((b) => (b.type === 'text' ? b.text : ''))
-    .join('')
-    .trim();
+  if (response.stop_reason === 'refusal') return { text: refusalReply(request.locale), proposal: null, model: response.model, ...tokens };
+  let proposal: RoutineProposal | null = null;
+  const parts: string[] = [];
+  for (const b of response.content) {
+    if (b.type === 'text') parts.push(b.text);
+    else if (b.type === 'tool_use' && b.name === PROPOSE_ROUTINE_TOOL.name && !proposal) proposal = normalizeProposal(b.input);
+  }
+  const text = parts.join('').trim() || (proposal ? proposalIntro(request.locale) : '');
   if (!text) throw new Error('empty reply');
-  return { text, model: response.model, ...tokens };
+  return { text, proposal, model: response.model, ...tokens };
 }
 
 Deno.serve(async (req) => {
@@ -133,14 +146,15 @@ Deno.serve(async (req) => {
 
   if (simulated) {
     await finish({ status: 'ok', provider: 'mock', model: 'mock' });
-    return json(200, { reply: simulatedReply(request.locale, request), simulated: true, plan, remaining: remaining(quota) });
+    const proposal = asksForRoutine(request) ? simulatedProposal(request.locale) : null;
+    return json(200, { reply: simulatedReply(request.locale, request), proposal, simulated: true, plan, remaining: remaining(quota) });
   }
 
   try {
     const model = Deno.env.get('COACH_MODEL') || DEFAULT_MODEL;
     const result = await askClaude(apiKey, model, request);
     await finish({ status: 'ok', provider: 'anthropic', model: result.model, input_tokens: result.inputTokens, output_tokens: result.outputTokens });
-    return json(200, { reply: result.text, simulated: false, plan, remaining: remaining(quota) });
+    return json(200, { reply: result.text, proposal: result.proposal, simulated: false, plan, remaining: remaining(quota) });
   } catch (e) {
     // Failed requests do not count against the quota. Never log the conversation.
     await finish({ status: 'error', provider: 'anthropic' });
