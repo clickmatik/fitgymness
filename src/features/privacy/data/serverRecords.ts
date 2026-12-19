@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { AiUsageRow, ConsentRow, ServerRecordsInput } from '../domain/exportData';
+import type { AiUsageRow, ConsentRow, ServerRecordsInput, SocialRecordsInput } from '../domain/exportData';
 
 const TIMEOUT_MS = 10_000;
 
@@ -10,7 +10,7 @@ const TIMEOUT_MS = 10_000;
  * Any failure (offline, timeout, server error) is reported as "unavailable",
  * never as an empty history.
  */
-export async function fetchServerRecords(client: Pick<SupabaseClient, 'from'>, accountCreatedAt: string | null): Promise<ServerRecordsInput> {
+export async function fetchServerRecords(client: Pick<SupabaseClient, 'from' | 'rpc'>, accountCreatedAt: string | null): Promise<ServerRecordsInput> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const consentsQuery = client.from('consents').select('consent_type, granted, document_version, created_at').order('created_at', { ascending: true }).limit(1000);
@@ -22,7 +22,7 @@ export async function fetchServerRecords(client: Pick<SupabaseClient, 'from'>, a
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS);
     });
-    const [consentsRes, usageRes] = await Promise.race([Promise.all([consentsQuery, usageQuery]), timeout]);
+    const [consentsRes, usageRes, social] = await Promise.race([Promise.all([consentsQuery, usageQuery, fetchSocialRecords(client)]), timeout]);
     if (consentsRes.error || !Array.isArray(consentsRes.data) || usageRes.error || !Array.isArray(usageRes.data)) return { status: 'unavailable' };
     const consents: ConsentRow[] = (consentsRes.data as Record<string, unknown>[]).map((r) => ({
       consent_type: String(r.consent_type),
@@ -40,11 +40,41 @@ export async function fetchServerRecords(client: Pick<SupabaseClient, 'from'>, a
       output_tokens: num(r.output_tokens),
       created_at: new Date(String(r.created_at)).toISOString(),
     }));
-    return { status: 'included', accountCreatedAt: normalizeIso(accountCreatedAt), consents, aiUsage };
+    return { status: 'included', accountCreatedAt: normalizeIso(accountCreatedAt), consents, aiUsage, social };
   } catch {
     return { status: 'unavailable' };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * The caller's Friends data (own profile, friends and requests, blocks, own posts, supports given).
+ * Returns null on any failure so the rest of the export still works and says the part is missing.
+ */
+async function fetchSocialRecords(client: Pick<SupabaseClient, 'from' | 'rpc'>): Promise<SocialRecordsInput | null> {
+  try {
+    const [profileRes, connRes, blockedRes, postsRes, supportsRes] = await Promise.all([
+      client.from('social_profiles').select('handle, display_name, share_activity, created_at').limit(1),
+      client.rpc('social_connections'),
+      client.rpc('social_blocked_users'),
+      client.from('activity_events').select('kind, payload, occurred_at, created_at').order('occurred_at', { ascending: true }).limit(5000),
+      client.from('supports').select('event_id, created_at').order('created_at', { ascending: true }).limit(5000),
+    ]);
+    if (profileRes.error || connRes.error || blockedRes.error || postsRes.error || supportsRes.error) return null;
+    const rows = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+    const iso = (v: unknown) => normalizeIso(typeof v === 'string' ? v : null) ?? '';
+    const txt = (v: unknown) => (typeof v === 'string' ? v : '');
+    const p = rows(profileRes.data)[0];
+    return {
+      profile: p ? { handle: txt(p.handle), display_name: txt(p.display_name), share_activity: p.share_activity === true, created_at: iso(p.created_at) } : null,
+      connections: rows(connRes.data).map((r) => ({ handle: txt(r.handle), display_name: txt(r.display_name), state: txt(r.state), since: iso(r.since) })),
+      blocked: rows(blockedRes.data).map((r) => ({ handle: txt(r.handle), display_name: txt(r.display_name), blocked_at: iso(r.blocked_at) })),
+      posts: rows(postsRes.data).map((r) => ({ kind: txt(r.kind), payload: r.payload ?? null, occurred_at: iso(r.occurred_at), created_at: iso(r.created_at) })),
+      supportsGiven: rows(supportsRes.data).map((r) => ({ event_id: txt(r.event_id), created_at: iso(r.created_at) })),
+    };
+  } catch {
+    return null;
   }
 }
 

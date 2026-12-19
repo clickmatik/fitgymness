@@ -87,7 +87,7 @@ const nodeFetch = (input: RequestInfo | URL, init: RequestInit = {}) =>
   });
 
 const clientFor = (sub: string) =>
-  new PostgrestClient(API_URL as string, { headers: { Authorization: `Bearer ${jwt(sub)}` }, fetch: nodeFetch as typeof fetch }) as unknown as Pick<SupabaseClient, 'from'>;
+  new PostgrestClient(API_URL as string, { headers: { Authorization: `Bearer ${jwt(sub)}` }, fetch: nodeFetch as typeof fetch }) as unknown as Pick<SupabaseClient, 'from' | 'rpc'>;
 
 let seq = 0;
 async function device() {
@@ -256,6 +256,7 @@ d('sync against PostgREST + RLS', () => {
     expect(records.consents.map((c) => [c.consent_type, c.granted])).toEqual([['health_data_processing', true]]);
     expect(records.consents[0]?.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     expect(records.aiUsage).toEqual([]);
+    expect(records.social).toEqual({ profile: null, connections: [], blocked: [], posts: [], supportsGiven: [] });
     const offline = await fetchServerRecords({ from: () => { throw new Error('network down'); } } as unknown as Parameters<typeof fetchServerRecords>[0], null);
     expect(offline).toEqual({ status: 'unavailable' });
   });

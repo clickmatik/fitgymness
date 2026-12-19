@@ -285,5 +285,41 @@ describe('pickPlainData', () => {
     expect(buildExport(input({ serverRecords: { status: 'unavailable' } })).serverRecords).toEqual({ status: 'unavailable' });
     expect(buildExport(input({ account: null })).serverRecords).toEqual({ status: 'notSignedIn' });
   });
+
+  it('includes the social data sorted, and says when it could not be read', () => {
+    const base = { status: 'included' as const, accountCreatedAt: null, consents: [] };
+    const out = buildExport(
+      input({
+        serverRecords: {
+          ...base,
+          social: {
+            profile: { handle: 'borja_fit', display_name: 'Borja', share_activity: true, created_at: '2026-12-19T10:00:00.000Z' },
+            connections: [
+              { handle: 'zoe', display_name: '', state: 'outgoing', since: '2026-12-19T11:00:00.000Z' },
+              { handle: 'ana', display_name: 'Ana', state: 'friend', since: '2026-12-19T12:00:00.000Z' },
+            ],
+            blocked: [{ handle: 'troll', display_name: '', blocked_at: '2026-12-19T13:00:00.000Z' }],
+            posts: [
+              { kind: 'achievement', payload: { achievementId: 'workouts_1' }, occurred_at: '2026-12-19T12:00:00.000Z', created_at: '2026-12-19T12:01:00.000Z' },
+              { kind: 'workout', payload: { name: 'Pierna', sets: 12 }, occurred_at: '2026-12-18T10:00:00.000Z', created_at: '2026-12-19T09:00:00.000Z' },
+            ],
+            supportsGiven: [{ event_id: 'e1', created_at: '2026-12-19T14:00:00.000Z' }],
+          },
+        },
+      }),
+    ).serverRecords;
+    expect(out.status === 'included' && out.social).toMatchObject({
+      status: 'included',
+      profile: { handle: 'borja_fit', displayName: 'Borja', shareActivity: true },
+      connections: [{ handle: 'ana', state: 'friend' }, { handle: 'zoe', state: 'outgoing' }],
+      blocked: [{ handle: 'troll', blockedAt: '2026-12-19T13:00:00.000Z' }],
+      posts: [{ kind: 'workout', content: { name: 'Pierna', sets: 12 } }, { kind: 'achievement' }],
+      supportsGiven: [{ postId: 'e1', givenAt: '2026-12-19T14:00:00.000Z' }],
+    });
+    const failed = buildExport(input({ serverRecords: { ...base, social: null } })).serverRecords;
+    expect(failed.status === 'included' && failed.social).toEqual({ status: 'unavailable' });
+    const notTried = buildExport(input({ serverRecords: base })).serverRecords;
+    expect(notTried).not.toHaveProperty('social');
+  });
 });
 

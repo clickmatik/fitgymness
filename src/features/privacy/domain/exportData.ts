@@ -310,11 +310,41 @@ export interface AiUsageRow {
   created_at: string;
 }
 
+/** The caller's social data on the server (Friends). Reports are not readable by clients. */
+export interface SocialRecordsInput {
+  profile: { handle: string; display_name: string; share_activity: boolean; created_at: string } | null;
+  connections: { handle: string; display_name: string; state: string; since: string }[];
+  blocked: { handle: string; display_name: string; blocked_at: string }[];
+  posts: { kind: string; payload: unknown; occurred_at: string; created_at: string }[];
+  supportsGiven: { event_id: string; created_at: string }[];
+}
+
 /** Records that only exist on the server for a signed-in user. */
 export type ServerRecordsInput =
   | { status: 'notSignedIn' }
   | { status: 'unavailable' }
-  | { status: 'included'; accountCreatedAt: string | null; consents: ConsentRow[]; aiUsage?: AiUsageRow[] };
+  | {
+      status: 'included';
+      accountCreatedAt: string | null;
+      consents: ConsentRow[];
+      aiUsage?: AiUsageRow[];
+      /** null = the social part could not be read (export again online); omitted = not attempted. */
+      social?: SocialRecordsInput | null;
+    };
+
+export type ExportedSocial =
+  | { status: 'unavailable' }
+  | {
+      status: 'included';
+      profile: { handle: string; displayName: string; shareActivity: boolean; createdAt: string } | null;
+      /** Friends and pending requests, by username (the other person's account id is not exported). */
+      connections: { handle: string; displayName: string; state: string; since: string }[];
+      blocked: { handle: string; displayName: string; blockedAt: string }[];
+      posts: { kind: string; content: unknown; occurredAt: string; postedAt: string }[];
+      supportsGiven: { postId: string; givenAt: string }[];
+      /** Reports you sent are kept for moderation and are not readable from the app. */
+      note: string;
+    };
 
 export type ExportedServerRecords =
   | { status: 'notSignedIn' | 'unavailable' }
@@ -324,6 +354,8 @@ export type ExportedServerRecords =
       consents: { type: string; granted: boolean; documentVersion: string; recordedAt: string }[];
       /** AI coach usage ledger: one entry per message sent (the conversation itself is in `coach`). */
       aiUsage: { feature: string; status: string; simulated: boolean; model: string | null; inputTokens: number | null; outputTokens: number | null; recordedAt: string }[];
+      /** Friends data; omitted when the export did not try to read it. */
+      social?: ExportedSocial;
     };
 
 export interface ExportInput {
@@ -790,6 +822,21 @@ function exportServerRecords(records: ServerRecordsInput): ExportedServerRecords
     aiUsage: [...(records.aiUsage ?? [])]
       .sort((a, b) => byText(a.created_at, b.created_at))
       .map((u) => ({ feature: u.feature, status: u.status, simulated: u.simulated, model: u.model, inputTokens: u.input_tokens, outputTokens: u.output_tokens, recordedAt: u.created_at })),
+    ...(records.social !== undefined ? { social: exportSocial(records.social) } : {}),
+  };
+}
+
+function exportSocial(social: SocialRecordsInput | null): ExportedSocial {
+  if (!social) return { status: 'unavailable' };
+  const p = social.profile;
+  return {
+    status: 'included',
+    profile: p ? { handle: p.handle, displayName: p.display_name, shareActivity: p.share_activity, createdAt: p.created_at } : null,
+    connections: [...social.connections].sort((a, b) => byText(a.handle, b.handle)).map((c) => ({ handle: c.handle, displayName: c.display_name, state: c.state, since: c.since })),
+    blocked: [...social.blocked].sort((a, b) => byText(a.blocked_at, b.blocked_at)).map((b) => ({ handle: b.handle, displayName: b.display_name, blockedAt: b.blocked_at })),
+    posts: [...social.posts].sort((a, b) => byText(a.occurred_at, b.occurred_at)).map((x) => ({ kind: x.kind, content: x.payload, occurredAt: x.occurred_at, postedAt: x.created_at })),
+    supportsGiven: [...social.supportsGiven].sort((a, b) => byText(a.created_at, b.created_at)).map((x) => ({ postId: x.event_id, givenAt: x.created_at })),
+    note: 'Reports you sent are kept for moderation and cannot be read from the app; ask support for them.',
   };
 }
 

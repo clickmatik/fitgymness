@@ -8,6 +8,8 @@ import { PostgrestClient } from '@supabase/postgrest-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { workoutShare } from '../../domain/social';
+import { fetchServerRecords } from '@/features/privacy/data/serverRecords';
+
 import * as remote from '../socialRemote';
 
 const API_URL = process.env.API_URL;
@@ -95,6 +97,16 @@ d('social against PostgREST + RLS', () => {
     await remote.setSupport(alice, feed[0]!.eventId, true);
     await remote.setSupport(alice, feed[0]!.eventId, true);
     expect((await remote.fetchFeed(bob))[0]).toMatchObject({ supportCount: 1, mine: true });
+
+    const exported = await fetchServerRecords(bob, null);
+    expect(exported.status === 'included' && exported.social).toMatchObject({
+      profile: { handle: 'bob_api', share_activity: true },
+      connections: [{ handle: 'alice_api', state: 'friend' }],
+      posts: [{ kind: 'workout', payload: { name: 'Pierna', sets: 16 } }],
+      supportsGiven: [],
+    });
+    const aliceExport = await fetchServerRecords(alice, null);
+    expect(aliceExport.status === 'included' && aliceExport.social?.supportsGiven).toHaveLength(1);
 
     expect(await remote.reportUser(alice, BOB, feed[0]!.eventId, 'spam', 'prueba')).toBe(true);
     await remote.blockUser(alice, BOB);

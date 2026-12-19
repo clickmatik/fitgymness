@@ -5,7 +5,7 @@
  * URL (the App Store asks for one) and bump LEGAL_VERSION.
  */
 export const CONTENT_STATUS = 'TEMPORARY' as const;
-export const LEGAL_VERSION = 'draft-2026-12-18';
+export const LEGAL_VERSION = 'draft-2026-12-19';
 
 export type LegalDoc = 'privacy' | 'terms';
 
@@ -23,7 +23,7 @@ interface LegalText {
 const es: Record<LegalDoc, LegalText> = {
   privacy: {
     title: 'Política de privacidad',
-    updated: 'Borrador del 18 de diciembre de 2026',
+    updated: 'Borrador del 19 de diciembre de 2026',
     sections: [
       {
         title: '1. Quién es el responsable',
@@ -39,6 +39,7 @@ const es: Record<LegalDoc, LegalText> = {
           'Algunos datos pueden revelar información sobre tu salud (por ejemplo, objetivos de nutrición, peso o medidas corporales). Solo se suben a la nube si das un consentimiento específico, que puedes retirar en cualquier momento; al retirarlo se borra la copia del servidor.',
           'Si tienes Pro: el estado de tu suscripción (plan, renovación y caducidad). Los pagos los gestiona Apple o Google; nunca vemos los datos de tu tarjeta.',
           'Si usas el Coach con IA: tus mensajes y, si lo permites, un resumen de tus datos de la app se envían para generar la respuesta. No guardamos el texto de la conversación en el servidor (se queda en tu dispositivo); solo registramos cuántos mensajes usas para aplicar los límites de tu plan.',
+          'Si usas Amigos: tu nombre de usuario y nombre visible, tus solicitudes, amistades y bloqueos, lo que decidas publicar (entrenos y logros: nombre del entreno, minutos, ejercicios y series; nunca peso corporal, calorías, fotos ni diario), los ánimos que das y las denuncias que envíes. Tus amigos solo ven lo que publicas mientras tengas activado «Compartir mi actividad». Nadie puede buscar ni listar usuarios: solo te encuentra quien sabe tu nombre de usuario exacto.',
         ],
       },
       {
@@ -47,6 +48,7 @@ const es: Record<LegalDoc, LegalText> = {
           'Para prestarte el servicio que pides (guardar y sincronizar tus datos entre dispositivos y gestionar tu cuenta y tu suscripción): ejecución del contrato.',
           'Para los datos relacionados con la salud: tu consentimiento explícito, que puedes retirar cuando quieras.',
           'Para el Coach con IA: tu consentimiento explícito, que puedes retirar desde la pantalla del Coach.',
+          'Para Amigos: ejecución del contrato (la función que activas al crear tu perfil social). Las denuncias se revisan para mantener la comunidad segura (interés legítimo); la persona denunciada no sabe quién la denunció.',
           'Para cumplir obligaciones legales (por ejemplo, fiscales en relación con las suscripciones): obligación legal.',
           'No usamos tus datos para publicidad, no los vendemos y no hacemos perfiles comerciales.',
         ],
@@ -65,6 +67,7 @@ const es: Record<LegalDoc, LegalText> = {
         title: '5. Cuánto tiempo los guardamos',
         paragraphs: [
           'Mientras tengas la cuenta. Si la eliminas desde la app, se borran tu cuenta y todos tus datos de la nube de forma inmediata. Los datos de tu dispositivo siguen ahí hasta que desinstales la app o los borres.',
+          'En Amigos puedes borrar en cualquier momento todo lo que has publicado o tu perfil social completo. [Plazo de conservación de las denuncias tras su revisión: pendiente de decidir.]',
           '[Plazo de conservación de los datos de facturación que exija la ley, si aplica.]',
         ],
       },
@@ -93,7 +96,7 @@ const es: Record<LegalDoc, LegalText> = {
   },
   terms: {
     title: 'Condiciones de uso',
-    updated: 'Borrador del 18 de diciembre de 2026',
+    updated: 'Borrador del 19 de diciembre de 2026',
     sections: [
       {
         title: '1. Quiénes somos',
@@ -114,7 +117,10 @@ const es: Record<LegalDoc, LegalText> = {
       },
       {
         title: '4. Uso aceptable',
-        paragraphs: ['No uses la app para fines ilegales, para intentar acceder a datos de otros usuarios ni para dañar el servicio.'],
+        paragraphs: [
+          'No uses la app para fines ilegales, para intentar acceder a datos de otros usuarios ni para dañar el servicio.',
+          'En Amigos, sé respetuoso: no acoses, no envíes spam ni contenido ofensivo y no te hagas pasar por otra persona en tu nombre de usuario. Puedes bloquear y denunciar a cualquiera. Podemos retirar contenido o suspender el acceso a Amigos a quien incumpla estas normas.',
+        ],
       },
       {
         title: '5. Plan gratuito y Pro',
@@ -149,7 +155,7 @@ const es: Record<LegalDoc, LegalText> = {
 const en: Record<LegalDoc, LegalText> = {
   privacy: {
     title: 'Privacy policy',
-    updated: 'Draft of 18 December 2026',
+    updated: 'Draft of 19 December 2026',
     sections: [
       { title: '1. Who is responsible', paragraphs: ['The controller of your data is Clickmatik, tax ID [tax ID pending], address San Rafael, 2, Valencia (Spain). Contact: business@clickmatik.com.'] },
       {
@@ -160,6 +166,7 @@ const en: Record<LegalDoc, LegalText> = {
           'Some data may reveal health information (e.g. nutrition goals, weight or body measurements). It is uploaded only with a specific consent you can withdraw at any time; withdrawing deletes the server copy.',
           'With Pro: your subscription status (plan, renewal, expiry). Payments are handled by Apple or Google; we never see your card details.',
           'If you use the AI Coach: your messages and, if you allow it, a summary of your app data are sent to generate the answer. We do not store the conversation text on the server (it stays on your device); we only record how many messages you use to apply your plan limits.',
+          'If you use Friends: your username and display name, your requests, friendships and blocks, what you choose to post (workouts and achievements: workout name, minutes, exercises and sets; never body weight, calories, photos or journal), the cheers you give and the reports you send. Friends only see what you post while "Share my activity" is on. Nobody can search or list users: only people who know your exact username can find you.',
         ],
       },
       {
@@ -168,6 +175,7 @@ const en: Record<LegalDoc, LegalText> = {
           'To provide the service you ask for (storing and syncing your data, managing your account and subscription): performance of a contract.',
           'Health-related data: your explicit consent, which you can withdraw at any time.',
           'AI Coach: your explicit consent, which you can withdraw from the Coach screen.',
+          'Friends: performance of a contract (the feature you turn on by creating a social profile). Reports are reviewed to keep the community safe (legitimate interest); the reported person does not learn who reported them.',
           'Legal obligations (e.g. tax rules for subscriptions): legal obligation.',
           'We do not use your data for advertising, do not sell it and do not build marketing profiles.',
         ],
@@ -186,6 +194,7 @@ const en: Record<LegalDoc, LegalText> = {
         title: '5. How long we keep it',
         paragraphs: [
           'For as long as you keep your account. Deleting it in the app immediately deletes your account and all your cloud data. Data on your device stays until you uninstall the app or delete it.',
+          'In Friends you can delete everything you posted, or your whole social profile, at any time. [Retention period for reports after review: to be decided.]',
           '[Retention period for billing records required by law, if any.]',
         ],
       },
@@ -203,7 +212,7 @@ const en: Record<LegalDoc, LegalText> = {
   },
   terms: {
     title: 'Terms of use',
-    updated: 'Draft of 18 December 2026',
+    updated: 'Draft of 19 December 2026',
     sections: [
       { title: '1. Who we are', paragraphs: ['Fitgymness is an app by Clickmatik, tax ID [tax ID pending], address San Rafael, 2, Valencia (Spain). Contact: business@clickmatik.com.'] },
       {
@@ -214,7 +223,13 @@ const en: Record<LegalDoc, LegalText> = {
         ],
       },
       { title: '3. Eligibility and account', paragraphs: ['You must be 18 or over. You can use the app without an account; if you create one, keep your password secret. You can delete your account at any time in the app.'] },
-      { title: '4. Acceptable use', paragraphs: ['Do not use the app for illegal purposes, to try to access other users’ data or to harm the service.'] },
+      {
+        title: '4. Acceptable use',
+        paragraphs: [
+          'Do not use the app for illegal purposes, to try to access other users’ data or to harm the service.',
+          'In Friends, be respectful: no harassment, spam or offensive content, and do not impersonate anyone in your username. You can block and report anyone. We may remove content or suspend access to Friends for anyone who breaks these rules.',
+        ],
+      },
       {
         title: '5. Free plan and Pro',
         paragraphs: [

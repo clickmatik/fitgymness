@@ -2306,7 +2306,7 @@ const en = {
       notIncluded: 'It does not include what you have deleted, nor the calculator health questionnaire answers, which are never stored.',
       sensitiveTitle: 'The file contains health data',
       sensitiveBody: 'Keep it somewhere safe and share it only with people you choose. Fitgymness does not keep a copy of this file.',
-      serverNote: 'If you have an account and turned on cloud backup, our server stores the same profile data (name, date of birth, weight unit and wellbeing mode), preferences (including your water goal), consents, workouts, routines, diary, water log, habits, sleep, saved meals, My foods, My recipes, the shopping list, the meal plan and the pantry. The calculator and your weight and measurements are only stored on the server if you turn on their separate sync. Other settings only exist on this device.',
+      serverNote: 'If you have an account and turned on cloud backup, our server stores the same profile data (name, date of birth, weight unit and wellbeing mode), preferences (including your water goal), consents, workouts, routines, diary, water log, habits, sleep, saved meals, My foods, My recipes, the shopping list, the meal plan and the pantry. If you use Friends, we also store your social profile, friendships and blocks, what you post, the cheers you give and the reports you send; all of it (except reports) is in the export. The calculator and your weight and measurements are only stored on the server if you turn on their separate sync. Other settings only exist on this device.',
       button: 'Create file',
       buttonHint: 'Creates the file and opens the options to save or share it.',
       shareTitle: 'Your Fitgymness data',
