@@ -1,4 +1,5 @@
 import {
+  cookWithPantry,
   daysUntil,
   expiryInputText,
   expiryStatus,
@@ -179,5 +180,30 @@ describe('subtractPantry', () => {
   });
   it('changes nothing with an empty pantry', () => {
     expect(subtractPantry([line('Arroz', 100)], [], TODAY)).toEqual([{ addition: line('Arroz', 100), have: null }]);
+  });
+});
+
+describe('cookWithPantry', () => {
+  const today = '2026-12-19';
+  const recipes = [
+    { id: 'r1', name: 'Lentejas', ingredients: [{ name: 'Lentejas' }, { name: 'Cebolla' }, { name: 'Zanahoria' }, { name: 'cebolla' }] },
+    { id: 'r2', name: 'Tortilla', ingredients: [{ name: 'Huevos' }, { name: 'Patatas' }] },
+    { id: 'r3', name: 'Ensalada', ingredients: [{ name: 'Lechuga' }] },
+    { id: 'r4', name: 'Vacía', ingredients: [] },
+  ];
+  const pantry = [
+    item({ id: 'p1', name: 'lentejas' }),
+    item({ id: 'p2', name: 'Cebolla', expiresOn: '2026-12-20' }),
+    item({ id: 'p3', name: 'Huevos' }),
+    item({ id: 'p4', name: 'Patatas' }),
+    item({ id: 'p5', name: 'Lechuga', expiresOn: '2026-12-10' }), // past its date: does not count
+  ];
+
+  it('ranks recipes by missing ingredients, flags what to use soon, skips those with nothing at home', () => {
+    const out = cookWithPantry(recipes, pantry, today, 'es');
+    expect(out.map((o) => [o.recipeId, o.have, o.total, o.missing, o.usesSoon])).toEqual([
+      ['r2', 2, 2, [], false],
+      ['r1', 2, 3, ['Zanahoria'], true],
+    ]);
   });
 });

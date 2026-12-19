@@ -312,3 +312,48 @@ export function subtractPantry(additions: readonly ShoppingAddition[], pantry: r
     return { addition: a, have: null };
   });
 }
+
+export interface CookOption {
+  recipeId: string;
+  name: string;
+  total: number;
+  /** Ingredients (by name) found in the pantry, quantities ignored. */
+  have: number;
+  missing: string[];
+  /** Uses something to eat soon (its date is today or within PANTRY_SOON_DAYS). */
+  usesSoon: boolean;
+}
+
+/**
+ * "Cook with what you have": recipes ranked by how many of their ingredients are at home
+ * (same name rule as the pantry subtraction; items past their date do not count). Only recipes
+ * with at least one ingredient at home are listed; fewest missing first, then those that use
+ * something to eat soon, then by name. Quantities are not checked: it is a suggestion.
+ */
+export function cookWithPantry(
+  recipes: readonly { id: string; name: string; ingredients: readonly { name: string }[] }[],
+  pantry: readonly PantryItem[],
+  today: string,
+  language: string,
+): CookOption[] {
+  const fresh = pantry.filter((p) => expiryStatus(p.expiresOn, today).kind !== 'expired');
+  const atHome = new Set(fresh.map((p) => shoppingKey(p.name)));
+  const soon = new Set(fresh.filter((p) => useSoon(p, today)).map((p) => shoppingKey(p.name)));
+  const out: CookOption[] = [];
+  for (const r of recipes) {
+    const names = [...new Map(r.ingredients.map((i) => [shoppingKey(i.name), i.name.trim()])).entries()];
+    if (names.length === 0) continue;
+    const have = names.filter(([k]) => atHome.has(k));
+    if (have.length === 0) continue;
+    out.push({
+      recipeId: r.id,
+      name: r.name,
+      total: names.length,
+      have: have.length,
+      missing: names.filter(([k]) => !atHome.has(k)).map(([, n]) => n),
+      usesSoon: have.some(([k]) => soon.has(k)),
+    });
+  }
+  const collator = new Intl.Collator(language, { sensitivity: 'base' });
+  return out.sort((a, b) => a.missing.length - b.missing.length || Number(b.usesSoon) - Number(a.usesSoon) || collator.compare(a.name, b.name));
+}

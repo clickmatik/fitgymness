@@ -1037,3 +1037,7 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Tested:** typecheck 0, lint 0, `npm test` 672+ pass (new: journal domain 2, repository 2, breathing 3, export assertion). Web E2E dark + light: empty save shows the error → mood 4, stress 2, note → "Guardado", "Media de 1 día escrito · Ánimo 4 · Energía — · Estrés 2" → reload keeps it; breathing 4-7-8 1 min: "Coge aire" at 1.5 s, "Aguanta" at 5 s, "Quedan 1:15", stop; JSON export contains the journal entry; 0 console errors.
 - **Not tested:** on a phone.
 
+## Session 63 — 2026-12-19 — Cook with what you have
+- **Implemented:** `cookWithPantry` (pure, in `nutrition/domain/pantry.ts`); screen `/cook-with-pantry`; button on the pantry screen; ES/EN texts.
+- **Tested:** typecheck 0, lint 0, `npm test` all pass (new: 1 domain). Web E2E dark + light: two recipes (Tortilla: huevos, patatas; Lentejas: lentejas, cebolla, zanahoria) + pantry (huevos, patatas, lentejas, cebolla) → "Tortilla · Tienes 2 de 2 · Lo tienes todo" first, "Lentejas · Tienes 2 de 3 · Falta: Zanahoria"; 0 console errors.
+

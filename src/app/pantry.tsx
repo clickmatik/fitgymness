@@ -128,6 +128,7 @@ export default function PantryScreen() {
             error={nameError}
           />
           <Button label={t('pantry.add')} icon="add" onPress={() => void onQuickAdd()} loading={busy} fullWidth />
+          <Button label={t('cook.open')} icon="restaurant-outline" variant="secondary" fullWidth onPress={() => router.push('/cook-with-pantry')} />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
               <Button label={t('pantry.withDetails')} variant="secondary" icon="options-outline" fullWidth onPress={() => router.push('/pantry-item')} />
