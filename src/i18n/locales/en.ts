@@ -1028,6 +1028,7 @@ const en = {
     },
   },
   weekSummary: {
+    askCoach: 'Talk about my week with the Coach',
     title: 'Week summary',
     open: 'See the week summary',
     thisWeek: 'This week',
@@ -1586,6 +1587,11 @@ const en = {
     retry: 'Retry',
     seePro: 'See Pro',
     menu: 'Coach options',
+    weekly: {
+      chip: 'My weekly report',
+      chipA11y: 'Ask the coach for your weekly report',
+      prompt: 'Give me my weekly report: what went well, what I can improve and one concrete goal for next week.',
+    },
     proposal: {
       label: 'Proposed routine: {{name}}',
       simulated: 'Simulated proposal: fixed example, not chosen for you',
@@ -1977,8 +1983,8 @@ const en = {
       buttonHint: 'Creates the file and opens the options to save or share it.',
       shareTitle: 'Your Fitgymness data',
       fileAbout: 'Export of your personal Fitgymness data from this device. Weights in kilograms, amounts in grams, water in millilitres, energy in kcal, times in seconds and timestamps in UTC (ISO 8601), except diary and water dates, which are your local date. A null value means it was not entered. Foods with an openFoodFactsCode use data from Open Food Facts (https://openfoodfacts.org), licensed under the Open Database License (ODbL). Foods with a ciqualCode use data from the Anses Ciqual 2025 table (https://ciqual.anses.fr/), under the Open Licence (Licence Ouverte).',
-      serverIncluded: 'Includes your consent history stored on the server.',
-      serverUnavailable: 'The server could not be reached: the file does not include your consent history. Export again when online to get it.',
+      serverIncluded: 'Includes your consent history and AI Coach usage log stored on the server, plus your conversation with the Coach.',
+      serverUnavailable: 'The server could not be reached: the file does not include your consent history or AI Coach usage log. Export again when online to get it.',
       done: 'File created. Workouts: {{workouts}} · Sets: {{sets}} · Routines: {{routines}} · Diary foods: {{entries}} · Water logs: {{water}} · Habits: {{habits}} · Sleep nights: {{nights}} · Saved meals: {{savedMeals}} · My foods: {{customFoods}} · My recipes: {{recipes}} · Shopping list: {{shopping}} · Meal plan: {{plan}} · Pantry: {{pantry}} · Weight and measurements: {{body}}',
       unavailable: 'This device does not allow sharing files from the app.',
       error: 'The file could not be created. Your data has not changed; please try again.',

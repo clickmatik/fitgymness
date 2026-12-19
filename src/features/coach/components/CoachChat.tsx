@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
@@ -241,7 +241,10 @@ function Conversation() {
   const shareData = useCoachStore((s) => s.shareData);
   const send = useCoachStore((s) => s.send);
   const dismissError = useCoachStore((s) => s.dismissError);
-  const { locale, context, routineRefs } = useCoachContext();
+  const { locale, context, routineRefs, loaded } = useCoachContext();
+  // Opened with ?ask=weekly (e.g. from the week summary): send the weekly report request once the data is ready.
+  const { ask } = useLocalSearchParams<{ ask?: string }>();
+  const askHandled = useRef(false);
   const [draft, setDraft] = useState('');
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -263,6 +266,15 @@ function Conversation() {
     setDraft('');
     await send(lastUser.text, locale, shareData ? context : '', shareData ? routineRefs : {});
   };
+
+  useEffect(() => {
+    if (ask !== 'weekly' || !loaded || askHandled.current) return;
+    askHandled.current = true;
+    router.setParams({ ask: undefined });
+    void submit(t('coach.weekly.prompt'));
+    // submit reads the latest state; run only when the request or readiness changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask, loaded]);
 
   const suggestions = [t('coach.suggestion1'), t('coach.suggestion2'), t('coach.suggestion3')];
   const quotaError = error === 'quotaDaily' || error === 'quotaMonthly';
@@ -286,6 +298,7 @@ function Conversation() {
               {suggestions.map((s) => (
                 <Chip key={s} label={s} onPress={() => void submit(s)} />
               ))}
+              <Chip label={t('coach.weekly.chip')} icon="calendar-outline" accessibilityLabel={t('coach.weekly.chipA11y')} onPress={() => void submit(t('coach.weekly.prompt'))} />
             </View>
             <Card style={{ gap: spacing.sm }}>
               <ShareDataRow />
@@ -323,6 +336,11 @@ function Conversation() {
         </AppText>
       </ScrollView>
       <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.surfaceElevated }}>
+        {messages.length > 0 && !sending ? (
+          <View style={{ flexDirection: 'row' }}>
+            <Chip label={t('coach.weekly.chip')} icon="calendar-outline" accessibilityLabel={t('coach.weekly.chipA11y')} onPress={() => void submit(t('coach.weekly.prompt'))} />
+          </View>
+        ) : null}
         {remaining ? (
           <AppText variant="caption" tone="secondary">
             {t('coach.remaining', { today: remaining.today, month: remaining.month })}

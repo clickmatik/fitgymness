@@ -255,6 +255,7 @@ d('sync against PostgREST + RLS', () => {
     expect(records.accountCreatedAt).toBe('2026-12-01T09:00:00.000Z');
     expect(records.consents.map((c) => [c.consent_type, c.granted])).toEqual([['health_data_processing', true]]);
     expect(records.consents[0]?.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(records.aiUsage).toEqual([]);
     const offline = await fetchServerRecords({ from: () => { throw new Error('network down'); } } as unknown as Parameters<typeof fetchServerRecords>[0], null);
     expect(offline).toEqual({ status: 'unavailable' });
   });

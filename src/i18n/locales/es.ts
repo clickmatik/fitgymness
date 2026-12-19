@@ -1030,6 +1030,7 @@ const es: TranslationShape = {
     },
   },
   weekSummary: {
+    askCoach: 'Comentar mi semana con el Coach',
     title: 'Resumen de la semana',
     open: 'Ver resumen de la semana',
     thisWeek: 'Esta semana',
@@ -1588,6 +1589,11 @@ const es: TranslationShape = {
     retry: 'Reintentar',
     seePro: 'Ver Pro',
     menu: 'Opciones del coach',
+    weekly: {
+      chip: 'Informe de mi semana',
+      chipA11y: 'Pedir al coach el informe de tu semana',
+      prompt: 'Hazme el informe de mi semana: qué ha ido bien, qué puedo mejorar y un objetivo concreto para la semana que viene.',
+    },
     proposal: {
       label: 'Rutina propuesta: {{name}}',
       simulated: 'Propuesta simulada: ejemplo fijo, no elegido para ti',
@@ -1979,8 +1985,8 @@ const es: TranslationShape = {
       buttonHint: 'Crea el archivo y abre las opciones para guardarlo o compartirlo.',
       shareTitle: 'Tus datos de Fitgymness',
       fileAbout: 'Exportación de tus datos personales de Fitgymness desde este dispositivo. Pesos en kilogramos, cantidades en gramos, agua en mililitros, energía en kcal, tiempos en segundos y fechas en UTC (ISO 8601), salvo las fechas del diario y del agua, que son tu fecha local. Un valor null significa que no se anotó. Los alimentos con openFoodFactsCode usan datos de Open Food Facts (https://openfoodfacts.org), con licencia Open Database License (ODbL). Los alimentos con ciqualCode usan datos de la tabla Ciqual 2025 de Anses (https://ciqual.anses.fr/), con licencia abierta (Licence Ouverte).',
-      serverIncluded: 'Incluye tu historial de consentimientos guardado en el servidor.',
-      serverUnavailable: 'No se pudo contactar con el servidor: el archivo no incluye tu historial de consentimientos. Vuelve a exportar con conexión para tenerlo.',
+      serverIncluded: 'Incluye tu historial de consentimientos y el registro de uso del Coach IA guardados en el servidor, además de tu conversación con el Coach.',
+      serverUnavailable: 'No se pudo contactar con el servidor: el archivo no incluye tu historial de consentimientos ni el registro de uso del Coach IA. Vuelve a exportar con conexión para tenerlo.',
       done: 'Archivo creado. Entrenamientos: {{workouts}} · Series: {{sets}} · Rutinas: {{routines}} · Alimentos del diario: {{entries}} · Registros de agua: {{water}} · Hábitos: {{habits}} · Noches de sueño: {{nights}} · Comidas guardadas: {{savedMeals}} · Mis alimentos: {{customFoods}} · Mis recetas: {{recipes}} · Lista de la compra: {{shopping}} · Plan de comidas: {{plan}} · Despensa: {{pantry}} · Peso y medidas: {{body}}',
       unavailable: 'Este dispositivo no permite compartir archivos desde la app.',
       error: 'No se pudo crear el archivo. Tus datos no han cambiado; inténtalo de nuevo.',

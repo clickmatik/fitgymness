@@ -41,6 +41,8 @@ export interface CoachContextInput {
   /** Wellbeing mode hides numbers about food; the coach then gets no nutrition numbers either. */
   wellbeingMode: boolean;
   week: WeekSummary | null;
+  /** The previous Monday–Sunday week, for comparisons (weekly report). */
+  lastWeek?: WeekSummary | null;
   /** Most recent first. */
   recentWorkouts: readonly CoachRecentWorkout[];
   /** Saved routines with their references (see assignRoutineRefs). */
@@ -63,6 +65,7 @@ const LABELS = {
     allergens: 'Alergias o intolerancias',
     wellbeing: 'Modo bienestar activo: no habla de calorías ni de números de comida',
     week: 'Esta semana (lunes a hoy)',
+    lastWeek: 'Semana pasada (completa)',
     workouts: 'entrenos',
     sets: 'series',
     min: 'min',
@@ -94,6 +97,7 @@ const LABELS = {
     allergens: 'Allergies or intolerances',
     wellbeing: 'Wellbeing mode on: no talk of calories or food numbers',
     week: 'This week (Monday to today)',
+    lastWeek: 'Last week (full)',
     workouts: 'workouts',
     sets: 'sets',
     min: 'min',
@@ -119,6 +123,17 @@ const clean = (s: string, max: number) => {
 
 const hours = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')} min`;
 
+/** One week in a line (only what was logged); null when nothing was logged. */
+function weekLine(L: (typeof LABELS)[keyof typeof LABELS], w: WeekSummary | null): string | null {
+  if (!w || w.empty) return null;
+  const parts = [`${w.workouts.count} ${L.workouts} (${w.workouts.sets} ${L.sets}, ${w.workouts.minutes} ${L.min})`];
+  if (w.nutrition.daysLogged > 0) parts.push(`${w.nutrition.daysLogged} ${L.diaryDays}`);
+  if (w.water.daysLogged > 0) parts.push(`${w.water.daysLogged} ${L.waterDays}${w.water.averageMl != null ? ` (${L.waterAvg} ${w.water.averageMl} ml)` : ''}`);
+  if (w.habits.active > 0) parts.push(`${w.habits.done}/${w.habits.planned} ${L.habits}`);
+  if (w.sleep.nights > 0) parts.push(`${w.sleep.nights} ${L.sleep}${w.sleep.averageMinutes != null ? ` (${L.sleepAvg} ${hours(w.sleep.averageMinutes)})` : ''}`);
+  return parts.join('; ');
+}
+
 /** Builds the summary text. Lines with unknown values are omitted. Capped at COACH_CONTEXT_MAX_CHARS. */
 export function buildCoachContext(input: CoachContextInput): string {
   const L = LABELS[input.locale];
@@ -136,15 +151,11 @@ export function buildCoachContext(input: CoachContextInput): string {
   if (p.allergens.length) lines.push(`${L.allergens}: ${p.allergens.join(', ')}`);
   if (input.wellbeingMode) lines.push(L.wellbeing);
 
-  const w = input.week;
-  if (w && !w.empty) {
-    const parts = [`${w.workouts.count} ${L.workouts} (${w.workouts.sets} ${L.sets}, ${w.workouts.minutes} ${L.min})`];
-    if (w.nutrition.daysLogged > 0) parts.push(`${w.nutrition.daysLogged} ${L.diaryDays}`);
-    if (w.water.daysLogged > 0) parts.push(`${w.water.daysLogged} ${L.waterDays}${w.water.averageMl != null ? ` (${L.waterAvg} ${w.water.averageMl} ml)` : ''}`);
-    if (w.habits.active > 0) parts.push(`${w.habits.done}/${w.habits.planned} ${L.habits}`);
-    if (w.sleep.nights > 0) parts.push(`${w.sleep.nights} ${L.sleep}${w.sleep.averageMinutes != null ? ` (${L.sleepAvg} ${hours(w.sleep.averageMinutes)})` : ''}`);
-    lines.push(`${L.week}: ${parts.join('; ')}`);
-  }
+  const thisWeek = weekLine(L, input.week);
+  if (thisWeek) lines.push(`${L.week}: ${thisWeek}`);
+  // Wellbeing mode: no week-to-week comparisons (same rule as the week summary screen).
+  const lastWeek = input.wellbeingMode ? null : weekLine(L, input.lastWeek ?? null);
+  if (lastWeek) lines.push(`${L.lastWeek}: ${lastWeek}`);
 
   const routines = (input.routines ?? []).slice(0, COACH_CONTEXT_MAX_ROUTINES);
   if (routines.length) {

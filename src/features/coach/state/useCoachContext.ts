@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { localDateKey } from '@/features/nutrition/domain/dates';
+import { addDays, localDateKey } from '@/features/nutrition/domain/dates';
 import { weekStartOf } from '@/features/nutrition/domain/mealPlan';
 import { ageOn } from '@/features/onboarding/domain/profile';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
@@ -46,11 +46,13 @@ function useFullRoutines(): Routine[] {
  * The data summary the coach would receive right now, built from local data, plus what each
  * routine reference in it (R1…) stands for.
  */
-export function useCoachContext(): { locale: 'es' | 'en'; context: string; routineRefs: Record<string, ProposalTarget> } {
+export function useCoachContext(): { locale: 'es' | 'en'; context: string; routineRefs: Record<string, ProposalTarget>; loaded: boolean } {
   const { i18n } = useTranslation();
   const locale: 'es' | 'en' = i18n.language?.startsWith('en') ? 'en' : 'es';
   const today = localDateKey(new Date());
-  const { summary } = useWeekSummary(weekStartOf(today));
+  const weekStart = weekStartOf(today);
+  const { summary, loaded: thisLoaded } = useWeekSummary(weekStart);
+  const { summary: lastWeek, loaded: lastLoaded } = useWeekSummary(addDays(weekStart, -7));
   const preferences = useProfileStore((s) => s.preferences);
   const birthDate = useProfileStore((s) => s.birthDate);
   const wellbeingMode = useSettingsStore((s) => s.wellbeingMode);
@@ -66,6 +68,7 @@ export function useCoachContext(): { locale: 'es' | 'en'; context: string; routi
       preferences,
       wellbeingMode,
       week: summary,
+      lastWeek,
       recentWorkouts: history,
       routines: withRefs.map((r) => ({
         ref: r.ref,
@@ -76,6 +79,6 @@ export function useCoachContext(): { locale: 'es' | 'en'; context: string; routi
     });
     const routineRefs: Record<string, ProposalTarget> = {};
     for (const r of withRefs) routineRefs[r.ref] = { routineId: r.id, name: r.name };
-    return { locale, context, routineRefs };
-  }, [locale, today, birthDate, preferences, wellbeingMode, summary, history, routines]);
+    return { locale, context, routineRefs, loaded: thisLoaded && lastLoaded };
+  }, [locale, today, birthDate, preferences, wellbeingMode, summary, lastWeek, history, routines, thisLoaded, lastLoaded]);
 }

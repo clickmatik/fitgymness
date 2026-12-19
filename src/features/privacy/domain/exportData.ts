@@ -278,11 +278,22 @@ export interface ConsentRow {
   created_at: string;
 }
 
+/** One AI coach message as recorded on the server for quotas (no text is ever stored there). */
+export interface AiUsageRow {
+  feature: string;
+  status: string;
+  simulated: boolean;
+  model: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  created_at: string;
+}
+
 /** Records that only exist on the server for a signed-in user. */
 export type ServerRecordsInput =
   | { status: 'notSignedIn' }
   | { status: 'unavailable' }
-  | { status: 'included'; accountCreatedAt: string | null; consents: ConsentRow[] };
+  | { status: 'included'; accountCreatedAt: string | null; consents: ConsentRow[]; aiUsage?: AiUsageRow[] };
 
 export type ExportedServerRecords =
   | { status: 'notSignedIn' | 'unavailable' }
@@ -290,6 +301,8 @@ export type ExportedServerRecords =
       status: 'included';
       accountCreatedAt: string | null;
       consents: { type: string; granted: boolean; documentVersion: string; recordedAt: string }[];
+      /** AI coach usage ledger: one entry per message sent (the conversation itself is in `coach`). */
+      aiUsage: { feature: string; status: string; simulated: boolean; model: string | null; inputTokens: number | null; outputTokens: number | null; recordedAt: string }[];
     };
 
 export interface ExportInput {
@@ -305,6 +318,8 @@ export interface ExportInput {
   rows: ExportRows;
   /** Server-only records (consent history, account creation); omitted = not attempted. */
   serverRecords?: ServerRecordsInput;
+  /** AI coach data kept on this device (conversation, consent date); omitted = none. */
+  coach?: Record<string, unknown>;
   /** Catalog name for an exercise id in the user's language, or null if unknown. */
   exerciseName: (exerciseId: string) => string | null;
 }
@@ -336,6 +351,8 @@ export interface FitgymnessExport {
    * "unavailable" (signed in but the server could not be reached: export again online).
    */
   serverRecords: ExportedServerRecords;
+  /** AI coach conversation and settings stored only on this device. */
+  coach: Record<string, unknown>;
   profile: Record<string, unknown>;
   settings: Record<string, unknown>;
   nutritionGoals: Record<string, unknown>;
@@ -705,6 +722,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     about: input.about,
     account: input.account,
     serverRecords: exportServerRecords(input.serverRecords ?? (input.account ? { status: 'unavailable' } : { status: 'notSignedIn' })),
+    coach: input.coach ?? {},
     profile: input.profile,
     settings: input.settings,
     nutritionGoals: input.nutritionGoals,
@@ -734,6 +752,9 @@ function exportServerRecords(records: ServerRecordsInput): ExportedServerRecords
     consents: [...records.consents]
       .sort((a, b) => byText(a.created_at, b.created_at) || byText(a.consent_type, b.consent_type))
       .map((c) => ({ type: c.consent_type, granted: c.granted, documentVersion: c.document_version, recordedAt: c.created_at })),
+    aiUsage: [...(records.aiUsage ?? [])]
+      .sort((a, b) => byText(a.created_at, b.created_at))
+      .map((u) => ({ feature: u.feature, status: u.status, simulated: u.simulated, model: u.model, inputTokens: u.input_tokens, outputTokens: u.output_tokens, recordedAt: u.created_at })),
   };
 }
 

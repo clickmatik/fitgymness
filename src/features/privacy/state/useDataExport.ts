@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { getDb } from '@/db/client';
 import { useAuthStore } from '@/features/auth/state/authStore';
+import { useCoachStore } from '@/features/coach/state/coachStore';
 import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
 import { localDateKey } from '@/features/nutrition/domain/dates';
 import { useNutritionGoalsStore } from '@/features/nutrition/state/nutritionGoalsStore';
@@ -84,6 +85,7 @@ export function useDataExport() {
         nutritionGoals: pickPlainData(useNutritionGoalsStore.getState(), ['inputs', 'screening', 'targets']),
         rows,
         serverRecords,
+        coach: pickPlainData(useCoachStore.getState(), ['consentAt', 'shareData', 'messages']),
         exerciseName: (id) => {
           const exercise = getExercise(id);
           return exercise ? exerciseName(exercise, i18n.language) : null;

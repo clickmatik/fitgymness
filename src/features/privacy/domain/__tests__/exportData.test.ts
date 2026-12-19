@@ -254,7 +254,12 @@ describe('pickPlainData', () => {
             { consent_type: 'health_data_processing', granted: false, document_version: 'draft-2026-12', created_at: '2026-12-10T10:00:00.000Z' },
             { consent_type: 'health_data_processing', granted: true, document_version: 'draft-2026-12', created_at: '2026-12-01T09:00:01.000Z' },
           ],
+          aiUsage: [
+            { feature: 'coach', status: 'ok', simulated: false, model: 'claude-sonnet-5-5', input_tokens: 900, output_tokens: 120, created_at: '2026-12-19T10:00:00.000Z' },
+            { feature: 'coach', status: 'ok', simulated: true, model: 'mock', input_tokens: null, output_tokens: null, created_at: '2026-12-18T10:00:00.000Z' },
+          ],
         },
+        coach: { consentAt: '2026-12-18T09:00:00.000Z', messages: [{ role: 'user', text: 'hola' }] },
       }),
     );
     expect(included.serverRecords).toEqual({
@@ -264,7 +269,13 @@ describe('pickPlainData', () => {
         { type: 'health_data_processing', granted: true, documentVersion: 'draft-2026-12', recordedAt: '2026-12-01T09:00:01.000Z' },
         { type: 'health_data_processing', granted: false, documentVersion: 'draft-2026-12', recordedAt: '2026-12-10T10:00:00.000Z' },
       ],
+      aiUsage: [
+        { feature: 'coach', status: 'ok', simulated: true, model: 'mock', inputTokens: null, outputTokens: null, recordedAt: '2026-12-18T10:00:00.000Z' },
+        { feature: 'coach', status: 'ok', simulated: false, model: 'claude-sonnet-5-5', inputTokens: 900, outputTokens: 120, recordedAt: '2026-12-19T10:00:00.000Z' },
+      ],
     });
+    expect(included.coach).toEqual({ consentAt: '2026-12-18T09:00:00.000Z', messages: [{ role: 'user', text: 'hola' }] });
+    expect(buildExport(input()).coach).toEqual({});
     expect(summarizeExport(included).serverRecords).toBe('included');
     expect(buildExport(input({ serverRecords: { status: 'unavailable' } })).serverRecords).toEqual({ status: 'unavailable' });
     expect(buildExport(input({ account: null })).serverRecords).toEqual({ status: 'notSignedIn' });

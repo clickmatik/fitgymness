@@ -244,3 +244,15 @@ describe('changes to saved routines', () => {
     expect(proposalMemory(p, 'rejected', { routineId: 'r1', name: 'Pierna' })).toContain('user rejected the changes');
   });
 });
+
+describe('weekly report context', () => {
+  it('adds last week for comparisons and leaves out empty weeks', () => {
+    const lastWeek: WeekSummary = { ...week, weekStart: '2026-12-07', weekEnd: '2026-12-13', daysSoFar: 7, workouts: { count: 3, sets: 45, minutes: 170 } };
+    const text = buildCoachContext({ ...base, lastWeek });
+    expect(text).toContain('Semana pasada (completa): 3 entrenos (45 series, 170 min)');
+    expect(text.indexOf('Esta semana')).toBeLessThan(text.indexOf('Semana pasada'));
+    expect(buildCoachContext({ ...base, lastWeek: { ...lastWeek, empty: true } })).not.toContain('Semana pasada');
+    expect(buildCoachContext({ ...base, locale: 'en', lastWeek })).toContain('Last week (full): 3 workouts');
+    expect(buildCoachContext({ ...base, wellbeingMode: true, lastWeek })).not.toContain('Semana pasada');
+  });
+});

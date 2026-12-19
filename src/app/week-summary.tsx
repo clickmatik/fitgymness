@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, FeatureRow, IconButton, StackScreen } from '@/components/ui';
+import { AppText, Button, Card, FeatureRow, IconButton, StackScreen } from '@/components/ui';
 import { weekStartKey } from '@/features/habits/domain/habits';
 import { formatLitres } from '@/features/hydration/components/format';
 import { addDays, dateFromKey, localDateKey } from '@/features/nutrition/domain/dates';
@@ -153,6 +153,10 @@ export default function WeekSummaryScreen() {
             </View>
           ))}
         </Card>
+      ) : null}
+
+      {summary && !summary.empty && weekStart === thisWeek ? (
+        <Button label={t('weekSummary.askCoach')} icon="sparkles-outline" variant="secondary" onPress={() => router.push({ pathname: '/coach', params: { ask: 'weekly' } })} />
       ) : null}
 
       <AppText variant="caption" tone="secondary">

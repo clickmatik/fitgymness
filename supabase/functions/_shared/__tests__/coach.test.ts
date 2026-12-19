@@ -166,3 +166,11 @@ describe('routine proposals', () => {
     expect(p.name).toContain('simulados');
   });
 });
+
+describe('weekly report rules', () => {
+  it('tells the coach how to write a weekly report without treating missing logs as failures', () => {
+    expect(coachSystemPrompt('es')).toContain('informe de su semana');
+    expect(coachSystemPrompt('es')).toContain('Un día sin registro no es un fallo');
+    expect(coachSystemPrompt('en')).toContain('A day without logs is not a failure');
+  });
+});
