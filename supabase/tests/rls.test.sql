@@ -1432,6 +1432,204 @@ begin
   perform set_config('role', 'postgres', true);
 end $$;
 
+-- 9zd. Social: own profile only, unique handle, friend requests by exact handle, blocks hide
+-- everything (and are never revealed), opt-in sharing with whitelisted payloads, one support
+-- per user per event, write-only reports, anon locked out.
+insert into auth.users (id, email) values ('33333333-3333-3333-3333-333333333333', 'carol@example.test');
+create function pg_temp.sub(uid text) returns void language plpgsql as $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claim.sub', uid, true);
+end $$;
+do $$
+declare
+  a constant text := '11111111-1111-1111-1111-111111111111';
+  b constant text := '22222222-2222-2222-2222-222222222222';
+  c constant text := '33333333-3333-3333-3333-333333333333';
+  r text;
+  fid uuid;
+  ev uuid;
+  n integer;
+begin
+  -- anon
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    perform public.social_send_request('bob_lifts');
+    raise exception 'FAILED: anon could call social functions';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot call social functions';
+  end;
+  begin
+    perform count(*) from public.social_profiles;
+    raise exception 'FAILED: anon could read social_profiles';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot read social profiles';
+  end;
+
+  -- profiles
+  perform pg_temp.sub(a);
+  if public.social_send_request('bob_lifts') <> 'no_profile' then raise exception 'FAILED: request without a profile'; end if;
+  raise notice 'ok - a social profile is needed before sending requests';
+  insert into public.social_profiles (handle, display_name) values ('alice_fit', 'Alice');
+  begin
+    insert into public.social_profiles (user_id, handle) values (b::uuid, 'fake_bob');
+    raise exception 'FAILED: alice created a profile for bob';
+  exception when insufficient_privilege then
+    raise notice 'ok - cannot create a social profile for someone else';
+  end;
+  begin
+    update public.social_profiles set handle = 'Bad Handle!' where user_id = a::uuid;
+    raise exception 'FAILED: invalid handle accepted';
+  exception when check_violation then
+    raise notice 'ok - handle format enforced';
+  end;
+  perform pg_temp.sub(b);
+  insert into public.social_profiles (handle, display_name, share_activity) values ('bob_lifts', 'Bob', true);
+  begin
+    insert into public.social_profiles (handle) values ('alice_fit');
+    raise exception 'FAILED: duplicate handle accepted';
+  exception when unique_violation then
+    raise notice 'ok - handles are unique';
+  end;
+  if (select count(*) from public.social_profiles) <> 1 then raise exception 'FAILED: bob sees other social profiles'; end if;
+  raise notice 'ok - social profiles are not browsable';
+  perform pg_temp.sub(c);
+  insert into public.social_profiles (handle, display_name, share_activity) values ('carol_runs', 'Carol', true);
+
+  -- requests
+  perform pg_temp.sub(a);
+  if public.social_send_request('nobody_here') <> 'not_found' then raise exception 'FAILED: unknown handle'; end if;
+  if public.social_send_request('alice_fit') <> 'self' then raise exception 'FAILED: self request'; end if;
+  if public.social_send_request(' BOB_lifts ') <> 'sent' then raise exception 'FAILED: request to bob'; end if;
+  if public.social_send_request('bob_lifts') <> 'already' then raise exception 'FAILED: duplicate request'; end if;
+  raise notice 'ok - friend request by exact handle, once';
+  begin
+    insert into public.friendships (requester_id, addressee_id, status) values (a::uuid, c::uuid, 'accepted');
+    raise exception 'FAILED: client wrote a friendship directly';
+  exception when insufficient_privilege then
+    raise notice 'ok - friendships only change through the functions';
+  end;
+  select friendship_id into fid from public.social_connections() where state = 'outgoing';
+  if public.social_respond_request(fid, true) <> 'not_found' then raise exception 'FAILED: requester accepted own request'; end if;
+  raise notice 'ok - only the addressee can accept';
+  perform pg_temp.sub(c);
+  if (select count(*) from public.social_connections()) <> 0 or (select count(*) from public.friendships) <> 0 then
+    raise exception 'FAILED: carol sees other people''s requests';
+  end if;
+  raise notice 'ok - outsiders cannot see requests';
+  perform pg_temp.sub(b);
+  select friendship_id into fid from public.social_connections() where state = 'incoming' and handle = 'alice_fit';
+  if fid is null then raise exception 'FAILED: bob does not see the incoming request'; end if;
+  if public.social_respond_request(fid, true) <> 'accepted' then raise exception 'FAILED: bob accept'; end if;
+  perform pg_temp.sub(a);
+  if (select state from public.social_connections() where handle = 'bob_lifts') <> 'friend' then raise exception 'FAILED: not friends'; end if;
+  raise notice 'ok - accepted request makes both friends';
+  -- crossed requests auto-accept
+  perform pg_temp.sub(c);
+  if public.social_send_request('alice_fit') <> 'sent' then raise exception 'FAILED: carol request'; end if;
+  perform pg_temp.sub(a);
+  if public.social_send_request('carol_runs') <> 'accepted' then raise exception 'FAILED: crossed request should accept'; end if;
+  raise notice 'ok - crossed requests become a friendship';
+
+  -- sharing
+  perform pg_temp.sub(a);
+  if public.social_share_activity('workout:w1', 'workout', '{"name":"Push","sets":12}', now()) <> 'sharing_off' then
+    raise exception 'FAILED: shared while sharing is off';
+  end if;
+  raise notice 'ok - sharing is off by default';
+  begin
+    insert into public.activity_events (user_id, source_key, kind, payload, occurred_at) values (a::uuid, 'x:1', 'workout', '{}', now());
+    raise exception 'FAILED: client inserted an activity event directly';
+  exception when insufficient_privilege then
+    raise notice 'ok - activity only shared through the function';
+  end;
+  perform pg_temp.sub(b);
+  if public.social_share_activity('workout:b1', 'workout', '{"name":"Legs","bodyweightKg":80}', now()) <> 'invalid' then
+    raise exception 'FAILED: body weight accepted in a shared payload';
+  end if;
+  if public.social_share_activity('record:b1', 'record', '{"exerciseId":"squat","weightKg":120,"calories":300}', now()) <> 'invalid' then
+    raise exception 'FAILED: calories accepted in a shared payload';
+  end if;
+  if public.social_share_activity('x:b1', 'weight_loss', '{}', now()) <> 'invalid' then raise exception 'FAILED: unknown kind accepted'; end if;
+  raise notice 'ok - payloads are whitelisted (no body weight or calories)';
+  if public.social_share_activity('workout:b1', 'workout', '{"name":"Legs","sets":15,"durationMin":50}', now() - interval '1 hour') <> 'shared' then
+    raise exception 'FAILED: bob share';
+  end if;
+  if public.social_share_activity('workout:b1', 'workout', '{"name":"Legs","sets":15,"durationMin":50}', now()) <> 'duplicate' then
+    raise exception 'FAILED: duplicate share';
+  end if;
+  raise notice 'ok - sharing the same thing twice is idempotent';
+  select id into ev from public.activity_events where source_key = 'workout:b1';
+
+  -- feed + support
+  perform pg_temp.sub(a);
+  if (select count(*) from public.social_feed()) <> 1 then raise exception 'FAILED: alice feed should show bob event'; end if;
+  if (select count(*) from public.activity_events) <> 0 then raise exception 'FAILED: alice reads bob events directly'; end if;
+  raise notice 'ok - friends see shared activity only through the feed';
+  if public.social_support(ev) <> 'supported' then raise exception 'FAILED: support'; end if;
+  if public.social_support(ev) <> 'already' then raise exception 'FAILED: double support'; end if;
+  if (select support_count from public.social_feed() where event_id = ev) <> 1 then raise exception 'FAILED: support count'; end if;
+  raise notice 'ok - one support per user per event';
+  perform pg_temp.sub(b);
+  if public.social_support(ev) <> 'not_allowed' then raise exception 'FAILED: self support'; end if;
+  if (select support_count from public.social_feed() where event_id = ev and mine) <> 1 then raise exception 'FAILED: owner sees count'; end if;
+  raise notice 'ok - owner sees the support count and cannot support themselves';
+  perform pg_temp.sub(c);
+  if (select count(*) from public.social_feed()) <> 0 then raise exception 'FAILED: non-friend sees bob feed'; end if;
+  if public.social_support(ev) <> 'not_allowed' then raise exception 'FAILED: non-friend support'; end if;
+  raise notice 'ok - non-friends see nothing and cannot support';
+  -- turning sharing off hides past events
+  perform pg_temp.sub(b);
+  update public.social_profiles set share_activity = false where user_id = b::uuid;
+  perform pg_temp.sub(a);
+  if (select count(*) from public.social_feed()) <> 0 then raise exception 'FAILED: hidden after sharing off'; end if;
+  raise notice 'ok - turning sharing off hides shared activity';
+  perform pg_temp.sub(b);
+  update public.social_profiles set share_activity = true where user_id = b::uuid;
+
+  -- reports
+  perform pg_temp.sub(a);
+  if public.social_report(c::uuid, null, 'spam', 'test') <> 'reported' then raise exception 'FAILED: report friend'; end if;
+  if public.social_report(a::uuid, null, 'spam') <> 'invalid' then raise exception 'FAILED: self report'; end if;
+  if public.social_report(b::uuid, ev, 'nonsense') <> 'invalid' then raise exception 'FAILED: bad reason'; end if;
+  if public.social_report(c::uuid, ev, 'spam') <> 'invalid' then raise exception 'FAILED: event of another user'; end if;
+  begin
+    perform count(*) from public.reports;
+    raise exception 'FAILED: client read reports';
+  exception when insufficient_privilege then
+    raise notice 'ok - reports are write-only for clients';
+  end;
+
+  -- blocks
+  perform pg_temp.sub(b);
+  perform public.social_block(a::uuid);
+  if (select count(*) from public.friendships) <> 0 then raise exception 'FAILED: block should end the friendship'; end if;
+  perform pg_temp.sub(a);
+  if (select count(*) from public.social_feed() where not mine) <> 0 then raise exception 'FAILED: blocked user sees feed'; end if;
+  if public.social_send_request('bob_lifts') <> 'not_found' then raise exception 'FAILED: block revealed or request allowed'; end if;
+  if public.social_support(ev) <> 'not_allowed' then raise exception 'FAILED: blocked user can support'; end if;
+  if (select count(*) from public.blocks) <> 0 then raise exception 'FAILED: blocked user sees the block'; end if;
+  raise notice 'ok - block ends the friendship, hides everything and is not revealed';
+  perform pg_temp.sub(b);
+  if (select count(*) from public.social_blocked_users()) <> 1 then raise exception 'FAILED: blocker list'; end if;
+  if public.social_send_request('alice_fit') <> 'not_found' then raise exception 'FAILED: blocker can request blocked'; end if;
+  if public.social_report(a::uuid, null, 'harassment') <> 'reported' then raise exception 'FAILED: blocker can report'; end if;
+  perform public.social_unblock(a::uuid);
+  if public.social_send_request('alice_fit') <> 'sent' then raise exception 'FAILED: request after unblock'; end if;
+  perform public.social_remove_friend(a::uuid);
+  if (select count(*) from public.friendships) <> 0 then raise exception 'FAILED: cancel request'; end if;
+  raise notice 'ok - unblock, request and cancel';
+
+  perform set_config('role', 'postgres', true);
+  select count(*) into n from public.reports;
+  if n <> 2 then raise exception 'FAILED: expected 2 reports, got %', n; end if;
+  raise notice 'ok - reports stored for moderation';
+end $$;
+delete from auth.users where id = '33333333-3333-3333-3333-333333333333';
+select pg_temp.check((select count(*) from public.social_profiles) = 2 and (select count(*) from public.reports where reported_user_id = '33333333-3333-3333-3333-333333333333') = 0,
+  'deleting an account removes its social data');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1464,6 +1662,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.subscription_entitlements where user_id = :alice) = 0 and (select count(*) from public.revenuecat_events where user_id = :alice) = 0
   and (select count(*) from public.subscription_entitlements where user_id = :bob) = 1
   and (select count(*) from public.ai_usage_records where user_id = :alice) = 0 and (select count(*) from public.ai_usage_records where user_id = :bob) > 0
+  and (select count(*) from public.social_profiles where user_id = :alice) = 0 and (select count(*) from public.social_profiles where user_id = :bob) = 1
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 
 select 'ALL RLS TESTS PASSED' as result;

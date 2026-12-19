@@ -1,0 +1,208 @@
+/**
+ * Social, first slice (FITGYMNESS_MASTER §5.12): handles, friend states, what can be shared and
+ * how server answers map to messages. Pure TypeScript.
+ *
+ * What is shared is whitelisted here AND on the server (supabase/migrations/20261219000001_social.sql):
+ * never body weight, calories, photos, journal or any other health data.
+ */
+
+export const HANDLE_MIN = 3;
+export const HANDLE_MAX = 20;
+export const DISPLAY_NAME_MAX = 40;
+export const REPORT_NOTE_MAX = 500;
+
+export type HandleError = 'tooShort' | 'tooLong' | 'chars';
+
+/** Lower-cases and trims what the user typed (and drops a leading @). */
+export function normalizeHandle(raw: string): string {
+  return raw.trim().replace(/^@/, '').toLowerCase();
+}
+
+/** Validates a normalized handle: 3–20 of a–z, 0–9 and _. */
+export function handleError(handle: string): HandleError | null {
+  if (handle.length < HANDLE_MIN) return 'tooShort';
+  if (handle.length > HANDLE_MAX) return 'tooLong';
+  if (!/^[a-z0-9_]+$/.test(handle)) return 'chars';
+  return null;
+}
+
+/** Suggests a valid handle from a display name ("Borja G." → "borja_g"), or '' when nothing usable. */
+export function suggestHandle(name: string): string {
+  const base = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, HANDLE_MAX);
+  return base.length >= HANDLE_MIN ? base : '';
+}
+
+export type ConnectionState = 'friend' | 'incoming' | 'outgoing';
+
+export interface SocialProfile {
+  userId: string;
+  handle: string;
+  displayName: string;
+  shareActivity: boolean;
+}
+
+export interface Connection {
+  friendshipId: string;
+  userId: string;
+  handle: string;
+  displayName: string;
+  state: ConnectionState;
+  since: string;
+}
+
+export interface BlockedUser {
+  userId: string;
+  handle: string;
+  displayName: string;
+}
+
+/** Splits the server list into the three groups the screen shows. */
+export function groupConnections(list: readonly Connection[]): { incoming: Connection[]; outgoing: Connection[]; friends: Connection[] } {
+  const byName = (a: Connection, b: Connection) => personName(a).localeCompare(personName(b));
+  return {
+    incoming: list.filter((c) => c.state === 'incoming'),
+    outgoing: list.filter((c) => c.state === 'outgoing'),
+    friends: list.filter((c) => c.state === 'friend').sort(byName),
+  };
+}
+
+/** Name to show for a person: display name, else @handle. */
+export function personName(p: { displayName: string; handle: string }): string {
+  return p.displayName.trim() || (p.handle ? `@${p.handle}` : '');
+}
+
+// --- Sharing --------------------------------------------------------------
+
+export type ActivityKind = 'workout' | 'record' | 'achievement' | 'streak';
+
+export interface WorkoutActivity {
+  name: string;
+  durationMin?: number;
+  exercises?: number;
+  sets?: number;
+}
+export interface RecordActivity {
+  exerciseId: string;
+  weightKg?: number;
+  reps?: number;
+}
+export interface AchievementActivity {
+  achievementId: string;
+}
+export interface StreakActivity {
+  days: number;
+}
+
+export type ActivityPayload = WorkoutActivity | RecordActivity | AchievementActivity | StreakActivity;
+
+export interface ShareRequest {
+  sourceKey: string;
+  kind: ActivityKind;
+  payload: Record<string, string | number>;
+  occurredAt: string;
+}
+
+const NAME_MAX = 60;
+const wholeOrUndefined = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined);
+const compact = (o: Record<string, string | number | undefined>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Record<string, string | number>;
+
+/** A finished workout: name, minutes, exercises and completed sets. Never weights of the person. */
+export function workoutShare(input: { sessionId: string; name: string; startedAt: string; durationSeconds: number | null; exercises: number; sets: number }): ShareRequest {
+  return {
+    sourceKey: `workout:${input.sessionId}`,
+    kind: 'workout',
+    occurredAt: input.startedAt,
+    payload: compact({
+      name: input.name.trim().slice(0, NAME_MAX),
+      durationMin: input.durationSeconds != null && input.durationSeconds >= 60 ? wholeOrUndefined(input.durationSeconds / 60) : undefined,
+      exercises: wholeOrUndefined(input.exercises),
+      sets: wholeOrUndefined(input.sets),
+    }),
+  };
+}
+
+/** An unlocked achievement (shared by id; each device shows it in its own language). */
+export function achievementShare(input: { achievementId: string; unlockedOn: string }): ShareRequest {
+  return {
+    sourceKey: `achievement:${input.achievementId}`,
+    kind: 'achievement',
+    occurredAt: `${input.unlockedOn}T12:00:00.000Z`,
+    payload: { achievementId: input.achievementId },
+  };
+}
+
+/** Reads a feed payload defensively (it comes from the network). */
+export function readPayload(kind: string, payload: unknown): ActivityPayload | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const p = payload as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, NAME_MAX) : undefined);
+  switch (kind) {
+    case 'workout': {
+      const name = str(p.name);
+      return name != null ? { name, durationMin: num(p.durationMin), exercises: num(p.exercises), sets: num(p.sets) } : null;
+    }
+    case 'record': {
+      const exerciseId = str(p.exerciseId);
+      return exerciseId ? { exerciseId, weightKg: num(p.weightKg), reps: num(p.reps) } : null;
+    }
+    case 'achievement': {
+      const achievementId = str(p.achievementId);
+      return achievementId ? { achievementId } : null;
+    }
+    case 'streak': {
+      const days = num(p.days);
+      return days != null ? { days } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+export interface FeedItem {
+  eventId: string;
+  userId: string;
+  handle: string;
+  displayName: string;
+  kind: ActivityKind;
+  payload: ActivityPayload;
+  occurredAt: string;
+  supportCount: number;
+  supportedByMe: boolean;
+  mine: boolean;
+}
+
+/** Optimistic Support toggle on one feed item. */
+export function toggleSupport(items: readonly FeedItem[], eventId: string, on: boolean): FeedItem[] {
+  return items.map((i) =>
+    i.eventId !== eventId || i.mine || i.supportedByMe === on ? i : { ...i, supportedByMe: on, supportCount: Math.max(0, i.supportCount + (on ? 1 : -1)) },
+  );
+}
+
+// --- Server answers -------------------------------------------------------
+
+export type RequestResult = 'sent' | 'accepted' | 'already' | 'not_found' | 'self' | 'no_profile' | 'limit';
+export type ShareResult = 'shared' | 'duplicate' | 'sharing_off' | 'invalid' | 'limit';
+export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'other';
+export const REPORT_REASONS: readonly ReportReason[] = ['spam', 'harassment', 'inappropriate', 'other'];
+
+const REQUEST_RESULTS: readonly RequestResult[] = ['sent', 'accepted', 'already', 'not_found', 'self', 'no_profile', 'limit'];
+const SHARE_RESULTS: readonly ShareResult[] = ['shared', 'duplicate', 'sharing_off', 'invalid', 'limit'];
+
+export function asRequestResult(v: unknown): RequestResult | null {
+  return REQUEST_RESULTS.includes(v as RequestResult) ? (v as RequestResult) : null;
+}
+export function asShareResult(v: unknown): ShareResult | null {
+  return SHARE_RESULTS.includes(v as ShareResult) ? (v as ShareResult) : null;
+}
+
+/** Postgres unique violation on the handle → "handle taken". */
+export function isHandleTaken(code: string | undefined): boolean {
+  return code === '23505';
+}

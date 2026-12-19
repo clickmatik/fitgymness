@@ -1,0 +1,100 @@
+import {
+  achievementShare,
+  asRequestResult,
+  asShareResult,
+  groupConnections,
+  handleError,
+  normalizeHandle,
+  personName,
+  readPayload,
+  suggestHandle,
+  toggleSupport,
+  workoutShare,
+  type Connection,
+  type FeedItem,
+} from '../social';
+
+describe('handles', () => {
+  it('normalizes what the user typed', () => {
+    expect(normalizeHandle('  @Borja_Fit ')).toBe('borja_fit');
+  });
+  it('validates length and characters', () => {
+    expect(handleError('ab')).toBe('tooShort');
+    expect(handleError('a'.repeat(21))).toBe('tooLong');
+    expect(handleError('borja-fit')).toBe('chars');
+    expect(handleError('borjá')).toBe('chars');
+    expect(handleError('borja_fit_99')).toBeNull();
+  });
+  it('suggests a valid handle from a name', () => {
+    expect(suggestHandle('Borja G.')).toBe('borja_g');
+    expect(suggestHandle('Ñandú Peña')).toBe('nandu_pena');
+    expect(suggestHandle('é')).toBe('');
+    expect(handleError(suggestHandle('A really very long display name here'))).toBeNull();
+  });
+});
+
+describe('connections', () => {
+  const c = (id: string, state: Connection['state'], displayName = '', handle = id): Connection => ({ friendshipId: `f${id}`, userId: id, handle, displayName, state, since: '2026-12-19T10:00:00Z' });
+  it('groups and sorts friends by name', () => {
+    const g = groupConnections([c('z', 'friend', 'Zoe'), c('i', 'incoming'), c('a', 'friend', 'Ana'), c('o', 'outgoing')]);
+    expect(g.friends.map((x) => x.userId)).toEqual(['a', 'z']);
+    expect(g.incoming).toHaveLength(1);
+    expect(g.outgoing).toHaveLength(1);
+  });
+  it('falls back to the handle', () => {
+    expect(personName({ displayName: ' ', handle: 'ana' })).toBe('@ana');
+    expect(personName({ displayName: 'Ana', handle: 'ana' })).toBe('Ana');
+  });
+});
+
+describe('sharing payloads', () => {
+  it('shares a workout without any body data', () => {
+    const s = workoutShare({ sessionId: 's1', name: ' Pierna ', startedAt: '2026-12-19T10:00:00Z', durationSeconds: 3010, exercises: 5, sets: 18 });
+    expect(s).toEqual({ sourceKey: 'workout:s1', kind: 'workout', occurredAt: '2026-12-19T10:00:00Z', payload: { name: 'Pierna', durationMin: 50, exercises: 5, sets: 18 } });
+    expect(Object.keys(s.payload).sort()).toEqual(['durationMin', 'exercises', 'name', 'sets']);
+  });
+  it('drops an unknown or under-a-minute duration', () => {
+    expect(workoutShare({ sessionId: 's', name: 'A', startedAt: 'x', durationSeconds: null, exercises: 1, sets: 1 }).payload).not.toHaveProperty('durationMin');
+    expect(workoutShare({ sessionId: 's', name: 'A', startedAt: 'x', durationSeconds: 40, exercises: 1, sets: 1 }).payload).not.toHaveProperty('durationMin');
+  });
+  it('shares an achievement once per id', () => {
+    expect(achievementShare({ achievementId: 'workouts_10', unlockedOn: '2026-12-19' })).toEqual({
+      sourceKey: 'achievement:workouts_10',
+      kind: 'achievement',
+      occurredAt: '2026-12-19T12:00:00.000Z',
+      payload: { achievementId: 'workouts_10' },
+    });
+  });
+  it('reads feed payloads defensively', () => {
+    expect(readPayload('workout', { name: 'Push', sets: 10, bodyweightKg: 80 })).toEqual({ name: 'Push', durationMin: undefined, exercises: undefined, sets: 10 });
+    expect(readPayload('workout', { sets: 1 })).toBeNull();
+    expect(readPayload('achievement', { achievementId: 'x' })).toEqual({ achievementId: 'x' });
+    expect(readPayload('streak', { days: '3' })).toBeNull();
+    expect(readPayload('bodyweight', { kg: 80 })).toBeNull();
+    expect(readPayload('workout', null)).toBeNull();
+  });
+});
+
+describe('support toggle', () => {
+  const item = (over: Partial<FeedItem>): FeedItem => ({
+    eventId: 'e1', userId: 'u', handle: 'h', displayName: '', kind: 'workout', payload: { name: 'A' }, occurredAt: '', supportCount: 2, supportedByMe: false, mine: false, ...over,
+  });
+  it('adds and removes one support', () => {
+    const on = toggleSupport([item({})], 'e1', true);
+    expect(on[0]).toMatchObject({ supportCount: 3, supportedByMe: true });
+    expect(toggleSupport(on, 'e1', true)[0]?.supportCount).toBe(3);
+    expect(toggleSupport(on, 'e1', false)[0]).toMatchObject({ supportCount: 2, supportedByMe: false });
+  });
+  it('never supports your own event', () => {
+    expect(toggleSupport([item({ mine: true })], 'e1', true)[0]?.supportCount).toBe(2);
+  });
+});
+
+describe('server answers', () => {
+  it('accepts only known values', () => {
+    expect(asRequestResult('sent')).toBe('sent');
+    expect(asRequestResult('weird')).toBeNull();
+    expect(asShareResult('duplicate')).toBe('duplicate');
+    expect(asShareResult(null)).toBeNull();
+  });
+});

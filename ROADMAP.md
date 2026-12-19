@@ -4,7 +4,7 @@ Statuses: **Planned** · **In progress** · **Implemented** (code exists, not fu
 Priority: P0 (must, current phase) · P1 (next) · P2 (later).
 Full feature definitions: `FITGYMNESS_MASTER.md`. Session log: `PROGRESS.md`.
 
-_Last updated: 2026-12-19 (session 64)._
+_Last updated: 2026-12-19 (session 65)._
 
 ---
 
@@ -137,8 +137,9 @@ Muscle map ("Músculos por semana": counted sets per muscle × week over 4 / 8 /
 | Free / Pro split (feature list per plan, `canUse`, locked list) | Tested (unit, Session 52). Only not-yet-built features are locked; existing free features (e.g. pantry) stay free until the founder decides | P0 | — | No free user loses an existing feature without a founder decision. |
 | Subscription screen (plans, prices from `src/config/pricing.ts`, renewal note, restore) | Tested (web E2E dark + light, Session 52). Buy / restore disabled and labelled "Pagos aún no activos"; dev-only plan simulator, never in release builds | P0 | RevenueCat | Real purchase + restore on TestFlight. |
 | Server entitlements (`subscription_entitlements` read-own only, `revenuecat_events` server-only idempotency) | Tested (RLS tests, schema check on a fresh DB, Session 52). Migrations `20261218000001` + `20261218000002` (atomic `apply_revenuecat_event`, service role only) written; apply run 50374921875 waiting for founder approval. Webhook Edge Function `revenuecat-webhook`: Implemented (pure logic unit-tested, SQL function RLS-tested, `deno check` clean); not deployed (needs the RevenueCat account) | P0 | RevenueCat account | Webhook writes entitlements; clients can never grant Pro. |
+| Social, first slice — social profile with a unique username (found only by the exact name; nobody can list users), friend requests (send, accept, decline, cancel; crossed requests become a friendship), friends list, opt-in "share my activity" (off by default; turning it off hides everything posted), "Publicar para mis amigos" on the workout and achievement share screens, activity feed (own + friends), Support button "¡Ánimo!" (one per user per event, counter), remove friend, block (ends the friendship, hides everything both ways, never revealed, unblock in Perfil y privacidad), report a person or a post (reason + note, optional block; write-only, reviewed with the service role), delete everything posted, delete the social profile | Tested locally (Session 65): RLS tests 9zd (41 checks), PostgREST API test with the app's own `socialRemote`, domain unit tests, two-user web E2E dark + light against a local PostgREST. Server migration `20261219000001_social.sql` **not yet applied** to the hosted project (founder approval). Not tested on a phone. | P1 | auth, hosted migration | Payloads whitelisted per kind on the device AND the server: never body weight, calories, photos, journal or other health data. Online only (no offline sync). Still Planned: Friendly Rivalry, notifications (push), comments, groups, social data in the JSON export (needed before social goes live), moderation tooling for reports. |
 
-Friends · activity feed · Support button · Friendly Rivalry · notifications · privacy controls · moderation · RevenueCat · subscription management · professional (medical/nutrition) review · security review · beta · store preparation · release — **all Planned**. RevenueCat **Blocked** on founder approval (paid/external account).
+Friendly Rivalry · notifications · moderation tooling · RevenueCat · subscription management · professional (medical/nutrition) review · security review · beta · store preparation · release — **all Planned**. RevenueCat **Blocked** on founder approval (paid/external account).
 
 ## Phase 6 — Expansion
 

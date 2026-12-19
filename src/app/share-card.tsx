@@ -9,6 +9,8 @@ import { addDays, localDateKey } from '@/features/nutrition/domain/dates';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ShareCard, type ShareCardProps } from '@/features/sharing/components/ShareCard';
 import { shareViewAsImage } from '@/features/sharing/data/shareImage';
+import { PublishToFriends } from '@/features/social/components/SocialParts';
+import { achievementShare, workoutShare, type ShareRequest } from '@/features/social/domain/social';
 import { shareFileName, weekShareStats, workoutShareStats, type ShareStat } from '@/features/sharing/domain/shareCards';
 import type { AchievementId } from '@/features/victory/domain/achievements';
 import { useVictory } from '@/features/victory/state/useVictory';
@@ -66,12 +68,14 @@ export default function ShareCardScreen() {
     : undefined;
 
   let card: ShareCardProps | null = null;
+  let publish: ShareRequest | null = null;
   let dateKey = localDateKey(new Date());
   if (kind === 'achievement' && victory) {
     const a = victory.achievements.find((x) => x.id === params.id && x.unlockedOn);
     if (a) {
       const copy = achievementText(a.id as AchievementId, i18n.language);
       dateKey = a.unlockedOn as string;
+      publish = achievementShare({ achievementId: a.id, unlockedOn: dateKey });
       card = { icon: 'trophy', eyebrow: t('share.achievementEyebrow'), title: copy.title, subtitle: `${copy.description} ${fullFmt.format(fromKey(dateKey))}`, stats: [], footnote };
     }
   } else if (kind === 'week' && week.summary) {
@@ -85,6 +89,14 @@ export default function ShareCardScreen() {
     };
   } else if (kind === 'workout' && session) {
     dateKey = localDateKey(new Date(session.startedAt));
+    publish = workoutShare({
+      sessionId: session.id,
+      name: session.name,
+      startedAt: session.startedAt,
+      durationSeconds: session.endedAt ? secondsBetween(session.startedAt, session.endedAt) : null,
+      exercises: session.exercises.length,
+      sets: completedSetCount(session),
+    });
     card = {
       icon: 'barbell',
       eyebrow: t('share.workoutEyebrow'),
@@ -127,6 +139,7 @@ export default function ShareCardScreen() {
           <AppText variant="caption" tone="secondary" align="center">
             {t('share.privacyNote')}
           </AppText>
+          {publish ? <PublishToFriends request={publish} /> : null}
         </>
       ) : (
         <AppText tone="secondary">{t('share.nothing')}</AppText>
