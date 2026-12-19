@@ -464,6 +464,18 @@ export const MIGRATIONS: readonly string[] = [
     updated_at TEXT NOT NULL
   );
   `,
+  // 24: progress photos: metadata only (the image file lives in the app's own folder). Device-only.
+  `
+  CREATE TABLE IF NOT EXISTS progress_photos (
+    id TEXT PRIMARY KEY NOT NULL,
+    taken_on TEXT NOT NULL CHECK (taken_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    pose TEXT NOT NULL DEFAULT 'front' CHECK (pose IN ('front','side','back','other')),
+    file_name TEXT NOT NULL CHECK (length(file_name) BETWEEN 1 AND 80),
+    note TEXT CHECK (note IS NULL OR length(note) <= 200),
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_progress_photos_date ON progress_photos (taken_on);
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

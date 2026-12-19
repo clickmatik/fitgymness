@@ -156,6 +156,14 @@ export interface JournalRow {
   updated_at: string;
 }
 
+export interface PhotoRow {
+  id: string;
+  taken_on: string;
+  pose: string;
+  note: string | null;
+  created_at: string;
+}
+
 export interface SavedMealRow {
   id: string;
   name: string;
@@ -280,6 +288,7 @@ export interface ExportRows {
   mealPlanItems?: MealPlanRow[];
   pantryItems?: PantryRow[];
   journalEntries?: JournalRow[];
+  progressPhotos?: PhotoRow[];
 }
 
 /** A consent decision as stored on the server (audit trail: every change is a new row). */
@@ -443,6 +452,8 @@ export interface FitgymnessExport {
   sleepLog: { id: string; date: string; bedtime: string; wakeTime: string; durationMinutes: number; quality: number | null; createdAt: string; updatedAt: string }[];
   /** Private journal (this device only): mood / energy / stress 1–5 (null = not entered) and the note. */
   journal: { id: string; date: string; mood: number | null; energy: number | null; stress: number | null; note: string | null; createdAt: string; updatedAt: string }[];
+  /** Progress photos on this device: dates, pose and note only. The images stay in the app (not in this file). */
+  progressPhotos: { id: string; date: string; pose: string; note: string | null; createdAt: string }[];
   /** Saved meals and their foods (copies, with the source of their values). Null values were not entered. */
   savedMeals: {
     id: string;
@@ -659,6 +670,10 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     .sort((a, b) => byText(a.entry_date, b.entry_date))
     .map((r) => ({ id: r.id, date: r.entry_date, mood: r.mood, energy: r.energy, stress: r.stress, note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
 
+  const progressPhotos = [...(rows.progressPhotos ?? [])]
+    .sort((a, b) => byText(a.taken_on, b.taken_on) || byText(a.created_at, b.created_at))
+    .map((r) => ({ id: r.id, date: r.taken_on, pose: r.pose, note: r.note, createdAt: r.created_at }));
+
   const itemsByMeal = groupBy(rows.savedMealItems ?? [], (i) => i.saved_meal_id);
   const savedMeals = [...(rows.savedMeals ?? [])]
     .sort((a, b) => byText(a.name, b.name) || byText(a.id, b.id))
@@ -753,6 +768,7 @@ export function buildExport(input: ExportInput): FitgymnessExport {
     habits,
     sleepLog,
     journal,
+    progressPhotos,
     savedMeals,
     customFoods,
     recipes,

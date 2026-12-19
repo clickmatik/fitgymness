@@ -1041,3 +1041,9 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Implemented:** `cookWithPantry` (pure, in `nutrition/domain/pantry.ts`); screen `/cook-with-pantry`; button on the pantry screen; ES/EN texts.
 - **Tested:** typecheck 0, lint 0, `npm test` all pass (new: 1 domain). Web E2E dark + light: two recipes (Tortilla: huevos, patatas; Lentejas: lentejas, cebolla, zanahoria) + pantry (huevos, patatas, lentejas, cebolla) → "Tortilla · Tienes 2 de 2 · Lo tienes todo" first, "Lentejas · Tienes 2 de 3 · Falta: Zanahoria"; 0 console errors.
 
+## Session 64 — 2026-12-19 — Private progress photos
+- **Decision:** device-only like the journal (MASTER §5.8 "private-by-default"): metadata in SQLite (migration 24), image files in the app documents folder via expo-file-system (`photoStorage.ts`; web preview keeps a data URI in localStorage, `photoStorage.web.ts`). Nothing uploaded; the export lists dates/poses/notes, not the images (they stay in the app). Camera permission text in `app.json` now mentions progress photos as well as barcodes.
+- **Implemented:** `features/photos` (domain: poses, note cleaning, grouping, compare pair, two-photo selection; repository; storage; store), `/progress-photos` screen, Progress row, export `progressPhotos`, ES/EN texts. Dependency `expo-image-picker` ~58.0.10.
+- **Tested:** typecheck 0, lint 0, `npm test` all pass (new: 4 domain, 2 repository, export assertion). Web E2E dark + light: two photos chosen through the file picker (pose + note) → thumbnails → compare "Del mismo día" side by side with the note → delete one → reload keeps one; 0 console errors.
+- **Not tested:** camera and file copy on a phone (needs the iPhone; works in Expo Go per the bundled module list).
+

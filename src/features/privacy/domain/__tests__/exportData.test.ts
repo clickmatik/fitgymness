@@ -209,6 +209,9 @@ describe('summarizeExport / serializeExport', () => {
         ],
       },
     ]);
+    expect(buildExport(input({ rows: { ...input().rows, progressPhotos: [{ id: 'ph1', taken_on: '2026-12-19', pose: 'front', note: null, created_at: T }] } })).progressPhotos).toEqual([
+      { id: 'ph1', date: '2026-12-19', pose: 'front', note: null, createdAt: T },
+    ]);
     expect(buildExport(input()).journal).toEqual([{ id: 'j1', date: '2026-12-15', mood: 4, energy: null, stress: 2, note: 'Buen entreno', createdAt: T, updatedAt: T }]);
     expect(buildExport(input()).sleepLog).toEqual([
       { id: 's0', date: '2026-12-14', bedtime: '00:30', wakeTime: '08:00', durationMinutes: 450, quality: null, createdAt: T, updatedAt: T },

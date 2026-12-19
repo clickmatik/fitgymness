@@ -1,6 +1,6 @@
 import type { Db } from '@/db/types';
 
-import type { JournalRow, BodyRow, CustomFoodRow, RecipeIngredientRow, RecipeRow, ShoppingRow, MealPlanRow, PantryRow, SavedMealItemRow, SavedMealRow, CustomExerciseRow, DiaryRow, HabitLogRow, HabitRow, SleepRow, WaterRow, ExportRows, FavoriteRow, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
+import type { PhotoRow, JournalRow, BodyRow, CustomFoodRow, RecipeIngredientRow, RecipeRow, ShoppingRow, MealPlanRow, PantryRow, SavedMealItemRow, SavedMealRow, CustomExerciseRow, DiaryRow, HabitLogRow, HabitRow, SleepRow, WaterRow, ExportRows, FavoriteRow, RoutineExerciseRow, RoutineRow, SessionRow, SetRow, WorkoutExerciseRow } from '../domain/exportData';
 
 /** Reads every non-deleted personal record stored on this device, for the data export. */
 export class ExportRepository {
@@ -8,7 +8,7 @@ export class ExportRepository {
 
   async readAll(): Promise<ExportRows> {
     const db = this.db;
-    const [sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems, customFoods, bodyLogs, recipes, recipeIngredients, shoppingItems, mealPlanItems, pantryItems, journalEntries] = await Promise.all([
+    const [sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems, customFoods, bodyLogs, recipes, recipeIngredients, shoppingItems, mealPlanItems, pantryItems, journalEntries, progressPhotos] = await Promise.all([
       db.getAllAsync<SessionRow>(
         `SELECT id, name, status, started_at, ended_at, notes, routine_id, created_at, updated_at
            FROM workout_sessions WHERE deleted_at IS NULL`,
@@ -66,7 +66,8 @@ export class ExportRepository {
       db.getAllAsync<MealPlanRow>(`SELECT id, plan_date, meal, recipe_id, title, servings, created_at, updated_at FROM meal_plan_items WHERE deleted_at IS NULL`, []),
       db.getAllAsync<PantryRow>(`SELECT id, name, amount, unit, location, expires_on, created_at, updated_at FROM pantry_items WHERE deleted_at IS NULL`, []),
       db.getAllAsync<JournalRow>(`SELECT id, entry_date, mood, energy, stress, note, created_at, updated_at FROM journal_entries`, []),
+      db.getAllAsync<PhotoRow>(`SELECT id, taken_on, pose, note, created_at FROM progress_photos`, []),
     ]);
-    return { sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems, customFoods, bodyLogs, recipes, recipeIngredients, shoppingItems, mealPlanItems, pantryItems, journalEntries };
+    return { sessions, workoutExercises, sets, routines, routineExercises, diary, favorites, customExercises, waterLogs, habits, habitLogs, sleepLogs, savedMeals, savedMealItems, customFoods, bodyLogs, recipes, recipeIngredients, shoppingItems, mealPlanItems, pantryItems, journalEntries, progressPhotos };
   }
 }

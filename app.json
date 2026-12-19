@@ -44,9 +44,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Fitgymness usa la cámara solo para leer códigos de barras de alimentos. / Fitgymness uses the camera only to read food barcodes.",
+          "cameraPermission": "Fitgymness usa la cámara para leer códigos de barras de alimentos y para tus fotos de progreso privadas. / Fitgymness uses the camera to read food barcodes and for your private progress photos.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Fitgymness abre tu galería solo cuando eliges una foto de progreso. La foto se guarda en privado dentro de la app. / Fitgymness opens your gallery only when you choose a progress photo. It is kept privately inside the app.",
+          "cameraPermission": "Fitgymness usa la cámara para leer códigos de barras de alimentos y para tus fotos de progreso privadas. / Fitgymness uses the camera to read food barcodes and for your private progress photos.",
+          "microphonePermission": false
         }
       ],
       [
