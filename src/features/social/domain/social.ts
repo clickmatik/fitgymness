@@ -127,6 +127,35 @@ export function workoutShare(input: { sessionId: string; name: string; startedAt
   };
 }
 
+/** A set as the record builder needs it. */
+export interface RecordSetInput {
+  weightKg: number | null;
+  reps: number | null;
+  counted: boolean;
+}
+
+/**
+ * One "record" post per exercise that set a record in a workout (max 5, like Power XP): the
+ * heaviest counted set of that exercise (more reps break ties). Lifted weight only, never body data.
+ */
+export function recordShares(input: { sessionId: string; startedAt: string; records: { exerciseId: string; sets: readonly RecordSetInput[] }[] }): ShareRequest[] {
+  const out: ShareRequest[] = [];
+  for (const r of input.records.slice(0, 5)) {
+    let best: { weightKg: number; reps: number | null } | null = null;
+    for (const set of r.sets) {
+      if (!set.counted || set.weightKg == null || !(set.weightKg > 0)) continue;
+      if (!best || set.weightKg > best.weightKg || (set.weightKg === best.weightKg && (set.reps ?? 0) > (best.reps ?? 0))) best = { weightKg: set.weightKg, reps: set.reps };
+    }
+    out.push({
+      sourceKey: `record:${input.sessionId}:${r.exerciseId}`,
+      kind: 'record',
+      occurredAt: input.startedAt,
+      payload: compact({ exerciseId: r.exerciseId, weightKg: best ? Math.round(best.weightKg * 100) / 100 : undefined, reps: best ? wholeOrUndefined(best.reps) : undefined }),
+    });
+  }
+  return out;
+}
+
 /** An unlocked achievement (shared by id; each device shows it in its own language). */
 export function achievementShare(input: { achievementId: string; unlockedOn: string }): ShareRequest {
   return {
@@ -205,4 +234,23 @@ export function asShareResult(v: unknown): ShareResult | null {
 /** Postgres unique violation on the handle → "handle taken". */
 export function isHandleTaken(code: string | undefined): boolean {
   return code === '23505';
+}
+
+// --- News (in-app, no push) ----------------------------------------------
+
+/** Supports already seen per own post (event id → count), kept on the device. */
+export type SeenSupports = Readonly<Record<string, number>>;
+
+/** New supports on your own posts since you last looked. */
+export function newSupports(feed: readonly FeedItem[], seen: SeenSupports): number {
+  let n = 0;
+  for (const i of feed) if (i.mine) n += Math.max(0, i.supportCount - (seen[i.eventId] ?? 0));
+  return n;
+}
+
+/** Marks every own post's current count as seen. */
+export function seenFromFeed(feed: readonly FeedItem[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const i of feed) if (i.mine) out[i.eventId] = i.supportCount;
+  return out;
 }

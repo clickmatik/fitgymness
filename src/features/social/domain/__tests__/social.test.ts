@@ -5,8 +5,11 @@ import {
   groupConnections,
   handleError,
   normalizeHandle,
+  newSupports,
   personName,
   readPayload,
+  recordShares,
+  seenFromFeed,
   suggestHandle,
   toggleSupport,
   workoutShare,
@@ -96,5 +99,34 @@ describe('server answers', () => {
     expect(asRequestResult('weird')).toBeNull();
     expect(asShareResult('duplicate')).toBe('duplicate');
     expect(asShareResult(null)).toBeNull();
+  });
+});
+
+describe('record posts', () => {
+  it('posts the heaviest counted set per record exercise, max 5', () => {
+    const sets = [
+      { weightKg: 60, reps: 8, counted: true },
+      { weightKg: 70, reps: 3, counted: true },
+      { weightKg: 70, reps: 5, counted: true },
+      { weightKg: 90, reps: 1, counted: false },
+    ];
+    const out = recordShares({ sessionId: 's1', startedAt: '2026-12-19T10:00:00Z', records: [{ exerciseId: 'bench', sets }, { exerciseId: 'plank', sets: [{ weightKg: null, reps: null, counted: true }] }] });
+    expect(out[0]).toEqual({ sourceKey: 'record:s1:bench', kind: 'record', occurredAt: '2026-12-19T10:00:00Z', payload: { exerciseId: 'bench', weightKg: 70, reps: 5 } });
+    expect(out[1]?.payload).toEqual({ exerciseId: 'plank' });
+    const many = Array.from({ length: 7 }, (_, i) => ({ exerciseId: `e${i}`, sets }));
+    expect(recordShares({ sessionId: 's', startedAt: 'x', records: many })).toHaveLength(5);
+  });
+});
+
+describe('news', () => {
+  const own = (eventId: string, supportCount: number, mine = true): FeedItem => ({
+    eventId, userId: 'u', handle: 'h', displayName: '', kind: 'workout', payload: { name: 'A' }, occurredAt: '', supportCount, supportedByMe: false, mine,
+  });
+  it('counts new supports on own posts only', () => {
+    const feed = [own('a', 3), own('b', 1), own('c', 9, false)];
+    expect(newSupports(feed, {})).toBe(4);
+    expect(newSupports(feed, { a: 2 })).toBe(2);
+    expect(newSupports(feed, seenFromFeed(feed))).toBe(0);
+    expect(newSupports([own('a', 1)], { a: 3 })).toBe(0);
   });
 });

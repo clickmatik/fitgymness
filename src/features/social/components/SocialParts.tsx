@@ -8,8 +8,10 @@ import { AppText, Button, Card, EmptyState, IconBadge, IconButton, SkeletonCard,
 import { achievementText } from '@/content/achievements';
 import { useAuthStore } from '@/features/auth/state/authStore';
 import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
+import { useSettingsStore } from '@/features/settings/settingsStore';
 import type { AchievementId } from '@/features/victory/domain/achievements';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { formatWeight, type WeightUnit } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
 
@@ -139,7 +141,8 @@ export function FeedCard({ item }: { item: FeedItem }) {
   const setSupport = useSocialStore((s) => s.setSupport);
   const name = item.mine ? t('social.you') : personName(item);
   const when = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(item.occurredAt));
-  const { line, details, icon } = describe(item, t, i18n.language);
+  const unit = useSettingsStore((s) => s.weightUnit);
+  const { line, details, icon } = describe(item, t, i18n.language, unit);
 
   return (
     <Card style={{ gap: spacing.sm }}>
@@ -186,7 +189,7 @@ export function FeedCard({ item }: { item: FeedItem }) {
   );
 }
 
-function describe(item: FeedItem, t: TFunction, language: string): { line: string; details: string; icon: IconName } {
+function describe(item: FeedItem, t: TFunction, language: string, unit: WeightUnit): { line: string; details: string; icon: IconName } {
   const p = item.payload;
   const k = (key: string) => `social.feed.${key}${item.mine ? 'Mine' : ''}`;
   switch (item.kind) {
@@ -210,7 +213,9 @@ function describe(item: FeedItem, t: TFunction, language: string): { line: strin
     case 'record': {
       const r = p as { exerciseId: string; weightKg?: number; reps?: number };
       const exercise = getExercise(r.exerciseId);
-      return { line: t(k('record'), { exercise: exercise ? exerciseName(exercise, language) : r.exerciseId }), details: '', icon: 'medal-outline' };
+      const weight = r.weightKg != null ? `${formatWeight(r.weightKg, unit, language)} ${unit}` : null;
+      const details = weight ? (r.reps != null ? `${weight} × ${r.reps}` : weight) : '';
+      return { line: t(k('record'), { exercise: exercise ? exerciseName(exercise, language) : r.exerciseId }), details, icon: 'medal-outline' };
     }
     case 'streak':
       return { line: t(k('streak'), { count: (p as { days: number }).days }), details: '', icon: 'flame-outline' };
@@ -221,12 +226,13 @@ function describe(item: FeedItem, t: TFunction, language: string): { line: strin
  * "Post for my friends" under a share preview. Shown only to signed-in users of a build with a
  * server; the server refuses it when the user has no profile or sharing is off.
  */
-export function PublishToFriends({ request }: { request: ShareRequest }) {
+export function PublishToFriends({ request, extra = [] }: { request: ShareRequest; extra?: readonly ShareRequest[] }) {
   const { t } = useTranslation();
   const { spacing } = useTheme();
   const userId = useAuthStore((s) => s.session?.user.id ?? null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ShareOutcome | null>(null);
+  const [extraShared, setExtraShared] = useState(0);
   if (!isSupabaseConfigured || !userId) return null;
 
   const onPublish = async () => {
@@ -234,7 +240,13 @@ export function PublishToFriends({ request }: { request: ShareRequest }) {
     const store = useSocialStore.getState();
     if (store.userId !== userId || store.status !== 'ready') await store.load(userId);
     const outcome = await useSocialStore.getState().share(request);
+    let shared = 0;
+    if (outcome === 'shared' || outcome === 'duplicate') {
+      // Records go with the workout; each is idempotent on the server, so a retry never duplicates.
+      for (const r of extra) if ((await useSocialStore.getState().share(r)) === 'shared') shared += 1;
+    }
     setBusy(false);
+    setExtraShared(shared);
     setResult(outcome);
   };
   const ok = result === 'shared' || result === 'duplicate';
@@ -244,7 +256,7 @@ export function PublishToFriends({ request }: { request: ShareRequest }) {
       <Button label={t('social.publish')} icon="people-outline" variant="secondary" size="lg" loading={busy} disabled={ok} onPress={() => void onPublish()} />
       {result ? (
         <AppText variant="caption" tone={ok ? 'accent' : 'secondary'} align="center" accessibilityLiveRegion="polite">
-          {t(`social.publishResult.${result}`)}
+          {result === 'shared' && extraShared > 0 ? t('social.publishedRecords', { count: extraShared }) : t(`social.publishResult.${result}`)}
         </AppText>
       ) : (
         <AppText variant="caption" tone="tertiary" align="center">

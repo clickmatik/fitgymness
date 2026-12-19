@@ -6,6 +6,7 @@ import { AppText, Card, EmptyState, FeatureRow, ListGroup, SectionHeader, TabScr
 import { exerciseName } from '@/features/exercises/domain/catalog';
 import { useExerciseLookup } from '@/features/exercises/state/customExercisesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { useSocialNews, useSocialSession } from '@/features/social/state/useSocial';
 import { RecordCard } from '@/features/workouts/components/RecordCard';
 import { TrainingStatsSection } from '@/features/workouts/components/TrainingStatsSection';
 import { TrainedExerciseList } from '@/features/workouts/components/TrainedExerciseList';
@@ -94,12 +95,28 @@ export default function ProgressScreen() {
         <FeatureRow icon="water-outline" title={t('hydration.title')} description={t('progress.waterDesc')} onPress={() => router.push('/hydration')} />
         <FeatureRow icon="moon-outline" title={t('sleep.title')} description={t('progress.sleepDesc')} onPress={() => router.push('/sleep')} />
         <FeatureRow icon="body-outline" title={t('body.title')} description={t('progress.bodyDesc')} onPress={() => router.push('/body')} />
-        <FeatureRow icon="people-outline" title={t('social.title')} description={t('progress.socialDesc')} onPress={() => router.push('/social')} />
+        <SocialRow />
         <FeatureRow icon="camera-outline" title={t('photos.title')} description={t('progress.photosDesc')} onPress={() => router.push('/progress-photos')} />
         <FeatureRow icon="book-outline" title={t('journal.title')} description={t('progress.journalDesc')} onPress={() => router.push('/journal')} />
         <FeatureRow icon="leaf-outline" title={t('breathing.title')} description={t('progress.breathingDesc')} onPress={() => router.push('/breathing')} />
       </ListGroup>
 
     </TabScreen>
+  );
+}
+
+/** Friends row with a "new" badge (incoming requests + new cheers), loaded when the tab gains focus. */
+function SocialRow() {
+  const { t } = useTranslation();
+  useSocialSession();
+  const news = useSocialNews();
+  return (
+    <FeatureRow
+      icon="people-outline"
+      title={t('social.title')}
+      description={t('progress.socialDesc')}
+      badge={news.total > 0 ? { kind: 'live', label: t('social.newBadge', { count: news.total }) } : undefined}
+      onPress={() => router.push('/social')}
+    />
   );
 }

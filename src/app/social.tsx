@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, FeatureRow, IconButton, SectionHeader, SegmentedControl, StackScreen, TextField } from '@/components/ui';
 import { FeedCard, ProfileForm, SocialGate } from '@/features/social/components/SocialParts';
-import { groupConnections, normalizeHandle, personName, type Connection } from '@/features/social/domain/social';
+import { groupConnections, normalizeHandle, personName, seenFromFeed, type Connection } from '@/features/social/domain/social';
+import { useSocialSeenStore } from '@/features/social/state/seenStore';
 import { useSocialStore } from '@/features/social/state/socialStore';
-import { useSocialSession } from '@/features/social/state/useSocial';
+import { useSocialNews, useSocialSession } from '@/features/social/state/useSocial';
 import { confirmAsync, notify } from '@/lib/dialogs';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -51,6 +52,14 @@ function SocialHome() {
   const profile = useSocialStore((s) => s.profile);
   const connections = useSocialStore((s) => s.connections);
   const feed = useSocialStore((s) => s.feed);
+  const userId = useSocialStore((s) => s.userId);
+  const markSeen = useSocialSeenStore((s) => s.markSeen);
+  const news = useSocialNews();
+  // What was new when the screen opened stays visible while you are here; it is marked seen at once.
+  const [newSupports] = useState(news.supports);
+  useEffect(() => {
+    if (userId) markSeen(userId, seenFromFeed(feed));
+  }, [userId, feed, markSeen]);
   const [tab, setTab] = useState<Tab>('feed');
   const groups = groupConnections(connections);
   if (!profile) return null;
@@ -63,6 +72,12 @@ function SocialHome() {
         description={`${profile.shareActivity ? t('social.sharingOn') : t('social.sharingOff')} · ${t('social.editProfile')}`}
         onPress={() => router.push('/social-profile')}
       />
+      {newSupports > 0 ? (
+        <Card variant="accent" style={{ gap: spacing.xs }} accessibilityLiveRegion="polite">
+          <AppText variant="bodyStrong">{t('social.news')}</AppText>
+          <AppText variant="body">{t('social.newSupports', { count: newSupports })}</AppText>
+        </Card>
+      ) : null}
       <AddFriend />
       {groups.incoming.length > 0 ? <Requests title={t('social.incoming')} list={groups.incoming} incoming /> : null}
       {groups.outgoing.length > 0 ? <Requests title={t('social.outgoing')} list={groups.outgoing} /> : null}

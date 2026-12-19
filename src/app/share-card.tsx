@@ -10,12 +10,12 @@ import { useSettingsStore } from '@/features/settings/settingsStore';
 import { ShareCard, type ShareCardProps } from '@/features/sharing/components/ShareCard';
 import { shareViewAsImage } from '@/features/sharing/data/shareImage';
 import { PublishToFriends } from '@/features/social/components/SocialParts';
-import { achievementShare, workoutShare, type ShareRequest } from '@/features/social/domain/social';
+import { achievementShare, recordShares, workoutShare, type ShareRequest } from '@/features/social/domain/social';
 import { shareFileName, weekShareStats, workoutShareStats, type ShareStat } from '@/features/sharing/domain/shareCards';
 import type { AchievementId } from '@/features/victory/domain/achievements';
 import { useVictory } from '@/features/victory/state/useVictory';
 import { useWeekSummary } from '@/features/wellbeing/state/useWeekSummary';
-import { completedSetCount, sessionVolumeKg } from '@/features/workouts/domain/calculations';
+import { completedSetCount, isCountedSet, sessionVolumeKg } from '@/features/workouts/domain/calculations';
 import type { WorkoutSession } from '@/features/workouts/domain/types';
 import { getWorkoutRepository, useWorkoutStore } from '@/features/workouts/state/workoutStore';
 import { notify } from '@/lib/dialogs';
@@ -69,6 +69,7 @@ export default function ShareCardScreen() {
 
   let card: ShareCardProps | null = null;
   let publish: ShareRequest | null = null;
+  let publishExtra: ShareRequest[] = [];
   let dateKey = localDateKey(new Date());
   if (kind === 'achievement' && victory) {
     const a = victory.achievements.find((x) => x.id === params.id && x.unlockedOn);
@@ -96,6 +97,15 @@ export default function ShareCardScreen() {
       durationSeconds: session.endedAt ? secondsBetween(session.startedAt, session.endedAt) : null,
       exercises: session.exercises.length,
       sets: completedSetCount(session),
+    });
+    const recordIds = [...new Set((victory?.events ?? []).filter((e) => e.source === 'record' && e.sessionId === session.id && e.exerciseId).map((e) => e.exerciseId as string))];
+    publishExtra = recordShares({
+      sessionId: session.id,
+      startedAt: session.startedAt,
+      records: recordIds.map((exerciseId) => ({
+        exerciseId,
+        sets: session.exercises.filter((x) => x.exerciseId === exerciseId).flatMap((x) => x.sets.map((set) => ({ weightKg: set.weightKg, reps: set.reps, counted: isCountedSet(set) }))),
+      })),
     });
     card = {
       icon: 'barbell',
@@ -139,7 +149,7 @@ export default function ShareCardScreen() {
           <AppText variant="caption" tone="secondary" align="center">
             {t('share.privacyNote')}
           </AppText>
-          {publish ? <PublishToFriends request={publish} /> : null}
+          {publish ? <PublishToFriends request={publish} extra={publishExtra} /> : null}
         </>
       ) : (
         <AppText tone="secondary">{t('share.nothing')}</AppText>
