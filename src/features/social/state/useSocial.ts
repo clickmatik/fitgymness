@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { useAuthStore } from '@/features/auth/state/authStore';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
-import { newSupports } from '../domain/social';
+import { newSupports, unseenRivalries } from '../domain/social';
 
 import { useSocialSeenStore } from './seenStore';
 import { useSocialStore } from './socialStore';
@@ -27,14 +27,16 @@ export function useSocialSession(): { configured: boolean; userId: string | null
 }
 
 /** New things in Friends for the signed-in user: incoming requests and new supports on own posts. */
-export function useSocialNews(): { requests: number; supports: number; total: number } {
+export function useSocialNews(): { requests: number; supports: number; rivalries: number; total: number } {
   const userId = useSocialStore((s) => s.userId);
   const status = useSocialStore((s) => s.status);
   const connections = useSocialStore((s) => s.connections);
   const feed = useSocialStore((s) => s.feed);
+  const rivalries = useSocialStore((s) => s.rivalries);
   const seen = useSocialSeenStore((s) => (userId ? s.byUser[userId] : undefined));
-  if (!userId || status !== 'ready') return { requests: 0, supports: 0, total: 0 };
+  if (!userId || status !== 'ready') return { requests: 0, supports: 0, rivalries: 0, total: 0 };
   const requests = connections.filter((c) => c.state === 'incoming').length;
   const supports = newSupports(feed, seen ?? {});
-  return { requests, supports, total: requests + supports };
+  const teases = unseenRivalries(rivalries);
+  return { requests, supports, rivalries: teases, total: requests + supports + teases };
 }

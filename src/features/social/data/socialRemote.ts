@@ -10,7 +10,10 @@ import {
   type ConnectionState,
   type FeedItem,
   type ReportReason,
+  asRivalryResult,
   type RequestResult,
+  type RivalryItem,
+  type RivalryResult,
   type ShareRequest,
   type ShareResult,
   type SocialProfile,
@@ -41,20 +44,24 @@ interface ProfileRow {
   handle: string;
   display_name: string;
   share_activity: boolean;
+  rivalry_opt_in: boolean;
 }
-const toProfile = (r: ProfileRow): SocialProfile => ({ userId: r.user_id, handle: r.handle, displayName: r.display_name, shareActivity: r.share_activity });
+const PROFILE_COLUMNS = 'user_id, handle, display_name, share_activity, rivalry_opt_in';
+const toProfile = (r: ProfileRow): SocialProfile => ({ userId: r.user_id, handle: r.handle, displayName: r.display_name, shareActivity: r.share_activity, rivalryOptIn: r.rivalry_opt_in === true });
 
 export async function fetchMyProfile(client: Client, userId: string): Promise<SocialProfile | null> {
-  const { data, error } = await client.from('social_profiles').select('user_id, handle, display_name, share_activity').eq('user_id', userId).maybeSingle();
+  const { data, error } = await client.from('social_profiles').select(PROFILE_COLUMNS).eq('user_id', userId).maybeSingle();
   if (error) fail('profile', error);
   return data ? toProfile(data as ProfileRow) : null;
 }
 
 /** Creates or updates the caller's social profile. */
-export async function saveMyProfile(client: Client, userId: string, p: { handle: string; displayName: string; shareActivity: boolean }, exists: boolean): Promise<SocialProfile> {
-  const row = { handle: p.handle, display_name: p.displayName, share_activity: p.shareActivity, updated_at: new Date().toISOString() };
+export type ProfileDraft = { handle: string; displayName: string; shareActivity: boolean; rivalryOptIn: boolean };
+
+export async function saveMyProfile(client: Client, userId: string, p: ProfileDraft, exists: boolean): Promise<SocialProfile> {
+  const row = { handle: p.handle, display_name: p.displayName, share_activity: p.shareActivity, rivalry_opt_in: p.rivalryOptIn, updated_at: new Date().toISOString() };
   const query = exists ? client.from('social_profiles').update(row).eq('user_id', userId) : client.from('social_profiles').insert({ ...row, user_id: userId });
-  const { data, error } = await query.select('user_id, handle, display_name, share_activity').single();
+  const { data, error } = await query.select(PROFILE_COLUMNS).single();
   if (error) fail('saveProfile', error);
   return toProfile(data as ProfileRow);
 }
@@ -161,4 +168,58 @@ export async function reportUser(client: Client, userId: string, eventId: string
   const { data, error } = await client.rpc('social_report', { p_user: userId, p_event: eventId, p_reason: reason, p_note: note });
   if (error) fail('report', error);
   return data === 'reported';
+}
+
+// --- Friendly Rivalry ------------------------------------------------------
+
+/** Friends who also have Friendly Rivalry on (empty when you have it off). */
+export async function fetchRivalryTargets(client: Client): Promise<string[]> {
+  const { data, error } = await client.rpc('social_rivalry_targets');
+  if (error) fail('rivalryTargets', error);
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => String(r.user_id));
+}
+
+export async function sendRivalry(client: Client, recipientId: string, exerciseId: string, phraseId: string): Promise<RivalryResult> {
+  const { data, error } = await client.rpc('social_send_rivalry', { p_recipient: recipientId, p_exercise: exerciseId, p_phrase: phraseId });
+  if (error) fail('rivalry', error);
+  return asRivalryResult(data) ?? fail('rivalry', null);
+}
+
+export async function fetchRivalries(client: Client, limit = 30): Promise<RivalryItem[]> {
+  const { data, error } = await client.rpc('social_rivalries', { p_limit: limit });
+  if (error) fail('rivalries', error);
+  const num = (v: unknown) => Number(v) || 0;
+  return ((data ?? []) as Record<string, unknown>[])
+    .filter((r) => r.direction === 'received' || r.direction === 'sent')
+    .map((r) => ({
+      id: String(r.id),
+      direction: r.direction as 'received' | 'sent',
+      userId: String(r.user_id),
+      handle: String(r.handle ?? ''),
+      displayName: String(r.display_name ?? ''),
+      exerciseId: String(r.exercise_id ?? ''),
+      senderWeightKg: num(r.sender_weight_kg),
+      senderReps: num(r.sender_reps),
+      recipientWeightKg: num(r.recipient_weight_kg),
+      recipientReps: num(r.recipient_reps),
+      phraseId: String(r.phrase_id ?? ''),
+      seen: r.seen === true,
+      createdAt: String(r.created_at ?? ''),
+    }));
+}
+
+export async function markRivalriesSeen(client: Client): Promise<void> {
+  const { error } = await client.rpc('social_rivalries_seen');
+  if (error) fail('rivalriesSeen', error);
+}
+
+export async function muteRivalry(client: Client, userId: string, mute: boolean): Promise<void> {
+  const { error } = await client.rpc('social_mute_rivalry', { p_user: userId, p_mute: mute });
+  if (error) fail('mute', error);
+}
+
+export async function fetchRivalryMuted(client: Client): Promise<BlockedUser[]> {
+  const { data, error } = await client.rpc('social_rivalry_muted');
+  if (error) fail('muted', error);
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({ userId: String(r.user_id), handle: String(r.handle ?? ''), displayName: String(r.display_name ?? '') }));
 }

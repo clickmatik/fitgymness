@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next';
 
 import { AppText, Button, Card, EmptyState, IconBadge, IconButton, SkeletonCard, TextField, type IconName } from '@/components/ui';
 import { achievementText } from '@/content/achievements';
+import { rivalryPhrase } from '@/content/rivalry';
 import { useAuthStore } from '@/features/auth/state/authStore';
 import { exerciseName, getExercise } from '@/features/exercises/domain/catalog';
 import { useSettingsStore } from '@/features/settings/settingsStore';
@@ -15,7 +16,7 @@ import { formatWeight, type WeightUnit } from '@/lib/units';
 import { useTheme } from '@/theme/ThemeProvider';
 import { touchTarget } from '@/theme/tokens';
 
-import { DISPLAY_NAME_MAX, HANDLE_MAX, handleError, normalizeHandle, personName, suggestHandle, type FeedItem, type ShareRequest, type SocialProfile } from '../domain/social';
+import { DISPLAY_NAME_MAX, HANDLE_MAX, handleError, normalizeHandle, personName, suggestHandle, type FeedItem, type RivalryItem, type ShareRequest, type SocialProfile } from '../domain/social';
 import { useSocialStore, type ShareOutcome } from '../state/socialStore';
 
 /** Shown instead of the social screens when there is no server, no account or no data yet. */
@@ -75,6 +76,7 @@ export function ProfileForm({ profile, onSaved }: { profile: SocialProfile | nul
   const [handle, setHandle] = useState(profile?.handle ?? '');
   const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
   const [share, setShare] = useState(profile?.shareActivity ?? false);
+  const [rivalry, setRivalry] = useState(profile?.rivalryOptIn ?? false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -84,7 +86,7 @@ export function ProfileForm({ profile, onSaved }: { profile: SocialProfile | nul
     const err = handleError(h);
     if (err) return setError(t(`social.handleError.${err}`));
     setBusy(true);
-    const result = await save({ handle: h, displayName: displayName.trim().slice(0, DISPLAY_NAME_MAX), shareActivity: share });
+    const result = await save({ handle: h, displayName: displayName.trim().slice(0, DISPLAY_NAME_MAX), shareActivity: share, rivalryOptIn: rivalry });
     setBusy(false);
     if (result === 'taken') return setError(t('social.handleError.taken'));
     if (result === 'error') return setError(t('social.actionFailed'));
@@ -129,13 +131,22 @@ export function ProfileForm({ profile, onSaved }: { profile: SocialProfile | nul
           setSaved(false);
         }}
       />
+      <ToggleRow
+        label={t('social.rivalryOptIn')}
+        description={t('social.rivalryOptInDesc')}
+        value={rivalry}
+        onChange={(v) => {
+          setRivalry(v);
+          setSaved(false);
+        }}
+      />
       <Button label={saved ? t('social.saved') : profile ? t('social.save') : t('social.create')} icon={saved ? 'checkmark' : undefined} loading={busy} onPress={() => void onSave()} />
     </View>
   );
 }
 
 /** One post in the activity feed, with the Support ("¡Ánimo!") button and a report shortcut. */
-export function FeedCard({ item }: { item: FeedItem }) {
+export function FeedCard({ item, canTease }: { item: FeedItem; canTease?: boolean }) {
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
   const setSupport = useSocialStore((s) => s.setSupport);
@@ -179,6 +190,16 @@ export function FeedCard({ item }: { item: FeedItem }) {
             label={item.supportedByMe ? t('social.supported') : t('social.support')}
             accessibilityLabel={item.supportedByMe ? t('social.unsupportA11y', { name }) : t('social.supportA11y', { name })}
             onPress={() => void setSupport(item.eventId, !item.supportedByMe)}
+          />
+        ) : null}
+        {canTease && item.kind === 'record' ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="flash-outline"
+            label={t('social.tease')}
+            accessibilityLabel={t('social.teaseA11y', { name })}
+            onPress={() => router.push({ pathname: '/social-rivalry', params: { userId: item.userId, exerciseId: (item.payload as { exerciseId: string }).exerciseId, name } })}
           />
         ) : null}
         <AppText variant="caption" tone="secondary">
@@ -263,6 +284,41 @@ export function PublishToFriends({ request, extra = [] }: { request: ShareReques
           {t('social.publishNote')}
         </AppText>
       )}
+    </View>
+  );
+}
+
+/** One tease, received or sent, with the numbers the server compared. */
+export function RivalryRow({ item, last }: { item: RivalryItem; last: boolean }) {
+  const { t, i18n } = useTranslation();
+  const { colors, spacing } = useTheme();
+  const unit = useSettingsStore((s) => s.weightUnit);
+  const mute = useSocialStore((s) => s.muteRivalry);
+  const name = personName(item);
+  const exercise = getExercise(item.exerciseId);
+  const exName = exercise ? exerciseName(exercise, i18n.language) : item.exerciseId;
+  const fmt = (kg: number, reps: number) => `${formatWeight(kg, unit, i18n.language)} ${unit} × ${reps}`;
+  const received = item.direction === 'received';
+  const numbers = t('social.rivalryNumbers', { ahead: fmt(item.senderWeightKg, item.senderReps), behind: fmt(item.recipientWeightKg, item.recipientReps) });
+  return (
+    <View style={{ paddingVertical: spacing.sm, gap: 2, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
+      <AppText variant="bodyStrong">{t(received ? 'social.rivalryReceived' : 'social.rivalrySent', { name, exercise: exName })}</AppText>
+      <AppText variant="body">«{rivalryPhrase(item.phraseId, i18n.language)}»</AppText>
+      <AppText variant="caption" tone="secondary">
+        {numbers}
+      </AppText>
+      {received ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="notifications-off-outline"
+            label={t('social.rivalryMute')}
+            accessibilityLabel={t('social.rivalryMuteA11y', { name })}
+            onPress={() => void mute(item.userId, true)}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

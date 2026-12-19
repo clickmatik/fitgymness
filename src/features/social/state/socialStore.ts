@@ -3,7 +3,19 @@ import { create } from 'zustand';
 import { supabase } from '@/lib/supabase';
 
 import * as remote from '../data/socialRemote';
-import { toggleSupport, type BlockedUser, type Connection, type FeedItem, type ReportReason, type RequestResult, type ShareRequest, type ShareResult, type SocialProfile } from '../domain/social';
+import {
+  toggleSupport,
+  type BlockedUser,
+  type Connection,
+  type FeedItem,
+  type ReportReason,
+  type RequestResult,
+  type RivalryItem,
+  type RivalryResult,
+  type ShareRequest,
+  type ShareResult,
+  type SocialProfile,
+} from '../domain/social';
 
 export type SocialStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type SaveProfileResult = 'ok' | 'taken' | 'error';
@@ -18,9 +30,13 @@ interface SocialState {
   connections: Connection[];
   blocked: BlockedUser[];
   feed: FeedItem[];
+  /** Friends who also have Friendly Rivalry on. */
+  rivalryTargets: string[];
+  rivalries: RivalryItem[];
+  rivalryMuted: BlockedUser[];
   load: (userId: string) => Promise<void>;
   refresh: () => Promise<void>;
-  saveProfile: (p: { handle: string; displayName: string; shareActivity: boolean }) => Promise<SaveProfileResult>;
+  saveProfile: (p: remote.ProfileDraft) => Promise<SaveProfileResult>;
   deleteProfile: () => Promise<boolean>;
   deleteActivity: () => Promise<boolean>;
   sendRequest: (handle: string) => Promise<RequestResult | 'error'>;
@@ -31,10 +47,13 @@ interface SocialState {
   setSupport: (eventId: string, on: boolean) => Promise<boolean>;
   report: (userId: string, eventId: string | null, reason: ReportReason, note: string) => Promise<boolean>;
   share: (req: ShareRequest) => Promise<ShareOutcome>;
+  sendRivalry: (recipientId: string, exerciseId: string, phraseId: string) => Promise<RivalryResult | 'error'>;
+  markRivalriesSeen: () => Promise<void>;
+  muteRivalry: (userId: string, mute: boolean) => Promise<boolean>;
   reset: () => void;
 }
 
-const EMPTY = { userId: null, status: 'idle' as SocialStatus, profile: null, connections: [], blocked: [], feed: [] };
+const EMPTY = { userId: null, status: 'idle' as SocialStatus, profile: null, connections: [], blocked: [], feed: [], rivalryTargets: [], rivalries: [], rivalryMuted: [] };
 
 /** Online-only social state (nothing is stored on the device). */
 export const useSocialStore = create<SocialState>()((set, get) => {
@@ -64,11 +83,18 @@ export const useSocialStore = create<SocialState>()((set, get) => {
       try {
         const profile = await remote.fetchMyProfile(supabase, userId);
         if (!profile) {
-          set({ status: 'ready', profile: null, connections: [], blocked: [], feed: [] });
+          set({ status: 'ready', profile: null, connections: [], blocked: [], feed: [], rivalryTargets: [], rivalries: [], rivalryMuted: [] });
           return;
         }
-        const [connections, blocked, feed] = await Promise.all([remote.fetchConnections(supabase), remote.fetchBlocked(supabase), remote.fetchFeed(supabase)]);
-        if (get().userId === userId) set({ status: 'ready', profile, connections, blocked, feed });
+        const [connections, blocked, feed, rivalryTargets, rivalries, rivalryMuted] = await Promise.all([
+          remote.fetchConnections(supabase),
+          remote.fetchBlocked(supabase),
+          remote.fetchFeed(supabase),
+          remote.fetchRivalryTargets(supabase),
+          remote.fetchRivalries(supabase),
+          remote.fetchRivalryMuted(supabase),
+        ]);
+        if (get().userId === userId) set({ status: 'ready', profile, connections, blocked, feed, rivalryTargets, rivalries, rivalryMuted });
       } catch {
         set({ status: 'error' });
       }
@@ -127,6 +153,22 @@ export const useSocialStore = create<SocialState>()((set, get) => {
         return 'error';
       }
     },
+    sendRivalry: async (recipientId, exerciseId, phraseId) => {
+      if (!supabase || !get().userId) return 'error';
+      try {
+        const result = await remote.sendRivalry(supabase, recipientId, exerciseId, phraseId);
+        if (result === 'sent') await get().refresh();
+        return result;
+      } catch {
+        return 'error';
+      }
+    },
+    markRivalriesSeen: async () => {
+      if (!get().rivalries.some((r) => r.direction === 'received' && !r.seen)) return;
+      const ok = await attempt((c) => remote.markRivalriesSeen(c), false);
+      if (ok) set({ rivalries: get().rivalries.map((r) => (r.direction === 'received' ? { ...r, seen: true } : r)) });
+    },
+    muteRivalry: (userId, mute) => attempt((c) => remote.muteRivalry(c, userId, mute)),
     reset: () => set(EMPTY),
   };
 });

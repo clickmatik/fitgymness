@@ -45,6 +45,8 @@ export interface SocialProfile {
   handle: string;
   displayName: string;
   shareActivity: boolean;
+  /** Friendly Rivalry switch (off by default). */
+  rivalryOptIn: boolean;
 }
 
 export interface Connection {
@@ -253,4 +255,75 @@ export function seenFromFeed(feed: readonly FeedItem[]): Record<string, number> 
   const out: Record<string, number> = {};
   for (const i of feed) if (i.mine) out[i.eventId] = i.supportCount;
   return out;
+}
+
+// --- Friendly Rivalry ------------------------------------------------------
+
+/** Rep band used to compare records (same rule as the server): 1-5, 6-12, 13-30. */
+export function rivalryBand(reps: number | undefined | null): 1 | 2 | 3 | null {
+  if (reps == null || !Number.isInteger(reps) || reps < 1) return null;
+  if (reps <= 5) return 1;
+  if (reps <= 12) return 2;
+  if (reps <= 30) return 3;
+  return null;
+}
+
+/** Epley estimated one-rep max, only to compare records within one rep band. */
+export function estimatedMax(weightKg: number, reps: number): number {
+  return weightKg * (1 + reps / 30);
+}
+
+/**
+ * Friends' record posts that one of your own posted records beats (same exercise, same rep band,
+ * higher estimated max), for friends who also have Friendly Rivalry on. Returns their event ids.
+ * The server checks the same rule again before anything is sent.
+ */
+export function rivalryChances(feed: readonly FeedItem[], targets: ReadonlySet<string>): Set<string> {
+  const best = new Map<string, number>();
+  for (const i of feed) {
+    if (!i.mine || i.kind !== 'record') continue;
+    const r = i.payload as RecordActivity;
+    const band = rivalryBand(r.reps);
+    if (r.weightKg == null || !(r.weightKg > 0) || band == null || r.reps == null) continue;
+    const key = `${r.exerciseId}|${band}`;
+    best.set(key, Math.max(best.get(key) ?? 0, estimatedMax(r.weightKg, r.reps)));
+  }
+  const out = new Set<string>();
+  for (const i of feed) {
+    if (i.mine || i.kind !== 'record' || !targets.has(i.userId)) continue;
+    const r = i.payload as RecordActivity;
+    const band = rivalryBand(r.reps);
+    if (r.weightKg == null || !(r.weightKg > 0) || band == null || r.reps == null) continue;
+    const mine = best.get(`${r.exerciseId}|${band}`);
+    if (mine != null && mine > estimatedMax(r.weightKg, r.reps)) out.add(i.eventId);
+  }
+  return out;
+}
+
+export type RivalryResult = 'sent' | 'not_allowed' | 'not_comparable' | 'limit' | 'invalid';
+const RIVALRY_RESULTS: readonly RivalryResult[] = ['sent', 'not_allowed', 'not_comparable', 'limit', 'invalid'];
+export function asRivalryResult(v: unknown): RivalryResult | null {
+  return RIVALRY_RESULTS.includes(v as RivalryResult) ? (v as RivalryResult) : null;
+}
+
+export interface RivalryItem {
+  id: string;
+  direction: 'received' | 'sent';
+  /** The other person. */
+  userId: string;
+  handle: string;
+  displayName: string;
+  exerciseId: string;
+  senderWeightKg: number;
+  senderReps: number;
+  recipientWeightKg: number;
+  recipientReps: number;
+  phraseId: string;
+  seen: boolean;
+  createdAt: string;
+}
+
+/** Unseen teases you received. */
+export function unseenRivalries(list: readonly RivalryItem[]): number {
+  return list.filter((r) => r.direction === 'received' && !r.seen).length;
 }

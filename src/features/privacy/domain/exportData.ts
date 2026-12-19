@@ -317,6 +317,10 @@ export interface SocialRecordsInput {
   blocked: { handle: string; display_name: string; blocked_at: string }[];
   posts: { kind: string; payload: unknown; occurred_at: string; created_at: string }[];
   supportsGiven: { event_id: string; created_at: string }[];
+  /** Friendly Rivalry teases sent and received (numbers as the server compared them). */
+  rivalries?: { direction: string; handle: string; exercise_id: string; sender_weight_kg: number; sender_reps: number; recipient_weight_kg: number; recipient_reps: number; phrase_id: string; created_at: string }[];
+  rivalryOptIn?: boolean;
+  rivalryMuted?: { handle: string }[];
 }
 
 /** Records that only exist on the server for a signed-in user. */
@@ -342,6 +346,9 @@ export type ExportedSocial =
       blocked: { handle: string; displayName: string; blockedAt: string }[];
       posts: { kind: string; content: unknown; occurredAt: string; postedAt: string }[];
       supportsGiven: { postId: string; givenAt: string }[];
+      rivalryOptIn: boolean;
+      rivalries: { direction: string; handle: string; exerciseId: string; sender: { weightKg: number; reps: number }; recipient: { weightKg: number; reps: number }; phraseId: string; at: string }[];
+      rivalryMuted: string[];
       /** Reports you sent are kept for moderation and are not readable from the app. */
       note: string;
     };
@@ -836,6 +843,19 @@ function exportSocial(social: SocialRecordsInput | null): ExportedSocial {
     blocked: [...social.blocked].sort((a, b) => byText(a.blocked_at, b.blocked_at)).map((b) => ({ handle: b.handle, displayName: b.display_name, blockedAt: b.blocked_at })),
     posts: [...social.posts].sort((a, b) => byText(a.occurred_at, b.occurred_at)).map((x) => ({ kind: x.kind, content: x.payload, occurredAt: x.occurred_at, postedAt: x.created_at })),
     supportsGiven: [...social.supportsGiven].sort((a, b) => byText(a.created_at, b.created_at)).map((x) => ({ postId: x.event_id, givenAt: x.created_at })),
+    rivalryOptIn: social.rivalryOptIn === true,
+    rivalries: [...(social.rivalries ?? [])]
+      .sort((a, b) => byText(a.created_at, b.created_at))
+      .map((r) => ({
+        direction: r.direction,
+        handle: r.handle,
+        exerciseId: r.exercise_id,
+        sender: { weightKg: r.sender_weight_kg, reps: r.sender_reps },
+        recipient: { weightKg: r.recipient_weight_kg, reps: r.recipient_reps },
+        phraseId: r.phrase_id,
+        at: r.created_at,
+      })),
+    rivalryMuted: (social.rivalryMuted ?? []).map((m) => m.handle).sort(byText),
     note: 'Reports you sent are kept for moderation and cannot be read from the app; ask support for them.',
   };
 }

@@ -132,6 +132,7 @@ function RootNavigator() {
         <Stack.Screen name="social" options={{ title: t('social.title') }} />
         <Stack.Screen name="social-profile" options={{ title: t('social.editProfile') }} />
         <Stack.Screen name="social-report" options={{ title: t('social.report') }} />
+        <Stack.Screen name="social-rivalry" options={{ title: t('social.rivalryOptIn') }} />
         <Stack.Screen name="week-summary" options={{ title: t('weekSummary.title') }} />
         <Stack.Screen name="reminders" options={{ title: t('reminders.title') }} />
         <Stack.Screen name="saved-meals" options={{ title: t('savedMeals.title') }} />

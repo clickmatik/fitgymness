@@ -8,6 +8,9 @@ import {
   newSupports,
   personName,
   readPayload,
+  rivalryBand,
+  rivalryChances,
+  unseenRivalries,
   recordShares,
   seenFromFeed,
   suggestHandle,
@@ -128,5 +131,33 @@ describe('news', () => {
     expect(newSupports(feed, { a: 2 })).toBe(2);
     expect(newSupports(feed, seenFromFeed(feed))).toBe(0);
     expect(newSupports([own('a', 1)], { a: 3 })).toBe(0);
+  });
+});
+
+describe('friendly rivalry', () => {
+  const rec = (eventId: string, userId: string, mine: boolean, exerciseId: string, weightKg: number | undefined, reps: number | undefined): FeedItem => ({
+    eventId, userId, handle: userId, displayName: '', kind: 'record', payload: { exerciseId, weightKg, reps }, occurredAt: '', supportCount: 0, supportedByMe: false, mine,
+  });
+  it('bands reps like the server', () => {
+    expect([1, 5, 6, 12, 13, 30, 31, 0].map(rivalryBand)).toEqual([1, 1, 2, 2, 3, 3, null, null]);
+    expect(rivalryBand(undefined)).toBeNull();
+  });
+  it('offers a tease only where my posted record beats a friend in the same exercise and band', () => {
+    const feed = [
+      rec('m1', 'me', true, 'bench', 80, 5),
+      rec('m2', 'me', true, 'squat', 60, 10),
+      rec('f1', 'bob', false, 'bench', 75, 5),
+      rec('f2', 'bob', false, 'bench', 85, 3),
+      rec('f3', 'bob', false, 'squat', 100, 3),
+      rec('f4', 'ana', false, 'bench', 50, 5),
+      rec('f5', 'bob', false, 'curl', 20, 10),
+      rec('f6', 'bob', false, 'bench', undefined, 5),
+    ];
+    expect([...rivalryChances(feed, new Set(['bob']))]).toEqual(['f1']);
+    expect(rivalryChances(feed, new Set()).size).toBe(0);
+  });
+  it('counts unseen received teases', () => {
+    const base = { userId: 'u', handle: 'h', displayName: '', exerciseId: 'bench', senderWeightKg: 1, senderReps: 1, recipientWeightKg: 1, recipientReps: 1, phraseId: 'p1', createdAt: '' };
+    expect(unseenRivalries([{ ...base, id: '1', direction: 'received', seen: false }, { ...base, id: '2', direction: 'received', seen: true }, { ...base, id: '3', direction: 'sent', seen: false }])).toBe(1);
   });
 });

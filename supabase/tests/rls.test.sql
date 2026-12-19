@@ -1630,6 +1630,113 @@ delete from auth.users where id = '33333333-3333-3333-3333-333333333333';
 select pg_temp.check((select count(*) from public.social_profiles) = 2 and (select count(*) from public.reports where reported_user_id = '33333333-3333-3333-3333-333333333333') = 0,
   'deleting an account removes its social data');
 
+-- 9ze. Friendly Rivalry: both opt in, friends only, server compares posted records (same exercise,
+-- same rep band, e1RM), phrase ids only, limits, mute never revealed, block hides, anon locked out.
+do $$
+declare
+  a constant text := '11111111-1111-1111-1111-111111111111';
+  b constant text := '22222222-2222-2222-2222-222222222222';
+  n integer;
+begin
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    perform public.social_send_rivalry(b::uuid, 'barbell_bench_press', 'p1');
+    raise exception 'FAILED: anon could send a rivalry';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot send rivalries';
+  end;
+
+  -- friends again, both sharing
+  perform pg_temp.sub(a);
+  update public.social_profiles set share_activity = true where user_id = a::uuid;
+  perform public.social_send_request('bob_lifts');
+  perform pg_temp.sub(b);
+  perform public.social_send_request('alice_fit');
+  -- records: alice 80x5 (e1RM 93.3) and 60x10; bob 75x5 (e1RM 87.5)
+  perform pg_temp.sub(a);
+  perform public.social_share_activity('record:ra1:barbell_bench_press', 'record', '{"exerciseId":"barbell_bench_press","weightKg":80,"reps":5}', now());
+  perform public.social_share_activity('record:ra2:barbell_back_squat', 'record', '{"exerciseId":"barbell_back_squat","weightKg":60,"reps":10}', now());
+  perform pg_temp.sub(b);
+  perform public.social_share_activity('record:rb1:barbell_bench_press', 'record', '{"exerciseId":"barbell_bench_press","weightKg":75,"reps":5}', now());
+  perform public.social_share_activity('record:rb2:barbell_back_squat', 'record', '{"exerciseId":"barbell_back_squat","weightKg":100,"reps":3}', now());
+
+  perform pg_temp.sub(a);
+  if public.social_send_rivalry(b::uuid, 'barbell_bench_press', 'p1') <> 'not_allowed' then raise exception 'FAILED: rivalry without opt-in'; end if;
+  update public.social_profiles set rivalry_opt_in = true where user_id = a::uuid;
+  if (select count(*) from public.social_rivalry_targets()) <> 0 then raise exception 'FAILED: target without their opt-in'; end if;
+  if public.social_send_rivalry(b::uuid, 'barbell_bench_press', 'p1') <> 'not_allowed' then raise exception 'FAILED: recipient did not opt in'; end if;
+  raise notice 'ok - both people must opt in';
+  perform pg_temp.sub(b);
+  update public.social_profiles set rivalry_opt_in = true where user_id = b::uuid;
+  perform pg_temp.sub(a);
+  if (select array_agg(user_id) from public.social_rivalry_targets()) <> array[b::uuid] then raise exception 'FAILED: targets'; end if;
+  raise notice 'ok - rivalry targets are opted-in friends';
+
+  if public.social_send_rivalry(b::uuid, 'barbell_back_squat', 'p1') <> 'not_comparable' then raise exception 'FAILED: different rep bands compared'; end if;
+  if public.social_send_rivalry(b::uuid, 'dumbbell_curl', 'p1') <> 'not_comparable' then raise exception 'FAILED: no records compared'; end if;
+  raise notice 'ok - only the same exercise in the same rep band is compared';
+  if public.social_send_rivalry(b::uuid, 'barbell_bench_press', 'Hola!') <> 'invalid' then raise exception 'FAILED: free text phrase'; end if;
+  raise notice 'ok - only phrase ids, no free text';
+  perform pg_temp.sub(b);
+  if public.social_send_rivalry(a::uuid, 'barbell_bench_press', 'p1') <> 'not_comparable' then raise exception 'FAILED: weaker record could tease'; end if;
+  raise notice 'ok - only the person ahead can tease';
+  perform pg_temp.sub(a);
+  if public.social_send_rivalry(b::uuid, 'barbell_bench_press', 'p2') <> 'sent' then raise exception 'FAILED: rivalry send'; end if;
+  if public.social_send_rivalry(b::uuid, 'barbell_bench_press', 'p3') <> 'limit' then raise exception 'FAILED: weekly limit'; end if;
+  raise notice 'ok - one tease per exercise per week';
+  begin
+    insert into public.rivalry_events (sender_id, recipient_id, exercise_id, sender_weight_kg, sender_reps, recipient_weight_kg, recipient_reps, phrase_id)
+      values (a::uuid, b::uuid, 'x', 1, 1, 1, 1, 'p1');
+    raise exception 'FAILED: client inserted a rivalry';
+  exception when insufficient_privilege then
+    raise notice 'ok - rivalries only through the function';
+  end;
+
+  perform pg_temp.sub(b);
+  select count(*) into n from public.social_rivalries() where direction = 'received' and not seen and handle = 'alice_fit'
+    and sender_weight_kg = 80 and sender_reps = 5 and recipient_weight_kg = 75 and recipient_reps = 5 and phrase_id = 'p2';
+  if n <> 1 then raise exception 'FAILED: bob should see the tease with server-computed numbers'; end if;
+  perform public.social_rivalries_seen();
+  if exists (select 1 from public.social_rivalries() where not seen) then raise exception 'FAILED: seen'; end if;
+  raise notice 'ok - recipient sees the tease with numbers from the server, marks it seen';
+
+  -- mute: hidden for bob, never revealed to alice
+  perform public.social_mute_rivalry(a::uuid, true);
+  if (select count(*) from public.social_rivalries()) <> 0 then raise exception 'FAILED: muted tease still shown'; end if;
+  if (select count(*) from public.social_rivalry_muted()) <> 1 then raise exception 'FAILED: mute list'; end if;
+  perform pg_temp.sub(a);
+  begin
+    update public.rivalry_events set created_at = now() - interval '8 days' where sender_id = a::uuid;
+    raise exception 'FAILED: client edited a rivalry';
+  exception when insufficient_privilege then
+    raise notice 'ok - clients cannot edit rivalries';
+  end;
+  perform set_config('role', 'postgres', true);
+end $$;
+update public.rivalry_events set created_at = now() - interval '8 days';
+do $$
+declare
+  a constant text := '11111111-1111-1111-1111-111111111111';
+  b constant text := '22222222-2222-2222-2222-222222222222';
+begin
+  perform pg_temp.sub(a);
+  if public.social_send_rivalry(b::uuid, 'barbell_bench_press', 'p1') <> 'sent' then raise exception 'FAILED: muted send must look sent'; end if;
+  perform set_config('role', 'postgres', true);
+  if (select count(*) from public.rivalry_events where created_at > now() - interval '1 day') <> 0 then raise exception 'FAILED: muted tease stored'; end if;
+  raise notice 'ok - mute is never revealed and stores nothing';
+  perform pg_temp.sub(b);
+  perform public.social_mute_rivalry(a::uuid, false);
+  perform public.social_block(a::uuid);
+  perform pg_temp.sub(a);
+  if public.social_send_rivalry(b::uuid, 'barbell_bench_press', 'p1') <> 'not_allowed' then raise exception 'FAILED: rivalry after block'; end if;
+  if (select count(*) from public.social_rivalries()) <> 0 then raise exception 'FAILED: rivalries visible after block'; end if;
+  raise notice 'ok - block stops rivalries and hides them';
+  perform pg_temp.sub(b);
+  perform public.social_unblock(a::uuid);
+  perform set_config('role', 'postgres', true);
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
@@ -1662,6 +1769,7 @@ select pg_temp.check((select count(*) from public.workout_sessions) = 0 and (sel
   and (select count(*) from public.subscription_entitlements where user_id = :alice) = 0 and (select count(*) from public.revenuecat_events where user_id = :alice) = 0
   and (select count(*) from public.subscription_entitlements where user_id = :bob) = 1
   and (select count(*) from public.ai_usage_records where user_id = :alice) = 0 and (select count(*) from public.ai_usage_records where user_id = :bob) > 0
+  and (select count(*) from public.rivalry_events) = 0
   and (select count(*) from public.social_profiles where user_id = :alice) = 0 and (select count(*) from public.social_profiles where user_id = :bob) = 1
   and (select count(*) from public.profiles) = 1, 'alice data cascaded away; bob intact');
 

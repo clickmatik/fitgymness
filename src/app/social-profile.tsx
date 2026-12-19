@@ -18,6 +18,8 @@ export default function SocialProfileScreen() {
   const profile = useSocialStore((s) => s.profile);
   const blocked = useSocialStore((s) => s.blocked);
   const unblock = useSocialStore((s) => s.unblock);
+  const muted = useSocialStore((s) => s.rivalryMuted);
+  const muteRivalry = useSocialStore((s) => s.muteRivalry);
   const deleteActivity = useSocialStore((s) => s.deleteActivity);
   const deleteProfile = useSocialStore((s) => s.deleteProfile);
 
@@ -60,6 +62,35 @@ export default function SocialProfileScreen() {
                         label={t('social.unblock')}
                         accessibilityLabel={t('social.unblockA11y', { name })}
                         onPress={() => void unblock(b.userId).then((ok) => (ok ? undefined : notify(t('social.errorTitle'), t('social.actionFailed'))))}
+                      />
+                    </View>
+                  );
+                })
+              )}
+            </Card>
+            <SectionHeader title={t('social.rivalryMutedTitle')} />
+            <Card style={{ paddingVertical: muted.length ? 0 : undefined }}>
+              {muted.length === 0 ? (
+                <AppText variant="body" tone="secondary">
+                  {t('social.noMuted')}
+                </AppText>
+              ) : (
+                muted.map((m, i) => {
+                  const name = personName(m) || '—';
+                  return (
+                    <View
+                      key={m.userId}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: i === muted.length - 1 ? 0 : 1, borderBottomColor: colors.border }}
+                    >
+                      <AppText variant="bodyStrong" style={{ flex: 1 }}>
+                        {name}
+                      </AppText>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        label={t('social.rivalryUnmute')}
+                        accessibilityLabel={t('social.rivalryUnmuteA11y', { name })}
+                        onPress={() => void muteRivalry(m.userId, false).then((ok) => (ok ? undefined : notify(t('social.errorTitle'), t('social.actionFailed'))))}
                       />
                     </View>
                   );

@@ -54,14 +54,16 @@ export async function fetchServerRecords(client: Pick<SupabaseClient, 'from' | '
  */
 async function fetchSocialRecords(client: Pick<SupabaseClient, 'from' | 'rpc'>): Promise<SocialRecordsInput | null> {
   try {
-    const [profileRes, connRes, blockedRes, postsRes, supportsRes] = await Promise.all([
-      client.from('social_profiles').select('handle, display_name, share_activity, created_at').limit(1),
+    const [profileRes, connRes, blockedRes, postsRes, supportsRes, rivalriesRes, mutedRes] = await Promise.all([
+      client.from('social_profiles').select('handle, display_name, share_activity, rivalry_opt_in, created_at').limit(1),
       client.rpc('social_connections'),
       client.rpc('social_blocked_users'),
       client.from('activity_events').select('kind, payload, occurred_at, created_at').order('occurred_at', { ascending: true }).limit(5000),
       client.from('supports').select('event_id, created_at').order('created_at', { ascending: true }).limit(5000),
+      client.rpc('social_rivalries', { p_limit: 100 }),
+      client.rpc('social_rivalry_muted'),
     ]);
-    if (profileRes.error || connRes.error || blockedRes.error || postsRes.error || supportsRes.error) return null;
+    if (profileRes.error || connRes.error || blockedRes.error || postsRes.error || supportsRes.error || rivalriesRes.error || mutedRes.error) return null;
     const rows = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
     const iso = (v: unknown) => normalizeIso(typeof v === 'string' ? v : null) ?? '';
     const txt = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -72,6 +74,19 @@ async function fetchSocialRecords(client: Pick<SupabaseClient, 'from' | 'rpc'>):
       blocked: rows(blockedRes.data).map((r) => ({ handle: txt(r.handle), display_name: txt(r.display_name), blocked_at: iso(r.blocked_at) })),
       posts: rows(postsRes.data).map((r) => ({ kind: txt(r.kind), payload: r.payload ?? null, occurred_at: iso(r.occurred_at), created_at: iso(r.created_at) })),
       supportsGiven: rows(supportsRes.data).map((r) => ({ event_id: txt(r.event_id), created_at: iso(r.created_at) })),
+      rivalryOptIn: p?.rivalry_opt_in === true,
+      rivalries: rows(rivalriesRes.data).map((r) => ({
+        direction: txt(r.direction),
+        handle: txt(r.handle),
+        exercise_id: txt(r.exercise_id),
+        sender_weight_kg: Number(r.sender_weight_kg) || 0,
+        sender_reps: Number(r.sender_reps) || 0,
+        recipient_weight_kg: Number(r.recipient_weight_kg) || 0,
+        recipient_reps: Number(r.recipient_reps) || 0,
+        phrase_id: txt(r.phrase_id),
+        created_at: iso(r.created_at),
+      })),
+      rivalryMuted: rows(mutedRes.data).map((r) => ({ handle: txt(r.handle) })),
     };
   } catch {
     return null;

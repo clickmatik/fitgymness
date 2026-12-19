@@ -7,7 +7,7 @@
 import { PostgrestClient } from '@supabase/postgrest-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { workoutShare } from '../../domain/social';
+import { recordShares, workoutShare } from '../../domain/social';
 import { fetchServerRecords } from '@/features/privacy/data/serverRecords';
 
 import * as remote from '../socialRemote';
@@ -76,9 +76,9 @@ d('social against PostgREST + RLS', () => {
 
     expect(await remote.fetchMyProfile(alice, ALICE)).toBeNull();
     expect(await remote.sendFriendRequest(alice, 'bob_api')).toBe('no_profile');
-    await remote.saveMyProfile(alice, ALICE, { handle: 'alice_api', displayName: 'Alice', shareActivity: false }, false);
-    await remote.saveMyProfile(bob, BOB, { handle: 'bob_api', displayName: 'Bob', shareActivity: true }, false);
-    await expect(remote.saveMyProfile(bob, BOB, { handle: 'alice_api', displayName: 'Bob', shareActivity: true }, true)).rejects.toMatchObject({ pgCode: '23505' });
+    await remote.saveMyProfile(alice, ALICE, { handle: 'alice_api', displayName: 'Alice', shareActivity: false, rivalryOptIn: false }, false);
+    await remote.saveMyProfile(bob, BOB, { handle: 'bob_api', displayName: 'Bob', shareActivity: true, rivalryOptIn: false }, false);
+    await expect(remote.saveMyProfile(bob, BOB, { handle: 'alice_api', displayName: 'Bob', shareActivity: true, rivalryOptIn: false }, true)).rejects.toMatchObject({ pgCode: '23505' });
 
     expect(await remote.sendFriendRequest(alice, '@BOB_api')).toBe('sent');
     const incoming = (await remote.fetchConnections(bob)).find((c) => c.state === 'incoming');
@@ -120,5 +120,43 @@ d('social against PostgREST + RLS', () => {
     await remote.deleteMyProfile(bob, BOB);
     expect(await remote.fetchMyProfile(bob, BOB)).toBeNull();
     await remote.deleteMyProfile(alice, ALICE);
+  });
+
+  it('friendly rivalry: opt-in, server-checked records, seen, mute', async () => {
+    const alice = clientFor(ALICE);
+    const bob = clientFor(BOB);
+    await remote.saveMyProfile(alice, ALICE, { handle: 'alice_r', displayName: 'Alice', shareActivity: true, rivalryOptIn: true }, false);
+    await remote.saveMyProfile(bob, BOB, { handle: 'bob_r', displayName: 'Bob', shareActivity: true, rivalryOptIn: false }, false);
+    expect(await remote.sendFriendRequest(alice, 'bob_r')).toBe('sent');
+    expect(await remote.sendFriendRequest(bob, 'alice_r')).toBe('accepted');
+    const now = new Date().toISOString();
+    for (const r of recordShares({ sessionId: 'ra', startedAt: now, records: [{ exerciseId: 'barbell_bench_press', sets: [{ weightKg: 80, reps: 5, counted: true }] }] })) await remote.shareActivity(alice, r);
+    for (const r of recordShares({ sessionId: 'rb', startedAt: now, records: [{ exerciseId: 'barbell_bench_press', sets: [{ weightKg: 75, reps: 5, counted: true }] }] })) await remote.shareActivity(bob, r);
+
+    expect(await remote.fetchRivalryTargets(alice)).toEqual([]);
+    expect(await remote.sendRivalry(alice, BOB, 'barbell_bench_press', 'p1')).toBe('not_allowed');
+    await remote.saveMyProfile(bob, BOB, { handle: 'bob_r', displayName: 'Bob', shareActivity: true, rivalryOptIn: true }, true);
+    expect(await remote.fetchRivalryTargets(alice)).toEqual([BOB]);
+    expect(await remote.sendRivalry(bob, ALICE, 'barbell_bench_press', 'p1')).toBe('not_comparable');
+    expect(await remote.sendRivalry(alice, BOB, 'barbell_bench_press', 'p4')).toBe('sent');
+    expect(await remote.sendRivalry(alice, BOB, 'barbell_bench_press', 'p4')).toBe('limit');
+
+    const got = await remote.fetchRivalries(bob);
+    expect(got).toEqual([expect.objectContaining({ direction: 'received', userId: ALICE, handle: 'alice_r', exerciseId: 'barbell_bench_press', senderWeightKg: 80, senderReps: 5, recipientWeightKg: 75, recipientReps: 5, phraseId: 'p4', seen: false })]);
+    expect((await remote.fetchRivalries(alice))[0]).toMatchObject({ direction: 'sent', userId: BOB });
+    await remote.markRivalriesSeen(bob);
+    expect((await remote.fetchRivalries(bob))[0]?.seen).toBe(true);
+    await remote.muteRivalry(bob, ALICE, true);
+    expect(await remote.fetchRivalries(bob)).toEqual([]);
+    expect((await remote.fetchRivalryMuted(bob)).map((m) => m.handle)).toEqual(['alice_r']);
+    await remote.muteRivalry(bob, ALICE, false);
+    expect(await remote.fetchRivalryMuted(bob)).toEqual([]);
+
+    const exported = await fetchServerRecords(bob, null);
+    expect(exported.status === 'included' && exported.social).toMatchObject({ rivalryOptIn: true, rivalries: [{ direction: 'received', handle: 'alice_r', phrase_id: 'p4', sender_weight_kg: 80 }], rivalryMuted: [] });
+
+    await remote.removeFriend(alice, BOB);
+    await remote.deleteMyProfile(alice, ALICE);
+    await remote.deleteMyProfile(bob, BOB);
   });
 });

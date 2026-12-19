@@ -4,8 +4,8 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, FeatureRow, IconButton, SectionHeader, SegmentedControl, StackScreen, TextField } from '@/components/ui';
-import { FeedCard, ProfileForm, SocialGate } from '@/features/social/components/SocialParts';
-import { groupConnections, normalizeHandle, personName, seenFromFeed, type Connection } from '@/features/social/domain/social';
+import { FeedCard, ProfileForm, RivalryRow, SocialGate } from '@/features/social/components/SocialParts';
+import { groupConnections, normalizeHandle, personName, rivalryChances, seenFromFeed, type Connection } from '@/features/social/domain/social';
 import { useSocialSeenStore } from '@/features/social/state/seenStore';
 import { useSocialStore } from '@/features/social/state/socialStore';
 import { useSocialNews, useSocialSession } from '@/features/social/state/useSocial';
@@ -57,9 +57,17 @@ function SocialHome() {
   const news = useSocialNews();
   // What was new when the screen opened stays visible while you are here; it is marked seen at once.
   const [newSupports] = useState(news.supports);
+  const [newRivalries] = useState(news.rivalries);
+  const rivalries = useSocialStore((s) => s.rivalries);
+  const targets = useSocialStore((s) => s.rivalryTargets);
+  const markRivalriesSeen = useSocialStore((s) => s.markRivalriesSeen);
+  const chances = rivalryChances(feed, new Set(targets));
   useEffect(() => {
     if (userId) markSeen(userId, seenFromFeed(feed));
   }, [userId, feed, markSeen]);
+  useEffect(() => {
+    void markRivalriesSeen();
+  }, [rivalries, markRivalriesSeen]);
   const [tab, setTab] = useState<Tab>('feed');
   const groups = groupConnections(connections);
   if (!profile) return null;
@@ -72,15 +80,26 @@ function SocialHome() {
         description={`${profile.shareActivity ? t('social.sharingOn') : t('social.sharingOff')} · ${t('social.editProfile')}`}
         onPress={() => router.push('/social-profile')}
       />
-      {newSupports > 0 ? (
+      {newSupports > 0 || newRivalries > 0 ? (
         <Card variant="accent" style={{ gap: spacing.xs }} accessibilityLiveRegion="polite">
           <AppText variant="bodyStrong">{t('social.news')}</AppText>
-          <AppText variant="body">{t('social.newSupports', { count: newSupports })}</AppText>
+          {newSupports > 0 ? <AppText variant="body">{t('social.newSupports', { count: newSupports })}</AppText> : null}
+          {newRivalries > 0 ? <AppText variant="body">{t('social.newRivalries', { count: newRivalries })}</AppText> : null}
         </Card>
       ) : null}
       <AddFriend />
       {groups.incoming.length > 0 ? <Requests title={t('social.incoming')} list={groups.incoming} incoming /> : null}
       {groups.outgoing.length > 0 ? <Requests title={t('social.outgoing')} list={groups.outgoing} /> : null}
+      {rivalries.length > 0 ? (
+        <View style={{ gap: spacing.sm }}>
+          <SectionHeader title={t('social.rivalriesTitle')} />
+          <Card style={{ paddingVertical: 0 }}>
+            {rivalries.slice(0, 5).map((r, i, list) => (
+              <RivalryRow key={r.id} item={r} last={i === list.length - 1} />
+            ))}
+          </Card>
+        </View>
+      ) : null}
       <SegmentedControl<Tab>
         value={tab}
         onChange={setTab}
@@ -98,7 +117,7 @@ function SocialHome() {
             </AppText>
           </Card>
         ) : (
-          feed.map((item) => <FeedCard key={item.eventId} item={item} />)
+          feed.map((item) => <FeedCard key={item.eventId} item={item} canTease={chances.has(item.eventId)} />)
         )
       ) : groups.friends.length === 0 ? (
         <Card>
