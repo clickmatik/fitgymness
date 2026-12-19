@@ -4,7 +4,7 @@ Statuses: **Planned** · **In progress** · **Implemented** (code exists, not fu
 Priority: P0 (must, current phase) · P1 (next) · P2 (later).
 Full feature definitions: `FITGYMNESS_MASTER.md`. Session log: `PROGRESS.md`.
 
-_Last updated: 2026-12-18 (session 52)._
+_Last updated: 2026-12-19 (session 56)._
 
 ---
 
@@ -88,7 +88,8 @@ _Last updated: 2026-12-18 (session 52)._
 | Adaptive training & substitutions | Planned | P1 | library metadata, rules review |
 | Personalized coach — chat (first slice) | Implemented (Session 54): Coach tab with AI consent (`ai_processing`, draft text, recorded on the server), optional data summary the user can see before sending (goals, experience, equipment, limitations, this week, last 8 workouts), local-only conversation (≤ 100 messages, cleared for another account), quota left, simulated-reply labels, retry, clear, withdraw consent. Tested: unit (domain + store) and web E2E with a simulated server (dark + light); **not tested against the real server or on a phone; no real AI answers until the founder adds the key** | P1 | AI layer, AI key |
 | Personalized coach — routine proposals (accept / edit / reject) | Implemented (Session 55): the model proposes one routine through the `propose_routine` tool using only catalog exercises (catalog copied to `_shared/exerciseCatalog.ts`, Jest-checked against the app seed); validated and clamped on the server and again in the app; card with Accept (saves to Mis rutinas), Edit (opens the routine editor unsaved) and Reject (with undo); the decision is fed back to the coach in later turns. Tested: unit + web E2E with a simulated server (dark + light); **real-AI proposals not tested yet (no key)** | P1 | coach chat |
-| Personalized coach — adapt existing routines / today's workout, weekly report, data export of AI usage | Planned | P1 | proposals |
+| Personalized coach — adapt saved routines / today's workout | Implemented (Session 56): the data summary lists up to 8 saved routines as R1…R8 (today's planned routines first, marked "toca hoy"; ids never leave the device); the model may set `replaces_routine` on a proposal; the app maps the reference back to the routine and shows "Cambios para «…»" with Apply (keeps name, days and folder; same-exercise rows keep their ids), Edit (opens that routine in the editor with the changes, unsaved), Reject, and **Undo changes** (restores the saved snapshot). A deleted routine falls back to "Guardar como rutina nueva". Tested: unit + web E2E with a simulated server (dark + light); **real-AI changes not tested yet (no key)** | P1 | proposals |
+| Personalized coach — weekly report, data export of AI usage | Planned | P1 | proposals |
 
 ## Phase 3 — Nutrition ecosystem
 

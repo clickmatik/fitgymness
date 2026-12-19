@@ -1,9 +1,10 @@
 import { EMPTY_PREFERENCES } from '@/features/onboarding/domain/profile';
+import type { Routine } from '@/features/routines/domain/types';
 import type { WeekSummary } from '@/features/wellbeing/domain/weekSummary';
 
-import { buildCoachContext, COACH_CONTEXT_MAX_CHARS, type CoachContextInput } from '../context';
+import { assignRoutineRefs, buildCoachContext, COACH_CONTEXT_MAX_CHARS, COACH_CONTEXT_MAX_ROUTINES, type CoachContextInput } from '../context';
 import { appendMessages, COACH_MAX_MESSAGE_CHARS, COACH_MAX_STORED, COACH_MAX_TURNS, turnsForRequest, validateDraft, type CoachMessage } from '../conversation';
-import { parseProposal, proposalMemory, proposalToDraft } from '../proposal';
+import { parseProposal, proposalMemory, proposalToDraft, proposalToRoutineUpdate, routineToDraft } from '../proposal';
 import { coachOutcome } from '../response';
 
 const week: WeekSummary = {
@@ -166,5 +167,80 @@ describe('proposals', () => {
     const out = coachOutcome(200, { reply: 'Toma', proposal: raw }, known);
     expect(out.ok && out.proposal?.exercises).toHaveLength(2);
     expect(coachOutcome(200, { reply: 'Hola' })).toMatchObject({ ok: true, proposal: null });
+  });
+});
+
+describe('changes to saved routines', () => {
+  const routine = (id: string, weekdays: number, updatedAt: string) => ({ id, name: `Rutina ${id}`, weekdays, updatedAt });
+
+  it('gives references to today’s routines first, then the most recently updated', () => {
+    // 2026-12-18 is a Friday: weekday index 4 (bit 16).
+    const refs = assignRoutineRefs([routine('a', 0, '2026-12-10'), routine('b', 16, '2026-12-01'), routine('c', 0, '2026-12-15')], 4);
+    expect(refs.map((r) => [r.ref, r.id, r.plannedToday])).toEqual([
+      ['R1', 'b', true],
+      ['R2', 'c', false],
+      ['R3', 'a', false],
+    ]);
+    const many = Array.from({ length: 20 }, (_, i) => routine(`r${i}`, 0, `2026-12-${String(i + 1).padStart(2, '0')}`));
+    expect(assignRoutineRefs(many, 0)).toHaveLength(COACH_CONTEXT_MAX_ROUTINES);
+  });
+
+  it('lists saved routines in the summary with their references, never their ids', () => {
+    const text = buildCoachContext({
+      ...base,
+      routines: [
+        {
+          ref: 'R1',
+          name: 'Pierna',
+          plannedToday: true,
+          exercises: [
+            { exerciseId: 'back_squat', sets: 4, repMin: 6, repMax: 8 },
+            { exerciseId: 'plank', sets: 3, repMin: null, repMax: null },
+          ],
+        },
+      ],
+    });
+    expect(text).toContain('Rutinas guardadas');
+    expect(text).toContain('- R1 "Pierna" (toca hoy): back_squat 4x6-8, plank 3');
+  });
+
+  it('applies a proposal to a saved routine, keeping its name, days, folder and matching row ids', () => {
+    const current: Routine = {
+      id: 'r1',
+      name: 'Pierna',
+      notes: 'Calentar',
+      weekdays: 5,
+      folder: 'Fuerza',
+      updatedAt: '2026-12-01',
+      exercises: [
+        { id: 'row-1', exerciseId: 'back_squat', position: 0, targetSets: 4, repMin: 5, repMax: 5, restSeconds: 180, notes: '', supersetId: null },
+        { id: 'row-2', exerciseId: 'leg_press', position: 1, targetSets: 3, repMin: 10, repMax: 12, restSeconds: null, notes: '', supersetId: 's1' },
+      ],
+    };
+    const p = {
+      name: 'Pierna suave',
+      notes: '',
+      exercises: [
+        { exerciseId: 'goblet_squat', sets: 3, repMin: 10, repMax: 12, restSeconds: 90, notes: '' },
+        { exerciseId: 'back_squat', sets: 3, repMin: 8, repMax: 8, restSeconds: 120, notes: 'ligero' },
+      ],
+    };
+    let n = 0;
+    const draft = proposalToRoutineUpdate(p, current, () => `new-${++n}`);
+    expect(draft).toMatchObject({ id: 'r1', name: 'Pierna', notes: 'Calentar', weekdays: 5, folder: 'Fuerza' });
+    expect(draft.exercises.map((e) => [e.id, e.exerciseId, e.position, e.targetSets, e.supersetId])).toEqual([
+      ['new-1', 'goblet_squat', 0, 3, null],
+      ['row-1', 'back_squat', 1, 3, null],
+    ]);
+    expect(routineToDraft(current)).toEqual({ id: 'r1', name: 'Pierna', notes: 'Calentar', weekdays: 5, folder: 'Fuerza', exercises: current.exercises });
+  });
+
+  it('keeps only valid routine references from the server and tells the coach what happened', () => {
+    const raw = { name: 'X', exercises: [{ exerciseId: 'plank', sets: 2 }] };
+    expect(parseProposal({ ...raw, replacesRoutine: 'R2' }, () => true)?.replacesRoutine).toBe('R2');
+    expect(parseProposal({ ...raw, replacesRoutine: 'some-uuid' }, () => true)).not.toHaveProperty('replacesRoutine');
+    const p = parseProposal(raw, () => true)!;
+    expect(proposalMemory(p, 'accepted', { routineId: 'r1', name: 'Pierna' })).toContain('Changes proposed to routine "Pierna"');
+    expect(proposalMemory(p, 'rejected', { routineId: 'r1', name: 'Pierna' })).toContain('user rejected the changes');
   });
 });

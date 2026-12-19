@@ -3,7 +3,9 @@
  * sends the most recent turns (the server rejects more than COACH_MAX_TURNS or longer texts).
  */
 
-import { proposalMemory, type CoachProposal, type ProposalStatus } from './proposal';
+import type { RoutineDraft } from '@/features/routines/domain/types';
+
+import { proposalMemory, type CoachProposal, type ProposalStatus, type ProposalTarget } from './proposal';
 
 /** Mirrors COACH_LIMITS in supabase/functions/_shared/coach.ts. */
 export const COACH_MAX_TURNS = 20;
@@ -23,8 +25,12 @@ export interface CoachMessage {
   /** A routine the coach proposed with this reply, and what the user did with it. */
   proposal?: CoachProposal;
   proposalStatus?: ProposalStatus;
-  /** Routine created when the user accepted the proposal. */
+  /** Routine created (or changed) when the user accepted the proposal. */
   routineId?: string;
+  /** Saved routine the proposal changes (null/absent = a new routine). */
+  target?: ProposalTarget;
+  /** The routine as it was before the changes were applied, to undo them. */
+  previousRoutine?: RoutineDraft;
 }
 
 export type DraftError = 'empty' | 'tooLong';
@@ -45,7 +51,7 @@ export function turnsForRequest(history: readonly CoachMessage[], newText: strin
   const turns: { role: CoachRole; text: string }[] = [];
   for (const m of history) {
     if (m.simulated) continue;
-    const memory = m.role === 'assistant' && m.proposal ? `\n${proposalMemory(m.proposal, m.proposalStatus ?? 'pending')}` : '';
+    const memory = m.role === 'assistant' && m.proposal ? `\n${proposalMemory(m.proposal, m.proposalStatus ?? 'pending', m.target)}` : '';
     const text = `${m.text.trim()}${memory}`.trim().slice(0, COACH_MAX_MESSAGE_CHARS);
     if (!text) continue;
     const last = turns[turns.length - 1];

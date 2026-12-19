@@ -7,7 +7,9 @@ import { supabase } from '@/lib/supabase';
 
 import { recordAiConsent, sendCoachMessage } from '../data/coachRemote';
 import { appendMessages, turnsForRequest, validateDraft, type CoachMessage } from '../domain/conversation';
-import type { ProposalStatus } from '../domain/proposal';
+import type { RoutineDraft } from '@/features/routines/domain/types';
+
+import type { ProposalStatus, ProposalTarget } from '../domain/proposal';
 import type { CoachErrorKind, CoachPlanName, CoachRemaining } from '../domain/response';
 
 interface CoachState {
@@ -31,10 +33,13 @@ interface CoachState {
   bindUser: (userId: string) => void;
   giveConsent: () => Promise<boolean>;
   withdrawConsent: () => Promise<boolean>;
-  /** Sends a message. `context` is the data summary ('' when not shared). Returns true when a reply arrived. */
-  send: (text: string, locale: 'es' | 'en', context: string) => Promise<boolean>;
-  /** Records what the user did with a proposal (routineId when accepted). */
-  setProposalStatus: (messageId: string, status: ProposalStatus, routineId?: string) => void;
+  /**
+   * Sends a message. `context` is the data summary ('' when not shared); `routineRefs` maps the
+   * references in it (R1…) to the routines they stand for. Returns true when a reply arrived.
+   */
+  send: (text: string, locale: 'es' | 'en', context: string, routineRefs?: Readonly<Record<string, ProposalTarget>>) => Promise<boolean>;
+  /** Records what the user did with a proposal (routineId when accepted; previousRoutine to undo applied changes). */
+  setProposalStatus: (messageId: string, status: ProposalStatus, extra?: { routineId?: string; previousRoutine?: RoutineDraft | null }) => void;
   clearConversation: () => void;
   dismissError: () => void;
 }
@@ -81,7 +86,7 @@ export const useCoachStore = create<CoachState>()(
           return false;
         }
       },
-      send: async (text, locale, context) => {
+      send: async (text, locale, context, routineRefs = {}) => {
         if (get().sending || validateDraft(text)) return false;
         if (!supabase) {
           set({ error: 'notConfigured' });
@@ -99,8 +104,12 @@ export const useCoachStore = create<CoachState>()(
         if (outcome.ok) {
           const reply: CoachMessage = { id: newId(), role: 'assistant', text: outcome.reply, createdAt: new Date().toISOString(), simulated: outcome.simulated || undefined };
           if (outcome.proposal) {
-            reply.proposal = outcome.proposal;
+            const { replacesRoutine, ...proposal } = outcome.proposal;
+            // A reference we did not send (or no data shared) becomes a new routine instead.
+            const target = replacesRoutine ? routineRefs[replacesRoutine] : undefined;
+            reply.proposal = proposal;
             reply.proposalStatus = 'pending';
+            if (target) reply.target = target;
           }
           set((s) => ({ messages: appendMessages(s.messages, reply), sending: false, remaining: outcome.remaining, plan: outcome.plan }));
           return true;
@@ -115,8 +124,16 @@ export const useCoachStore = create<CoachState>()(
         }));
         return false;
       },
-      setProposalStatus: (messageId, status, routineId) =>
-        set((s) => ({ messages: s.messages.map((m) => (m.id === messageId && m.proposal ? { ...m, proposalStatus: status, routineId: routineId ?? m.routineId } : m)) })),
+      setProposalStatus: (messageId, status, extra = {}) =>
+        set((s) => ({
+          messages: s.messages.map((m) => {
+            if (m.id !== messageId || !m.proposal) return m;
+            const next: CoachMessage = { ...m, proposalStatus: status, routineId: extra.routineId ?? m.routineId };
+            if (extra.previousRoutine === null) delete next.previousRoutine;
+            else if (extra.previousRoutine) next.previousRoutine = extra.previousRoutine;
+            return next;
+          }),
+        })),
       clearConversation: () => set({ messages: [], error: null }),
       dismissError: () => set({ error: null }),
     }),

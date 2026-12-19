@@ -241,7 +241,7 @@ function Conversation() {
   const shareData = useCoachStore((s) => s.shareData);
   const send = useCoachStore((s) => s.send);
   const dismissError = useCoachStore((s) => s.dismissError);
-  const { locale, context } = useCoachContext();
+  const { locale, context, routineRefs } = useCoachContext();
   const [draft, setDraft] = useState('');
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -253,7 +253,7 @@ function Conversation() {
   const submit = async (text: string) => {
     if (validateDraft(text) || sending) return;
     setDraft('');
-    await send(text, locale, shareData ? context : '');
+    await send(text, locale, shareData ? context : '', shareData ? routineRefs : {});
   };
 
   const retry = async () => {
@@ -261,7 +261,7 @@ function Conversation() {
     // The failed message is already in the conversation: drop it and send it again.
     useCoachStore.setState((s) => ({ messages: s.messages.filter((m) => m.id !== lastUser.id) }));
     setDraft('');
-    await send(lastUser.text, locale, shareData ? context : '');
+    await send(lastUser.text, locale, shareData ? context : '', shareData ? routineRefs : {});
   };
 
   const suggestions = [t('coach.suggestion1'), t('coach.suggestion2'), t('coach.suggestion3')];

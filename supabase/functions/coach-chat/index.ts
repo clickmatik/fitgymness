@@ -26,6 +26,7 @@ import {
   refusalReply,
   remaining,
   simulatedProposal,
+  simulatedTarget,
   simulatedReply,
   validateCoachRequest,
   type CoachRequest,
@@ -146,7 +147,8 @@ Deno.serve(async (req) => {
 
   if (simulated) {
     await finish({ status: 'ok', provider: 'mock', model: 'mock' });
-    const proposal = asksForRoutine(request) ? simulatedProposal(request.locale) : null;
+    const target = simulatedTarget(request);
+    const proposal = target || asksForRoutine(request) ? simulatedProposal(request.locale, target) : null;
     return json(200, { reply: simulatedReply(request.locale, request), proposal, simulated: true, plan, remaining: remaining(quota) });
   }
 

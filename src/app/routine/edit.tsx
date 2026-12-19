@@ -17,7 +17,7 @@ import { useRoutineDraftStore, useRoutineStore } from '@/features/routines/state
 import { confirmAsync, notify } from '@/lib/dialogs';
 import { useTheme } from '@/theme/ThemeProvider';
 
-/** Create (no id), edit (id) or finish a prepared draft (prefilled=1, e.g. from the coach) a routine. */
+/** Create (no id), edit (id) or finish a prepared draft (prefilled=1, e.g. from the coach; with id when it changes a saved routine). */
 export default function RoutineEditScreen() {
   const { t, i18n } = useTranslation();
   const getExercise = useExerciseLookup();
@@ -33,7 +33,7 @@ export default function RoutineEditScreen() {
   const routinesLoaded = useRoutineStore((s) => s.loaded);
   const refreshRoutines = useRoutineStore((s) => s.refresh);
   const existingFolders = folderNames(allRoutines, i18n.language);
-  const [loading, setLoading] = useState(!!id);
+  const [loading, setLoading] = useState(!!id && prefilled !== '1');
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -59,9 +59,10 @@ export default function RoutineEditScreen() {
   }, [routinesLoaded, refreshRoutines]);
 
   useEffect(() => {
+    // A prepared draft (loadDraft, e.g. coach changes to a saved routine) is already in the store: keep it.
+    if (prefilled === '1') return;
     if (!id) {
-      // A prepared draft (loadDraft) is already in the store: keep it.
-      if (prefilled !== '1') load(null);
+      load(null);
       return;
     }
     let cancelled = false;

@@ -13,6 +13,7 @@ import {
   remaining,
   simulatedProposal,
   simulatedReply,
+  simulatedTarget,
   validateCoachRequest,
 } from '../coach';
 import { COACH_EXERCISES } from '../exerciseCatalog';
@@ -144,5 +145,24 @@ describe('routine proposals', () => {
     const p = simulatedProposal('es');
     expect(p.name).toContain('simulada');
     expect(normalizeProposal({ name: p.name, notes: p.notes, exercises: p.exercises.map((e) => ({ exercise_id: e.exerciseId, sets: e.sets, rep_min: e.repMin ?? undefined, rep_max: e.repMax ?? undefined, rest_seconds: e.restSeconds })) })).toEqual(p);
+  });
+
+  it('keeps a valid routine reference and drops anything else', () => {
+    const base = { name: 'X', exercises: [{ exercise_id: 'plank', sets: 2 }] };
+    expect(normalizeProposal({ ...base, replaces_routine: ' R3 ' })?.replacesRoutine).toBe('R3');
+    expect(normalizeProposal({ ...base, replaces_routine: 'R12' })?.replacesRoutine).toBe('R12');
+    for (const bad of ['R0', 'R13', 'r1', 'routine-uuid', 7]) expect(normalizeProposal({ ...base, replaces_routine: bad })).not.toHaveProperty('replacesRoutine');
+  });
+
+  it('simulated mode targets R1 only when asked to change a shared routine', () => {
+    const ask = (text: string, context: string) => ({ requestId: ID, locale: 'es' as const, context, messages: [{ role: 'user' as const, text }] });
+    const ctx = 'Rutinas guardadas:\n- R1 "Pierna": goblet_squat 3x8-12';
+    expect(simulatedTarget(ask('Cambia mi rutina de pierna', ctx))).toBe('R1');
+    expect(simulatedTarget(ask('Adapta el entreno de hoy', ctx))).toBe('R1');
+    expect(simulatedTarget(ask('Cambia mi rutina', ''))).toBeUndefined();
+    expect(simulatedTarget(ask('Dame una rutina', ctx))).toBeUndefined();
+    const p = simulatedProposal('es', 'R1');
+    expect(p.replacesRoutine).toBe('R1');
+    expect(p.name).toContain('simulados');
   });
 });

@@ -54,10 +54,30 @@ describe('coachStore', () => {
     await useCoachStore.getState().send('rutina', 'es', '');
     const reply = useCoachStore.getState().messages[1]!;
     expect(reply).toMatchObject({ proposal, proposalStatus: 'pending' });
-    useCoachStore.getState().setProposalStatus(reply.id, 'accepted', 'routine-1');
+    useCoachStore.getState().setProposalStatus(reply.id, 'accepted', { routineId: 'routine-1' });
     expect(useCoachStore.getState().messages[1]).toMatchObject({ proposalStatus: 'accepted', routineId: 'routine-1' });
     useCoachStore.getState().setProposalStatus(useCoachStore.getState().messages[0]!.id, 'rejected');
     expect(useCoachStore.getState().messages[0]?.proposalStatus).toBeUndefined();
+  });
+
+  it('links a proposal to the routine its reference stands for, and keeps the snapshot to undo', async () => {
+    const base = { name: 'Pierna+', notes: '', exercises: [{ exerciseId: 'back_squat', sets: 3, repMin: 8, repMax: 10, restSeconds: 120, notes: '' }] };
+    const refs = { R1: { routineId: 'routine-7', name: 'Pierna' } };
+    mockSend.mockResolvedValueOnce({ ok: true, reply: 'Cambios', simulated: false, plan: 'free', remaining: null, proposal: { ...base, replacesRoutine: 'R1' } });
+    await useCoachStore.getState().send('cambia mi pierna', 'es', 'ctx', refs);
+    const reply = useCoachStore.getState().messages[1]!;
+    expect(reply.target).toEqual({ routineId: 'routine-7', name: 'Pierna' });
+    expect(reply.proposal).not.toHaveProperty('replacesRoutine');
+    const previous = { id: 'routine-7', name: 'Pierna', notes: '', weekdays: 1, folder: '', exercises: [] };
+    useCoachStore.getState().setProposalStatus(reply.id, 'accepted', { routineId: 'routine-7', previousRoutine: previous });
+    expect(useCoachStore.getState().messages[1]?.previousRoutine).toEqual(previous);
+    useCoachStore.getState().setProposalStatus(reply.id, 'pending', { previousRoutine: null });
+    expect(useCoachStore.getState().messages[1]).not.toHaveProperty('previousRoutine');
+
+    // A reference that was not sent (e.g. data not shared) becomes a new routine.
+    mockSend.mockResolvedValueOnce({ ok: true, reply: 'Otra', simulated: false, plan: 'free', remaining: null, proposal: { ...base, replacesRoutine: 'R2' } });
+    await useCoachStore.getState().send('cambia otra', 'es', '');
+    expect(useCoachStore.getState().messages[3]).not.toHaveProperty('target');
   });
 
   it('does not send empty messages', async () => {
