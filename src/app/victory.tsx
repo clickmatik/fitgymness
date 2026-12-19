@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -36,6 +37,7 @@ export default function VictoryScreen() {
     );
   }
 
+  const share = (id: string) => router.push({ pathname: '/share-card', params: { kind: 'achievement', id } });
   const unlocked = victory.achievements.filter((a) => a.unlockedOn).length;
   const recent = recentAchievements(victory.achievements, 3);
   const next = nextAchievements(victory.achievements, 3);
@@ -73,13 +75,13 @@ export default function VictoryScreen() {
       {recent.length > 0 ? (
         <View>
           <SectionHeader title={t('victory.recent')} />
-          <AchievementList items={recent} dateFormat={dateFormat} />
+          <AchievementList items={recent} dateFormat={dateFormat} onShare={share} />
         </View>
       ) : null}
       {next.length > 0 ? (
         <View>
           <SectionHeader title={t('victory.next')} />
-          <AchievementList items={next} dateFormat={dateFormat} />
+          <AchievementList items={next} dateFormat={dateFormat} onShare={share} />
         </View>
       ) : null}
 
@@ -89,7 +91,7 @@ export default function VictoryScreen() {
       {CATEGORIES.map((c) => (
         <View key={c}>
           <SectionHeader title={t(`victory.category.${c}`)} />
-          <AchievementList items={victory.achievements.filter((a) => a.category === c)} dateFormat={dateFormat} />
+          <AchievementList items={victory.achievements.filter((a) => a.category === c)} dateFormat={dateFormat} onShare={share} />
         </View>
       ))}
       <AppText variant="caption" tone="tertiary">

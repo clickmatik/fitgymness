@@ -48,6 +48,7 @@ export default function WorkoutSummaryScreen() {
   }, [id]);
 
   const { victory, gain } = useVictory(id);
+  const share = (achievementId: string) => router.push({ pathname: '/share-card', params: { kind: 'achievement', id: achievementId } });
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
   const records = lastFinished && lastFinished.sessionId === id ? lastFinished.records : [];
 
@@ -117,7 +118,7 @@ export default function WorkoutSummaryScreen() {
           {gain.newAchievements.length > 0 ? (
             <View style={{ marginTop: spacing.md }}>
               <SectionHeader title={t('victory.newAchievements')} />
-              <AchievementList items={victory?.achievements.filter((a) => gain.newAchievements.includes(a.id)) ?? []} dateFormat={dateFormat} />
+              <AchievementList items={victory?.achievements.filter((a) => gain.newAchievements.includes(a.id)) ?? []} dateFormat={dateFormat} onShare={share} />
             </View>
           ) : null}
         </FadeIn>
@@ -135,6 +136,9 @@ export default function WorkoutSummaryScreen() {
           ) : (
             <Button label={t('routines.saveFromWorkout')} icon="bookmark-outline" variant="secondary" loading={savingRoutine} onPress={() => void onSaveAsRoutine()} />
           )
+        ) : null}
+        {session ? (
+          <Button label={t('share.workout')} icon="share-outline" variant="secondary" onPress={() => router.push({ pathname: '/share-card', params: { kind: 'workout', id: session.id } })} />
         ) : null}
         <Button label={t('summary.backHome')} size="lg" onPress={() => router.replace('/gym')} />
       </View>

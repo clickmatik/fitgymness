@@ -16,11 +16,12 @@ export interface Theme {
 
 const ThemeContext = createContext<Theme | null>(null);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+/** `scheme` forces one palette for a subtree (e.g. share images always use the dark brand look). */
+export function ThemeProvider({ children, scheme: forced }: { children: ReactNode; scheme?: ColorScheme }) {
   const system = useColorScheme();
   const preference = useSettingsStore((s) => s.themePreference);
   const scheme: ColorScheme =
-    preference === 'system' ? (system === 'light' ? 'light' : 'dark') : preference;
+    forced ?? (preference === 'system' ? (system === 'light' ? 'light' : 'dark') : preference);
 
   const value = useMemo<Theme>(
     () => ({ scheme, colors: colors[scheme], spacing, radii, typography, motion, shadows: shadows[scheme] }),

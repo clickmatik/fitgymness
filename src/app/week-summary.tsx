@@ -159,6 +159,10 @@ export default function WeekSummaryScreen() {
         <Button label={t('weekSummary.askCoach')} icon="sparkles-outline" variant="secondary" onPress={() => router.push({ pathname: '/coach', params: { ask: 'weekly' } })} />
       ) : null}
 
+      {summary && !summary.empty ? (
+        <Button label={t('share.week')} icon="share-outline" variant="secondary" onPress={() => router.push({ pathname: '/share-card', params: { kind: 'week', weekStart } })} />
+      ) : null}
+
       <AppText variant="caption" tone="secondary">
         {t('weekSummary.note')}
       </AppText>
