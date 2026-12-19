@@ -1722,6 +1722,10 @@ const en = {
     },
   },
   streak: {
+    pause: 'Pause streak (holidays, illness…)',
+    resume: 'Resume streak',
+    pausedNow: 'Streak paused: these days count neither as training nor as rest. Resume it when you are back.',
+    pauseNote: 'The pause is saved on this device.',
     days_one: '{{count}}-day streak',
     days_other: '{{count}}-day streak',
     none: 'Day streak',
@@ -1736,7 +1740,7 @@ const en = {
     saved_other: '{{count}} extra rest days saved',
     best_one: 'Your best streak: {{count}} day',
     best_other: 'Your best streak: {{count}} days',
-    how: 'Rest days add to the streak too. With your goal of {{goal}} days a week you can rest up to {{rest}} days in a row and keep it. Every 7 training days earn an extra rest day (up to 3) for longer breaks. Today never breaks it: you have the whole day.',
+    how: 'Rest days add to the streak too. With your goal of {{goal}} days a week you can rest up to {{rest}} days in a row and keep it. Every 7 training days earn an extra rest day (up to 3) for longer breaks. Today never breaks it: you have the whole day. Going on holiday or feeling ill? Pause the streak.',
   },
 
   victory: {

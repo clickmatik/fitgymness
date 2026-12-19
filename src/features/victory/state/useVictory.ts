@@ -14,6 +14,7 @@ import { getWorkoutRepository, useWorkoutStore } from '@/features/workouts/state
 
 import { qualifyingSessions, type VictoryInput } from '../domain/achievements';
 import { dayStreak, type DayStreak } from '../domain/streak';
+import { usePauseStore } from './pauseStore';
 import { computeVictory, victoryGain, type Victory, type VictoryGain } from '../domain/powerLevel';
 
 const ALL_FROM = '0000-01-01';
@@ -55,6 +56,7 @@ export function useVictory(sessionId?: string): VictoryState {
   const sleep = useSleepStore((s) => s.version);
   const getExercise = useExerciseLookup();
   const weeklyDays = useProfileStore((s) => s.preferences.weeklyDays);
+  const pauses = usePauseStore((s) => s.pauses);
   const [state, setState] = useState<VictoryState>({ victory: null, gain: null, streak: null, loaded: false, error: false });
 
   useFocusEffect(
@@ -75,6 +77,7 @@ export function useVictory(sessionId?: string): VictoryState {
             habitChecks: [...habitDone.values()].flatMap((days) => [...days]),
             weeklyDays,
             today: localDateKey(new Date()),
+            pauses,
           };
           const victory = computeVictory({ ...base, ...workouts.stats, records: allRecords(workouts.progress, getExercise) });
           let gain: VictoryGain | null = null;
@@ -88,7 +91,7 @@ export function useVictory(sessionId?: string): VictoryState {
             gain = victoryGain(before, victory);
           }
           const trainingDays = qualifyingSessions(workouts.stats).map((s) => localDateKey(new Date(s.startedAt)));
-          const streak = dayStreak(trainingDays, weeklyDays, localDateKey(new Date()));
+          const streak = dayStreak(trainingDays, weeklyDays, localDateKey(new Date()), pauses);
           if (!cancelled) setState({ victory, gain, streak, loaded: true, error: false });
         })
         .catch(() => {
@@ -98,7 +101,7 @@ export function useVictory(sessionId?: string): VictoryState {
         cancelled = true;
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- the store versions are reload triggers
-    }, [history, water, habits, sleep, getExercise, sessionId, weeklyDays]),
+    }, [history, water, habits, sleep, getExercise, sessionId, weeklyDays, pauses]),
   );
 
   return state;

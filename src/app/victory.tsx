@@ -2,10 +2,11 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, SectionHeader, SkeletonCard, StackScreen, StatusBadge } from '@/components/ui';
+import { AppText, Button, Card, SectionHeader, SkeletonCard, StackScreen, StatusBadge } from '@/components/ui';
 import { POWER_XP } from '@/config/powerLevel';
 import { AchievementList, PowerLevelBlock, StreakBlock } from '@/features/victory/components/VictoryParts';
 import { nextAchievements, recentAchievements, type AchievementCategory } from '@/features/victory/domain/achievements';
+import { usePauseStore } from '@/features/victory/state/pauseStore';
 import { useVictory } from '@/features/victory/state/useVictory';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -19,6 +20,8 @@ export default function VictoryScreen() {
   const { t, i18n } = useTranslation();
   const { spacing } = useTheme();
   const { victory, streak, loaded, error } = useVictory();
+  const pause = usePauseStore((s) => s.pause);
+  const resume = usePauseStore((s) => s.resume);
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
 
   if (error) {
@@ -50,6 +53,14 @@ export default function VictoryScreen() {
       {streak ? (
         <Card style={{ gap: spacing.md }}>
           <StreakBlock streak={streak} />
+          {streak.paused ? (
+            <Button label={t('streak.resume')} icon="play-outline" onPress={resume} />
+          ) : (
+            <Button label={t('streak.pause')} icon="pause-outline" variant="secondary" onPress={pause} />
+          )}
+          <AppText variant="caption" tone="tertiary">
+            {t('streak.pauseNote')}
+          </AppText>
           <AppText variant="caption" tone="tertiary">
             {t('streak.how', { goal: streak.goal, rest: streak.allowedRest })}
           </AppText>

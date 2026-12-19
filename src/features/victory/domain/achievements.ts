@@ -9,7 +9,7 @@ import { isCountedSet } from '@/features/workouts/domain/calculations';
 import type { DatedRecord } from '@/features/workouts/domain/records';
 import type { StatsSession, StatsSet } from '@/features/workouts/domain/stats';
 import { addDays, dateFromKey, localDateKey } from '@/features/nutrition/domain/dates';
-import { streakRuns } from './streak';
+import { pausedDays, streakRuns, type StreakPause } from './streak';
 import { weekStartKey } from '@/features/habits/domain/habits';
 
 export type AchievementCategory = 'training' | 'strength' | 'wellbeing';
@@ -85,6 +85,8 @@ export interface VictoryInput {
   /** Profile training days per week (streak rest allowance) and today's local date. Without `today` streaks are not evaluated. */
   weeklyDays?: number | null;
   today?: string;
+  /** Streak pauses (holidays, illness…). */
+  pauses?: readonly StreakPause[];
 }
 
 export interface AchievementState {
@@ -142,10 +144,13 @@ function metricEvents(input: VictoryInput): Record<Metric, string[]> {
   // streakDays[n − 1] = first day any streak run reached n days.
   const streakDays: string[] = [];
   if (input.today) {
-    for (const run of streakRuns(sessionDays, input.weeklyDays, input.today)) {
-      const length = daysBetween(run.start, run.end) + 1;
-      for (let n = 1; n <= length; n++) {
-        const day = addDays(run.start, n - 1);
+    const pauses = input.pauses ?? [];
+    for (const run of streakRuns(sessionDays, input.weeklyDays, input.today, pauses)) {
+      // Walk the run's days, skipping paused ones: the n-th counted day reaches length n.
+      let n = 0;
+      for (let day = run.start; day <= run.end; day = addDays(day, 1)) {
+        if (pausedDays(pauses, day, day, input.today) > 0) continue;
+        n += 1;
         const cur = streakDays[n - 1];
         if (!cur || day < cur) streakDays[n - 1] = day;
       }

@@ -1020,3 +1020,13 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Tested:** typecheck 0, lint 0, `npm test` 656 pass (4 skipped; streak tests rewritten: 8). Web E2E dark + light: after training today "Racha de 1 día · Hoy ya has entrenado. Puedes descansar hasta 3 días seguidos sin perderla"; 0 console errors.
 - **Not tested:** on a phone.
 
+## Session 61 — 2026-12-19 — Share images, streak achievements, streak pause
+- **Context:** founder: "Sigue trabajando y haz todos los procesos" (keep going through the no-cost items).
+- **Implemented:**
+  - Shareable images (`src/features/sharing`): `ShareCard` (4:5, always the dark brand palette via a new `scheme` prop on `ThemeProvider`), `shareViewAsImage` (native: view-shot PNG → expo-sharing, temp file deleted; web: navigator.share with a file or download), pure `weekShareStats` / `workoutShareStats` / `shareFileName` (only real non-zero training/consistency numbers; never body or food data; file names carry no personal data). Screen `/share-card?kind=achievement|week|workout`; entry points: share icon on unlocked achievements, "Compartir mi semana", "Compartir entreno".
+  - Streak achievements `streak_7`, `streak_30`, `streak_100` (dated on the first day a run reached the length; `streakRuns` shares the walk with `dayStreak`).
+  - Streak pause: `StreakPause`, `pausedDays`, `startPause`, `endPause`; `dayStreak`/`streakRuns`/achievements skip paused days; `usePauseStore` (device-only).
+- **Dependencies:** `react-native-view-shot` 6.1.1 (version from `bundledNativeModules.json`, works in Expo Go), `html2canvas-pro` (needed only by the web preview build; lazy-loaded by view-shot).
+- **Tested:** typecheck 0, lint 0, `npm test` 665 pass (4 skipped; new: 3 share, 6 streak/pause, 1 achievement). Web E2E dark + light: the three share screens render and download `fitgymness-workout-2026-12-19.png`, `fitgymness-achievement-…`, `fitgymness-week-2026-12-14.png` (images checked visually); pause → "Racha en pausa" + "Reanudar racha" → resume → "Racha de 1 día"; 0 console errors.
+- **Not tested:** native share sheet and image quality on a phone.
+

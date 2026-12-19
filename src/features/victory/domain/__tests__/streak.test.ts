@@ -1,6 +1,6 @@
 import { addDays } from '@/features/nutrition/domain/dates';
 
-import { allowedRest, dayStreak, streakGoal } from '../streak';
+import { allowedRest, dayStreak, endPause, pausedDays, startPause, streakGoal, streakRuns } from '../streak';
 
 const D0 = '2026-01-05';
 const day = (n: number) => addDays(D0, n);
@@ -46,5 +46,39 @@ describe('dayStreak', () => {
 
   it('training twice a day counts once', () => {
     expect(dayStreak([day(0), day(0)], 3, day(0))).toMatchObject({ days: 1, trainedDays: 1 });
+  });
+
+  it('pause days neither count as rest nor add days', () => {
+    // Goal 3 (2 free rest): trained day 0, paused days 1–10, trained day 12 → only 1 real rest day.
+    const pauses = [{ start: day(1), end: day(10) }];
+    const s = dayStreak([day(0), day(12)], 3, day(12), pauses);
+    expect(s).toMatchObject({ days: 3, trainedDays: 2, paused: false });
+    expect(dayStreak([day(0), day(12)], 3, day(12)).days).toBe(1); // without the pause it restarted
+  });
+
+  it('an open pause keeps the streak alive today', () => {
+    const s = dayStreak([day(0), day(1)], 3, day(20), [{ start: day(2), end: null }]);
+    expect(s).toMatchObject({ days: 2, paused: true });
+  });
+
+  it('pausedDays counts each day once, inclusive', () => {
+    expect(pausedDays([{ start: day(2), end: day(4) }, { start: day(3), end: day(5) }], day(0), day(10), day(10))).toBe(4);
+    expect(pausedDays([], day(0), day(10), day(10))).toBe(0);
+  });
+
+  it('streakRuns agrees with dayStreak on the current run', () => {
+    const days = [day(0), day(3), day(5)];
+    const runs = streakRuns(days, 3, day(6));
+    expect(runs).toEqual([{ start: day(0), end: day(5) }]);
+  });
+});
+
+describe('pauses', () => {
+  it('start once, end yesterday, or vanish when started today', () => {
+    const open = startPause([], day(3));
+    expect(open).toEqual([{ start: day(3), end: null }]);
+    expect(startPause(open, day(4))).toEqual(open);
+    expect(endPause(open, day(6))).toEqual([{ start: day(3), end: day(5) }]);
+    expect(endPause(open, day(3))).toEqual([]);
   });
 });

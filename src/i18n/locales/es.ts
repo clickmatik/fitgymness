@@ -1724,6 +1724,10 @@ const es: TranslationShape = {
     },
   },
   streak: {
+    pause: 'Pausar racha (vacaciones, enfermedad…)',
+    resume: 'Reanudar racha',
+    pausedNow: 'Racha en pausa: estos días no cuentan ni como entreno ni como descanso. Reanúdala cuando vuelvas.',
+    pauseNote: 'La pausa se guarda en este dispositivo.',
     days_one: 'Racha de {{count}} día',
     days_other: 'Racha de {{count}} días',
     none: 'Racha de días',
@@ -1738,7 +1742,7 @@ const es: TranslationShape = {
     saved_other: '{{count}} días de descanso extra guardados',
     best_one: 'Tu mejor racha: {{count}} día',
     best_other: 'Tu mejor racha: {{count}} días',
-    how: 'Los días de descanso también suman a la racha. Con tu objetivo de {{goal}} días por semana puedes descansar hasta {{rest}} días seguidos sin perderla. Cada 7 días entrenados ganas un día de descanso extra (máximo 3) para descansos más largos. Hoy nunca la rompe: tienes todo el día.',
+    how: 'Los días de descanso también suman a la racha. Con tu objetivo de {{goal}} días por semana puedes descansar hasta {{rest}} días seguidos sin perderla. Cada 7 días entrenados ganas un día de descanso extra (máximo 3) para descansos más largos. Hoy nunca la rompe: tienes todo el día. Si te vas de vacaciones o te pones malo, pausa la racha.',
   },
 
   victory: {
