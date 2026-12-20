@@ -218,13 +218,13 @@ export function toggleSupport(items: readonly FeedItem[], eventId: string, on: b
 
 // --- Server answers -------------------------------------------------------
 
-export type RequestResult = 'sent' | 'accepted' | 'already' | 'not_found' | 'self' | 'no_profile' | 'limit';
-export type ShareResult = 'shared' | 'duplicate' | 'sharing_off' | 'invalid' | 'limit';
+export type RequestResult = 'sent' | 'accepted' | 'already' | 'not_found' | 'self' | 'no_profile' | 'limit' | 'suspended';
+export type ShareResult = 'shared' | 'duplicate' | 'sharing_off' | 'invalid' | 'limit' | 'suspended';
 export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'other';
 export const REPORT_REASONS: readonly ReportReason[] = ['spam', 'harassment', 'inappropriate', 'other'];
 
-const REQUEST_RESULTS: readonly RequestResult[] = ['sent', 'accepted', 'already', 'not_found', 'self', 'no_profile', 'limit'];
-const SHARE_RESULTS: readonly ShareResult[] = ['shared', 'duplicate', 'sharing_off', 'invalid', 'limit'];
+const REQUEST_RESULTS: readonly RequestResult[] = ['sent', 'accepted', 'already', 'not_found', 'self', 'no_profile', 'limit', 'suspended'];
+const SHARE_RESULTS: readonly ShareResult[] = ['shared', 'duplicate', 'sharing_off', 'invalid', 'limit', 'suspended'];
 
 export function asRequestResult(v: unknown): RequestResult | null {
   return REQUEST_RESULTS.includes(v as RequestResult) ? (v as RequestResult) : null;

@@ -1,10 +1,13 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, FeatureRow, ListGroup, Stat, StackScreen, StatusBadge, TextField } from '@/components/ui';
 import { PRICING } from '@/config/pricing';
 import { AccountSection } from '@/features/auth/components/AccountSection';
+import { useAuthStore } from '@/features/auth/state/authStore';
+import { useModerationStore } from '@/features/moderation/state/moderationStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { usePlan } from '@/features/subscription/state/subscriptionStore';
 import { useTrainingStats } from '@/features/workouts/state/useTrainingStats';
@@ -96,12 +99,35 @@ export default function ProfileScreen() {
           description={`${t('profile.subscriptionPlanned')} ${t('profile.pricePreview', { monthly: PRICING.proMonthly, annual: PRICING.proAnnual })}`}
           onPress={() => router.push('/subscription')}
         />
-        <FeatureRow icon="people-outline" title={t('profile.friends')} description={t('profile.friendsPlanned')} badge={{ kind: 'planned', label: t('common.phase', { phase: 5 }) }} />
+        <FeatureRow icon="people-outline" title={t('profile.friends')} description={t('profile.friendsDesc')} onPress={() => router.push('/social')} />
+        <ModerationRow />
       </ListGroup>
 
       <View style={{ marginTop: spacing.xl }}>
         <AccountSection />
       </View>
     </StackScreen>
+  );
+}
+
+/** Admins only: open reports to review (the server decides who is an admin). */
+function ModerationRow() {
+  const { t } = useTranslation();
+  const userId = useAuthStore((s) => s.session?.user.id ?? null);
+  const { isAdmin, reports, load } = useModerationStore();
+  useFocusEffect(
+    useCallback(() => {
+      void load(userId);
+    }, [userId, load]),
+  );
+  if (!isAdmin) return null;
+  return (
+    <FeatureRow
+      icon="shield-checkmark-outline"
+      title={t('moderation.rowTitle')}
+      description={reports.length > 0 ? t('moderation.rowDesc', { count: reports.length }) : t('moderation.rowNone')}
+      badge={reports.length > 0 ? { kind: 'live', label: String(reports.length) } : undefined}
+      onPress={() => router.push('/admin-reports')}
+    />
   );
 }

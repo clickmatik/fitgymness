@@ -1737,6 +1737,141 @@ begin
   perform set_config('role', 'postgres', true);
 end $$;
 
+-- 9zf. Moderation: admins only, auto-hide at 3 different reporters, dismiss / hide / suspend,
+-- suspension survives re-creating the profile, hidden posts and suspended people leave the feed.
+insert into auth.users (id, email) values
+  ('33333333-3333-3333-3333-333333333333', 'carol@example.test'),
+  ('44444444-4444-4444-4444-444444444444', 'dave@example.test'),
+  ('55555555-5555-5555-5555-555555555555', 'erin@example.test');
+insert into public.app_admins (user_id) values ('55555555-5555-5555-5555-555555555555');
+update public.reports set status = 'reviewed'; -- start this section with no open reports
+do $$
+declare
+  a constant text := '11111111-1111-1111-1111-111111111111';
+  b constant text := '22222222-2222-2222-2222-222222222222';
+  c constant text := '33333333-3333-3333-3333-333333333333';
+  d constant text := '44444444-4444-4444-4444-444444444444';
+  admin constant text := '55555555-5555-5555-5555-555555555555';
+  ev uuid;
+  ev2 uuid;
+  rid uuid;
+  n integer;
+begin
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    perform public.admin_is_admin();
+    raise exception 'FAILED: anon called admin_is_admin';
+  exception when insufficient_privilege then
+    raise notice 'ok - anon cannot call admin functions';
+  end;
+
+  -- carol and dave: profiles; alice, carol, dave friends with bob
+  perform pg_temp.sub(c);
+  insert into public.social_profiles (handle) values ('carol_mod');
+  perform pg_temp.sub(d);
+  insert into public.social_profiles (handle) values ('dave_mod');
+  foreach rid in array array[a::uuid, c::uuid, d::uuid] loop
+    perform pg_temp.sub(rid::text);
+    perform public.social_send_request('bob_lifts');
+  end loop;
+  perform pg_temp.sub(b);
+  perform public.social_send_request('alice_fit');
+  perform public.social_send_request('carol_mod');
+  perform public.social_send_request('dave_mod');
+  perform public.social_share_activity('workout:mod1', 'workout', '{"name":"Rude name"}', now() - interval '1 hour');
+  perform public.social_share_activity('workout:mod2', 'workout', '{"name":"Fine"}', now() - interval '2 hours');
+  select id into ev from public.activity_events where source_key = 'workout:mod1';
+  select id into ev2 from public.activity_events where source_key = 'workout:mod2';
+
+  -- non-admins
+  perform pg_temp.sub(a);
+  if public.admin_is_admin() then raise exception 'FAILED: alice is not an admin'; end if;
+  begin
+    perform count(*) from public.admin_open_reports();
+    raise exception 'FAILED: non-admin listed reports';
+  exception when insufficient_privilege then
+    raise notice 'ok - non-admins cannot list reports';
+  end;
+  begin
+    perform public.admin_moderate(gen_random_uuid(), 'dismiss');
+    raise exception 'FAILED: non-admin moderated';
+  exception when insufficient_privilege then
+    raise notice 'ok - non-admins cannot moderate';
+  end;
+  begin
+    perform count(*) from public.app_admins;
+    raise exception 'FAILED: client read app_admins';
+  exception when insufficient_privilege then
+    raise notice 'ok - admin list is not readable';
+  end;
+  begin
+    perform count(*) from public.social_suspensions;
+    raise exception 'FAILED: client read suspensions';
+  exception when insufficient_privilege then
+    raise notice 'ok - suspensions are not readable';
+  end;
+
+  -- auto-hide at 3 different reporters (same person twice counts once)
+  perform public.social_report(b::uuid, ev, 'inappropriate', '');
+  perform public.social_report(b::uuid, ev, 'inappropriate', 'again');
+  perform pg_temp.sub(c);
+  perform public.social_report(b::uuid, ev, 'harassment', '');
+  perform pg_temp.sub(a);
+  if not exists (select 1 from public.social_feed() where event_id = ev) then raise exception 'FAILED: hidden too early'; end if;
+  perform pg_temp.sub(d);
+  perform public.social_report(b::uuid, ev, 'spam', '');
+  perform pg_temp.sub(a);
+  if exists (select 1 from public.social_feed() where event_id = ev) then raise exception 'FAILED: not auto-hidden'; end if;
+  if public.social_support(ev) <> 'not_allowed' then raise exception 'FAILED: support on hidden post'; end if;
+  perform pg_temp.sub(b);
+  if not exists (select 1 from public.social_feed() where event_id = ev) then raise exception 'FAILED: owner should still see own post'; end if;
+  raise notice 'ok - 3 different reporters hide a post for friends';
+
+  -- admin: list, dismiss (unhides auto-hidden)
+  perform pg_temp.sub(admin);
+  if not public.admin_is_admin() then raise exception 'FAILED: admin not recognised'; end if;
+  if public.admin_open_report_count() <> 4 then raise exception 'FAILED: open count'; end if;
+  select report_id, event_reporters into rid, n from public.admin_open_reports() where event_id = ev limit 1;
+  if n <> 3 then raise exception 'FAILED: distinct reporters %', n; end if;
+  if public.admin_moderate(rid, 'dismiss') <> 'done' then raise exception 'FAILED: dismiss'; end if;
+  if public.admin_open_report_count() <> 0 then raise exception 'FAILED: dismiss should close all reports on the post'; end if;
+  perform pg_temp.sub(a);
+  if not exists (select 1 from public.social_feed() where event_id = ev) then raise exception 'FAILED: dismiss should show the post again'; end if;
+  raise notice 'ok - admin lists and dismisses; the post comes back';
+
+  -- hide by admin is permanent
+  perform public.social_report(b::uuid, ev, 'inappropriate', '');
+  perform pg_temp.sub(admin);
+  select report_id into rid from public.admin_open_reports() limit 1;
+  if public.admin_moderate(rid, 'hide') <> 'done' then raise exception 'FAILED: hide'; end if;
+  perform pg_temp.sub(a);
+  if exists (select 1 from public.social_feed() where event_id = ev) then raise exception 'FAILED: admin hide'; end if;
+  raise notice 'ok - admin hides a post';
+
+  -- user report -> suspend
+  perform public.social_report(b::uuid, null, 'harassment', 'insults');
+  perform pg_temp.sub(admin);
+  select report_id into rid from public.admin_open_reports() limit 1;
+  if public.admin_moderate(rid, 'hide') <> 'invalid' then raise exception 'FAILED: hide without a post'; end if;
+  if public.admin_moderate(rid, 'suspend') <> 'done' then raise exception 'FAILED: suspend'; end if;
+  perform pg_temp.sub(a);
+  if exists (select 1 from public.social_feed() where not mine) then raise exception 'FAILED: suspended posts visible'; end if;
+  if public.social_support(ev2) <> 'not_allowed' then raise exception 'FAILED: support a suspended person'; end if;
+  perform pg_temp.sub(b);
+  if public.social_share_activity('workout:mod3', 'workout', '{"name":"x"}', now()) <> 'suspended' then raise exception 'FAILED: suspended share'; end if;
+  if public.social_send_request('alice_fit') <> 'suspended' then raise exception 'FAILED: suspended request'; end if;
+  delete from public.social_profiles where user_id = b::uuid;
+  insert into public.social_profiles (handle, share_activity) values ('bob_lifts', true);
+  if public.social_share_activity('workout:mod4', 'workout', '{"name":"x"}', now()) <> 'suspended' then raise exception 'FAILED: re-created profile escaped suspension'; end if;
+  perform pg_temp.sub(c);
+  if public.social_send_request('bob_lifts') <> 'not_found' then raise exception 'FAILED: request to a suspended person'; end if;
+  raise notice 'ok - suspension stops posting, requests and support, and survives re-creating the profile';
+  perform set_config('role', 'postgres', true);
+end $$;
+delete from public.social_suspensions;
+delete from auth.users where id in ('33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444', '55555555-5555-5555-5555-555555555555');
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

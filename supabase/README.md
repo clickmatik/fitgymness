@@ -90,6 +90,18 @@ When the RevenueCat account exists (founder):
 3. RevenueCat → Integrations → Webhooks: URL `https://<ref>.supabase.co/functions/v1/revenuecat-webhook`, Authorization header = the same secret value.
 
 
+## Report moderation and alert e-mail (`report-alert`, prepared, not deployed)
+
+Migration `20261220000001_moderation.sql`: admins (table `app_admins`, no client access) review open reports in the app (Perfil › Moderación) and can dismiss them, hide the post or suspend the person from Friends (`social_suspensions`, survives re-creating the profile). A post reported by 3 different people is hidden automatically until reviewed. All `admin_*` functions refuse non-admins (RLS-tested and API-tested).
+
+Make someone an admin (service role / SQL editor only, never from the app):
+`insert into public.app_admins (user_id) select id from auth.users where email = '<their sign-in email>';`
+
+`functions/report-alert/` e-mails the admins on every new report, with no personal data (reason and whether it is a post; details only in the app). Logic in `functions/_shared/reportAlert.ts` (Jest-tested). It is written for Resend's HTTP API; it waits on the founder's e-mail provider choice (the same one needed for auth e-mails over SMTP). Without `RESEND_API_KEY` it answers "skipped" and sends nothing. When the provider exists:
+1. Secrets: `REPORT_ALERT_AUTH` (long random value), `REPORT_ALERT_TO`, `REPORT_ALERT_FROM`, `RESEND_API_KEY`.
+2. Deploy: `npx supabase functions deploy report-alert --no-verify-jwt`.
+3. Supabase → Database → Webhooks: on `public.reports` INSERT, POST to `https://<ref>.supabase.co/functions/v1/report-alert` with header `Authorization: <REPORT_ALERT_AUTH>`.
+
 ## AI coach (`coach-chat`, prepared, not deployed)
 
 `functions/coach-chat/` answers the Coach tab. Flow: verify the Supabase user (JWT on) → validate the body (≤ 20 turns, ≤ 2000 chars each, data summary ≤ 4000 chars) → require the latest `ai_processing` consent to be granted → plan from `subscription_entitlements` → `reserve_ai_usage` (atomic quota + idempotency by request id, service role only; RLS-tested) → call Claude → record token usage in `ai_usage_records`. Message text and the data summary are never stored or logged. Pure logic and the system prompt live in `functions/_shared/coach.ts` (Jest-tested). Quotas (`COACH_QUOTAS`) are provisional: Free 5/day · 10/month, Pro 40/day · 300/month.
