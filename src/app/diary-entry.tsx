@@ -176,6 +176,16 @@ export default function DiaryEntryScreen() {
           <View style={{ gap: spacing.lg }}>
             {!id ? (
               <Button
+                label={t('textLog.open')}
+                variant="secondary"
+                icon="create-outline"
+                fullWidth
+                accessibilityHint={t('textLog.openHint')}
+                onPress={() => router.replace({ pathname: '/text-log', params: { date, meal: form.meal } })}
+              />
+            ) : null}
+            {!id ? (
+              <Button
                 label={t('customFoods.title')}
                 variant="secondary"
                 icon="create-outline"

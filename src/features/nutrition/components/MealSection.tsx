@@ -27,6 +27,7 @@ export function MealSection({
   onOpen,
   onSave,
   onCopy,
+  onWrite,
 }: {
   meal: MealType;
   entries: DiaryEntry[];
@@ -37,6 +38,8 @@ export function MealSection({
   onSave?: () => void;
   /** Copy foods from a meal of another day into this one. */
   onCopy?: () => void;
+  /** Opens "Escribe lo que has comido" for this meal. */
+  onWrite?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -103,6 +106,7 @@ export function MealSection({
         <View style={{ flex: 1 }}>
           <Button label={t('nutrition.addTo', { meal: title })} icon="add" variant="secondary" size="sm" fullWidth onPress={onAdd} />
         </View>
+        {onWrite ? <IconButton icon="create-outline" accessibilityLabel={t('textLog.openA11y', { meal: title })} onPress={onWrite} color={colors.textSecondary} /> : null}
         {onCopy ? <IconButton icon="copy-outline" accessibilityLabel={t('copyMeal.openA11y', { meal: title })} onPress={onCopy} color={colors.textSecondary} /> : null}
         {onSave && entries.length > 0 ? (
           <IconButton icon="bookmark-outline" accessibilityLabel={t('savedMeals.saveFromA11y', { meal: title })} onPress={onSave} color={colors.textSecondary} />

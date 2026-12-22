@@ -80,7 +80,7 @@ _Last updated: 2026-12-19 (session 68)._
 |---|---|---|---|
 | Server-side AI layer (quotas, usage ledger) | Implemented for the coach (Session 54): Edge Function `coach-chat` (`deno check` clean, logic Jest-tested), `ai_usage_records` + atomic `reserve_ai_usage` (RLS-tested: no client writes, idempotent, daily/monthly limits, simulated counted apart, failures not counted). Claude via the official SDK; labelled simulated replies without a key. Deployed 2026-12-18 in test mode (no AI key); migration `20261218000003` waiting for apply run 50403748469. Quotas provisional | P0 | Supabase Edge Functions, AI provider key (founder) |
 | AI meal photo (estimate → review → confirm) | Planned | P0 | AI layer, food DB |
-| AI text logging | Planned | P0 | AI layer, food DB |
+| AI text logging | In progress. Session 72: **rule-based first step, no AI**: "Escribe lo que has comido" (pencil icon on each meal + "Escribir lo que he comido" on the add-food screen) splits free text into foods, reads grams / kg / ml / pieces, finds candidates in Mis alimentos and Alimentos básicos (Ciqual), and the user reviews each row (choose food, grams, include) before adding them to the meal. Never guesses grams for pieces (asks), except own foods with a usual serving. Tested (unit + web E2E dark + light). Still Planned: the AI version (needs the Claude key) and portion sizes from a validated source. | P0 | AI layer, food DB |
 | Voice logging | Planned | P2 | text logging |
 | Nutrition label recognition | Planned | P1 | AI layer |
 | Barcode scanning (Open Food Facts) | Implemented (barcode validation, v3 lookup, store and E2E with typed codes against live OFF; **camera scanning not yet run on a device**) | P1 | camera |

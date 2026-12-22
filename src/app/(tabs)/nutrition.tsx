@@ -61,6 +61,7 @@ export default function NutritionScreen() {
         {MEAL_TYPES.map((meal) => (
           <MealSection key={meal} meal={meal} entries={byMeal[meal]} hideNumbers={wellbeingMode} onAdd={() => add(meal)} onOpen={open} onSave={() => router.push({ pathname: '/saved-meal-new', params: { meal } })}
             onCopy={() => router.push({ pathname: '/copy-meal', params: { date, meal } })}
+            onWrite={() => router.push({ pathname: '/text-log', params: { date, meal } })}
           />
         ))}
         <AppText variant="caption" tone="secondary">

@@ -155,6 +155,7 @@ function RootNavigator() {
         <Stack.Screen name="pantry-item" options={{ title: t('pantry.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="custom-food-edit" options={{ title: t('customFoods.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="copy-meal" options={{ title: t('copyMeal.title'), presentation: 'modal' }} />
+        <Stack.Screen name="text-log" options={{ title: t('textLog.title'), presentation: 'modal' }} />
         <Stack.Screen name="saved-meal-new" options={{ title: t('savedMeals.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="habit-edit" options={{ title: t('habits.newTitle'), presentation: 'modal' }} />
         <Stack.Screen name="data-export" options={{ title: t('privacy.export.title') }} />
