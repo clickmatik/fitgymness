@@ -321,6 +321,9 @@ export interface SocialRecordsInput {
   rivalries?: { direction: string; handle: string; exercise_id: string; sender_weight_kg: number; sender_reps: number; recipient_weight_kg: number; recipient_reps: number; phrase_id: string; created_at: string }[];
   rivalryOptIn?: boolean;
   rivalryMuted?: { handle: string }[];
+  /** Friends push preferences (null = never changed, defaults apply) and devices registered for push. */
+  notifications?: { friend_requests: boolean; supports: boolean; rivalry: boolean } | null;
+  pushDevices?: { platform: string; created_at: string }[];
 }
 
 /** Records that only exist on the server for a signed-in user. */
@@ -349,6 +352,10 @@ export type ExportedSocial =
       rivalryOptIn: boolean;
       rivalries: { direction: string; handle: string; exerciseId: string; sender: { weightKg: number; reps: number }; recipient: { weightKg: number; reps: number }; phraseId: string; at: string }[];
       rivalryMuted: string[];
+      /** Friends push preferences; null = defaults (all on). */
+      notifications: { friendRequests: boolean; supports: boolean; rivalry: boolean } | null;
+      /** Phones registered for Friends push (the push token itself is not exported). */
+      pushDevices: { platform: string; registeredAt: string }[];
       /** Reports you sent are kept for moderation and are not readable from the app. */
       note: string;
     };
@@ -856,6 +863,8 @@ function exportSocial(social: SocialRecordsInput | null): ExportedSocial {
         at: r.created_at,
       })),
     rivalryMuted: (social.rivalryMuted ?? []).map((m) => m.handle).sort(byText),
+    notifications: social.notifications ? { friendRequests: social.notifications.friend_requests, supports: social.notifications.supports, rivalry: social.notifications.rivalry } : null,
+    pushDevices: [...(social.pushDevices ?? [])].sort((a, b) => byText(a.created_at, b.created_at)).map((d) => ({ platform: d.platform, registeredAt: d.created_at })),
     note: 'Reports you sent are kept for moderation and cannot be read from the app; ask support for them.',
   };
 }

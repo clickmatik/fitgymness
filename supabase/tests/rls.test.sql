@@ -1892,6 +1892,79 @@ begin
   end;
 end $$;
 
+-- 9zh. Push notifications (prepared): tokens only via RPC and owned by the last registrant,
+-- settings own-only, push_plan service-role only and respects settings, blocks and rivalry mutes.
+insert into public.social_profiles (user_id, handle, display_name) values
+  ('22222222-2222-2222-2222-222222222222', 'bob_push', 'Bob') on conflict (user_id) do nothing;
+do $$
+declare
+  a constant text := '11111111-1111-1111-1111-111111111111';
+  b constant text := '22222222-2222-2222-2222-222222222222';
+  tok constant text := 'ExponentPushToken[abcdefghij0123456789]';
+  req jsonb := jsonb_build_object('requester_id', b, 'addressee_id', a, 'status', 'pending');
+  n integer;
+begin
+  perform set_config('role', 'anon', true);
+  begin
+    perform public.push_register(tok, 'ios');
+    raise exception 'FAILED: anon registered a push token';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.sub(a);
+  if public.push_register('not-a-token', 'ios') <> 'invalid' then raise exception 'FAILED: invalid token accepted'; end if;
+  if public.push_register(tok, 'ios') <> 'registered' then raise exception 'FAILED: register'; end if;
+  if (select count(*) from public.push_tokens) <> 1 then raise exception 'FAILED: own token not visible'; end if;
+  begin
+    insert into public.push_tokens (token, user_id, platform) values ('ExponentPushToken[zzzzzzzzzzzzzz]', a::uuid, 'ios');
+    raise exception 'FAILED: direct token insert';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform * from public.push_plan('friendships', 'INSERT', req);
+    raise exception 'FAILED: client called push_plan';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.sub(b);
+  if (select count(*) from public.push_tokens) <> 0 then raise exception 'FAILED: saw another user''s token'; end if;
+  perform public.push_register(tok, 'android');
+  perform pg_temp.sub(a);
+  if (select count(*) from public.push_tokens) <> 0 then raise exception 'FAILED: token did not move to the last registrant'; end if;
+  perform public.push_register(tok, 'ios');
+  raise notice 'ok - push tokens: RPC only, own only, move to the last registrant';
+
+  perform set_config('role', 'service_role', true);
+  select count(*) into n from public.push_plan('friendships', 'INSERT', req) where kind = 'friend_request' and token = tok and actor_name <> '';
+  if n <> 1 then raise exception 'FAILED: friend request push planned % times', n; end if;
+  select count(*) into n from public.push_plan('friendships', 'UPDATE', jsonb_build_object('requester_id', a, 'addressee_id', b, 'status', 'accepted')) where kind = 'friend_accepted';
+  if n <> 1 then raise exception 'FAILED: accepted push'; end if;
+  select count(*) into n from public.push_plan('rivalry_events', 'INSERT', jsonb_build_object('id', gen_random_uuid(), 'sender_id', b, 'recipient_id', a));
+  if n <> 1 then raise exception 'FAILED: rivalry push'; end if;
+  if exists (select 1 from public.push_plan('friendships', 'DELETE', req)) then raise exception 'FAILED: delete planned'; end if;
+
+  perform pg_temp.sub(a);
+  insert into public.notification_settings (friend_requests) values (false);
+  perform pg_temp.sub(b);
+  if exists (select 1 from public.notification_settings) then raise exception 'FAILED: saw another user''s settings'; end if;
+  perform set_config('role', 'service_role', true);
+  if exists (select 1 from public.push_plan('friendships', 'INSERT', req)) then raise exception 'FAILED: opt-out ignored'; end if;
+  if not exists (select 1 from public.push_plan('rivalry_events', 'INSERT', jsonb_build_object('id', gen_random_uuid(), 'sender_id', b, 'recipient_id', a))) then raise exception 'FAILED: other kinds should still be sent'; end if;
+  perform set_config('role', 'postgres', true);
+  insert into public.rivalry_mutes (muter_id, muted_id) values (a::uuid, b::uuid);
+  perform set_config('role', 'service_role', true);
+  if exists (select 1 from public.push_plan('rivalry_events', 'INSERT', jsonb_build_object('id', gen_random_uuid(), 'sender_id', b, 'recipient_id', a))) then raise exception 'FAILED: muted rivalry pushed'; end if;
+  perform set_config('role', 'postgres', true);
+  delete from public.rivalry_mutes where muter_id = a::uuid;
+  update public.notification_settings set friend_requests = true where user_id = a::uuid;
+  insert into public.blocks (blocker_id, blocked_id) values (a::uuid, b::uuid);
+  perform set_config('role', 'service_role', true);
+  if exists (select 1 from public.push_plan('friendships', 'INSERT', req)) then raise exception 'FAILED: blocked person pushed'; end if;
+  perform set_config('role', 'postgres', true);
+  delete from public.blocks where blocker_id = a::uuid;
+  raise notice 'ok - push_plan respects opt-outs, rivalry mutes and blocks';
+end $$;
+delete from public.push_tokens;
+delete from public.notification_settings;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin

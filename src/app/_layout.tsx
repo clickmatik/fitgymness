@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuthStore } from '@/features/auth/state/authStore';
 import { useProfileStore } from '@/features/onboarding/state/profileStore';
+import { usePushSetup } from '@/features/notifications/state/usePushSetup';
 import { useReminderSync } from '@/features/reminders/state/useReminderSync';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useSubscriptionStore } from '@/features/subscription/state/subscriptionStore';
@@ -70,6 +71,7 @@ function RootNavigator() {
 
   useSyncTriggers();
   useReminderSync();
+  usePushSetup();
 
   // The plan follows the signed-in account (no account = Free).
   const userId = useAuthStore((s) => s.session?.user.id ?? null);

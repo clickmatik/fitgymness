@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, SectionHeader, StackScreen } from '@/components/ui';
+import { PushSettingsCard } from '@/features/notifications/components/PushSettingsCard';
 import { ProfileForm, SocialGate } from '@/features/social/components/SocialParts';
 import { personName } from '@/features/social/domain/social';
 import { useSocialStore } from '@/features/social/state/socialStore';
@@ -39,6 +40,12 @@ export default function SocialProfileScreen() {
         </Card>
         {profile ? (
           <>
+            {userId ? (
+              <>
+                <SectionHeader title={t('push.title')} />
+                <PushSettingsCard userId={userId} />
+              </>
+            ) : null}
             <SectionHeader title={t('social.blockedTitle')} />
             <Card style={{ paddingVertical: blocked.length ? 0 : undefined }}>
               {blocked.length === 0 ? (

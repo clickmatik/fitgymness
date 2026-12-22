@@ -5,7 +5,7 @@
  * URL (the App Store asks for one) and bump LEGAL_VERSION.
  */
 export const CONTENT_STATUS = 'TEMPORARY' as const;
-export const LEGAL_VERSION = 'draft-2026-12-19';
+export const LEGAL_VERSION = 'draft-2026-12-22';
 
 export type LegalDoc = 'privacy' | 'terms';
 
@@ -39,7 +39,7 @@ const es: Record<LegalDoc, LegalText> = {
           'Algunos datos pueden revelar información sobre tu salud (por ejemplo, objetivos de nutrición, peso o medidas corporales). Solo se suben a la nube si das un consentimiento específico, que puedes retirar en cualquier momento; al retirarlo se borra la copia del servidor.',
           'Si tienes Pro: el estado de tu suscripción (plan, renovación y caducidad). Los pagos los gestiona Apple o Google; nunca vemos los datos de tu tarjeta.',
           'Si usas el Coach con IA: tus mensajes y, si lo permites, un resumen de tus datos de la app se envían para generar la respuesta. No guardamos el texto de la conversación en el servidor (se queda en tu dispositivo); solo registramos cuántos mensajes usas para aplicar los límites de tu plan.',
-          'Si usas Amigos: tu nombre de usuario y nombre visible, tus solicitudes, amistades y bloqueos, lo que decidas publicar (entrenos y logros: nombre del entreno, minutos, ejercicios y series; nunca peso corporal, calorías, fotos ni diario), los ánimos que das y las denuncias que envíes. Tus amigos solo ven lo que publicas mientras tengas activado «Compartir mi actividad». Nadie puede buscar ni listar usuarios: solo te encuentra quien sabe tu nombre de usuario exacto.',
+          'Si usas Amigos: tu nombre de usuario y nombre visible, tus solicitudes, amistades y bloqueos, lo que decidas publicar (entrenos y logros: nombre del entreno, minutos, ejercicios y series; nunca peso corporal, calorías, fotos ni diario), los ánimos que das y las denuncias que envíes. Tus amigos solo ven lo que publicas mientras tengas activado «Compartir mi actividad». Nadie puede buscar ni listar usuarios: solo te encuentra quien sabe tu nombre de usuario exacto. Si activas los avisos de Amigos en tu móvil, guardamos un identificador de notificaciones de ese dispositivo y tus preferencias de avisos; los avisos se envían a través del servicio de notificaciones de Expo, Apple y Google, y solo contienen el nombre de tu amigo.',
         ],
       },
       {
@@ -166,7 +166,7 @@ const en: Record<LegalDoc, LegalText> = {
           'Some data may reveal health information (e.g. nutrition goals, weight or body measurements). It is uploaded only with a specific consent you can withdraw at any time; withdrawing deletes the server copy.',
           'With Pro: your subscription status (plan, renewal, expiry). Payments are handled by Apple or Google; we never see your card details.',
           'If you use the AI Coach: your messages and, if you allow it, a summary of your app data are sent to generate the answer. We do not store the conversation text on the server (it stays on your device); we only record how many messages you use to apply your plan limits.',
-          'If you use Friends: your username and display name, your requests, friendships and blocks, what you choose to post (workouts and achievements: workout name, minutes, exercises and sets; never body weight, calories, photos or journal), the cheers you give and the reports you send. Friends only see what you post while "Share my activity" is on. Nobody can search or list users: only people who know your exact username can find you.',
+          'If you use Friends: your username and display name, your requests, friendships and blocks, what you choose to post (workouts and achievements: workout name, minutes, exercises and sets; never body weight, calories, photos or journal), the cheers you give and the reports you send. Friends only see what you post while "Share my activity" is on. Nobody can search or list users: only people who know your exact username can find you. If you turn on Friends notifications on your phone, we keep a notification identifier for that device and your notification preferences; notifications are sent through the Expo, Apple and Google notification services and only contain your friend\'s name.',
         ],
       },
       {

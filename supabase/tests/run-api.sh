@@ -36,7 +36,8 @@ run "${PSQL[@]}" -d "$DB" -c "do \$\$ begin
     ('33333333-3333-3333-3333-333333333333', 'carol@example.test'),
     ('44444444-4444-4444-4444-444444444444', 'dave@example.test'),
     ('55555555-5555-5555-5555-555555555555', 'erin@example.test'),
-    ('66666666-6666-6666-6666-666666666666', 'frank@example.test');
+    ('66666666-6666-6666-6666-666666666666', 'frank@example.test'),
+    ('77777777-7777-7777-7777-777777777777', 'gina@example.test');
   -- Test-only admin (moderation API test). On hosted, admins are added by hand.
   insert into public.app_admins (user_id) values ('55555555-5555-5555-5555-555555555555');"
 

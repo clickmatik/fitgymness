@@ -54,7 +54,7 @@ export async function fetchServerRecords(client: Pick<SupabaseClient, 'from' | '
  */
 async function fetchSocialRecords(client: Pick<SupabaseClient, 'from' | 'rpc'>): Promise<SocialRecordsInput | null> {
   try {
-    const [profileRes, connRes, blockedRes, postsRes, supportsRes, rivalriesRes, mutedRes] = await Promise.all([
+    const [profileRes, connRes, blockedRes, postsRes, supportsRes, rivalriesRes, mutedRes, notifRes, devicesRes] = await Promise.all([
       client.from('social_profiles').select('handle, display_name, share_activity, rivalry_opt_in, created_at').limit(1),
       client.rpc('social_connections'),
       client.rpc('social_blocked_users'),
@@ -62,8 +62,10 @@ async function fetchSocialRecords(client: Pick<SupabaseClient, 'from' | 'rpc'>):
       client.from('supports').select('event_id, created_at').order('created_at', { ascending: true }).limit(5000),
       client.rpc('social_rivalries', { p_limit: 100 }),
       client.rpc('social_rivalry_muted'),
+      client.from('notification_settings').select('friend_requests, supports, rivalry').limit(1),
+      client.from('push_tokens').select('platform, created_at').order('created_at', { ascending: true }).limit(20),
     ]);
-    if (profileRes.error || connRes.error || blockedRes.error || postsRes.error || supportsRes.error || rivalriesRes.error || mutedRes.error) return null;
+    if (profileRes.error || connRes.error || blockedRes.error || postsRes.error || supportsRes.error || rivalriesRes.error || mutedRes.error || notifRes.error || devicesRes.error) return null;
     const rows = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
     const iso = (v: unknown) => normalizeIso(typeof v === 'string' ? v : null) ?? '';
     const txt = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -87,6 +89,11 @@ async function fetchSocialRecords(client: Pick<SupabaseClient, 'from' | 'rpc'>):
         created_at: iso(r.created_at),
       })),
       rivalryMuted: rows(mutedRes.data).map((r) => ({ handle: txt(r.handle) })),
+      notifications: (() => {
+        const n = rows(notifRes.data)[0];
+        return n ? { friend_requests: n.friend_requests !== false, supports: n.supports !== false, rivalry: n.rivalry !== false } : null;
+      })(),
+      pushDevices: rows(devicesRes.data).map((r) => ({ platform: txt(r.platform), created_at: iso(r.created_at) })),
     };
   } catch {
     return null;

@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import { create } from 'zustand';
 
+import { useNotificationsStore } from '@/features/notifications/state/notificationsStore';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 import { parseAuthCallback } from '../domain/callback';
@@ -146,6 +147,8 @@ export const useAuthStore = create<AuthState>()((set) => ({
 
   signOut: async () => {
     if (!supabase) return;
+    // Stop Friends pushes to this phone for the account that is leaving.
+    await useNotificationsStore.getState().forgetDevice();
     await supabase.auth.signOut().catch(() => undefined);
     set({ session: null });
   },
