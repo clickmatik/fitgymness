@@ -1087,3 +1087,10 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Tested:** typecheck 0, lint 0, `npm test` all pass (new moderation + reportAlert unit tests); `npm run test:db` all pass (new 9zf); `npm run test:api` 7/7 (new moderation test). Web E2E dark + light (local PostgREST, seeded reports): admin sees "Revisar denuncias · 5 pendientes", list shows auto-hidden, "más de 24 h", note, person report; Descartar → 2 left (post visible again), Ocultar → 1, Bloquear → empty; DB end state checked (post 2 hidden by admin, 1 suspension); non-admin has no row and the direct URL shows nothing; 0 console errors.
 - **Simulated / not done:** e-mail alert not deployed and never sent (no provider yet). Not tested on a phone. Hosted migration and making the founder an admin need his approval.
 - **Hosted (2026-12-22):** run 50993102097 succeeded (founder approved). Checked with the Supabase MCP: last migration `20261220000001`; RLS on `app_admins` and `social_suspensions`; anon cannot execute `admin_open_reports`; clients cannot read `app_admins`. Founder's account (the only hosted account) added to `app_admins` with his approval.
+
+## Session 70 — 2026-12-22 — Internal security review
+- **Context:** founder (22/12): keep going with everything that needs no payment and no NIF; security review first, then notifications, then food.
+- **Done:** review of the hosted project (advisors + SQL checks on RLS, policies, grants, definer functions, storage), Edge Functions, app secrets/session/logs, repo, npm audit. Report: `docs/SECURITY_REVIEW.md`.
+- **Fixed:** migration `20261222000001_security_hardening.sql` — revoke client EXECUTE on trigger helpers; size cap on `training_preferences.equipment`. RLS test 9zg.
+- **Tested:** typecheck 0, lint 0, `npm test` 704 passed / 7 skipped, `npm run test:db` all pass, `npm run test:api` 7/7.
+- **Open (see report):** leaked-password protection (paid plan), server minimum password length 8 (free dashboard setting, founder), SMTP, per-user row caps, npm audit items in build tooling (wait for Expo patch), web build session storage.

@@ -1872,6 +1872,26 @@ end $$;
 delete from public.social_suspensions;
 delete from auth.users where id in ('33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444', '55555555-5555-5555-5555-555555555555');
 
+-- 9zg. Security hardening (2026-12-22): no client EXECUTE on trigger helpers; equipment size cap
+do $$
+declare cname text;
+begin
+  if has_function_privilege('anon', 'public.set_server_updated_at()', 'execute')
+     or has_function_privilege('authenticated', 'public.skip_stale_update()', 'execute')
+     or has_function_privilege('anon', 'public.enforce_adult_profile()', 'execute') then
+    raise exception 'FAILED: trigger helpers executable by clients';
+  end if;
+  raise notice 'ok - trigger helpers are not executable by clients';
+  begin
+    insert into public.training_preferences (user_id, equipment) values ('11111111-1111-1111-1111-111111111111', array_fill('dumbbell'::text, array[41]));
+    raise exception 'FAILED: oversized equipment list accepted';
+  exception when check_violation then
+    get stacked diagnostics cname = constraint_name;
+    if cname <> 'training_preferences_equipment_size' then raise exception 'FAILED: wrong check %', cname; end if;
+    raise notice 'ok - oversized equipment list rejected';
+  end;
+end $$;
+
 -- 10. Account deletion cascades and only affects the caller
 do $$
 begin
