@@ -102,6 +102,15 @@ Make someone an admin (service role / SQL editor only, never from the app):
 2. Deploy: `npx supabase functions deploy report-alert --no-verify-jwt`.
 3. Supabase → Database → Webhooks: on `public.reports` INSERT, POST to `https://<ref>.supabase.co/functions/v1/report-alert` with header `Authorization: <REPORT_ALERT_AUTH>`.
 
+## Friends push notifications (`push-notify`, prepared, not deployed)
+
+Migration `20261222000002_push_notifications.sql`: `push_tokens` (written only via `push_register` / `push_unregister`; a token belongs to whoever registered it last), `notification_settings` (per-type opt-outs, all on by default) and the service-role function `push_plan`, which decides who to notify for a webhook row and checks preferences, blocks, rivalry mutes, suspensions and hidden posts (RLS-tested). `functions/push-notify/` formats the text in the recipient's language (only the friend's display name; logic in `functions/_shared/push.ts`, Jest-tested) and sends through Expo's push service, deleting tokens Expo reports as gone.
+
+Needs a TestFlight / App Store / development build with push credentials (Apple Developer account; EAS manages the APNs key). Expo Go and the web build cannot receive these pushes. When that build exists:
+1. Secret `PUSH_WEBHOOK_AUTH` (long random value); optionally `EXPO_ACCESS_TOKEN`.
+2. Deploy: `npx supabase functions deploy push-notify --no-verify-jwt`.
+3. Supabase → Database → Webhooks, each POST to `https://<ref>.supabase.co/functions/v1/push-notify` with header `Authorization: <PUSH_WEBHOOK_AUTH>`: `friendships` INSERT + UPDATE, `supports` INSERT, `rivalry_events` INSERT.
+
 ## AI coach (`coach-chat`, prepared, not deployed)
 
 `functions/coach-chat/` answers the Coach tab. Flow: verify the Supabase user (JWT on) → validate the body (≤ 20 turns, ≤ 2000 chars each, data summary ≤ 4000 chars) → require the latest `ai_processing` consent to be granted → plan from `subscription_entitlements` → `reserve_ai_usage` (atomic quota + idempotency by request id, service role only; RLS-tested) → call Claude → record token usage in `ai_usage_records`. Message text and the data summary are never stored or logged. Pure logic and the system prompt live in `functions/_shared/coach.ts` (Jest-tested). Quotas (`COACH_QUOTAS`) are provisional: Free 5/day · 10/month, Pro 40/day · 300/month.
