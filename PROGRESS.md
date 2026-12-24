@@ -1113,3 +1113,7 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Done:** `app.json` — iPhone only (no iPad screenshots needed), `usesNonExemptEncryption: false`, push entitlement on for builds, permission texts localised (`locales/es.json`, `locales/en.json`); `eas.json` with development / preview / production profiles; `expo-dev-client` installed (SDK 58 version). `docs/STORE_RELEASE.md`: founder steps, App Privacy answers, review notes, screenshots.
 - **Checked:** `expo config --type introspect` shows ITSAppUsesNonExemptEncryption false, permission strings and `aps-environment`; web export OK; typecheck, lint, `npm test` pass.
 - **Not done:** no native build (needs the Apple Developer account). `aps-environment` is `development` from the plugin default; confirm EAS sets production for store builds on the first build.
+
+## Session 74 — 2026-12-24 — Pantry "use soon" reminder
+- **Implemented:** `pantrySpecs` in `reminders/domain` (one-off notification on the day before an item's date at the chosen time, names merged per day, next 7 days, past time today skipped); `PantryReminder` setting persisted with the other reminders; DATE trigger in `reminderNotifier`; pantry items loaded only when the reminder is on; `useReminderSync` reschedules on pantry changes; "Despensa" section in Recordatorios.
+- **Tested:** unit (domain + store with a fixed clock); typecheck, lint, `npm test` pass. Not tested on a phone (local notifications only fire on a device).

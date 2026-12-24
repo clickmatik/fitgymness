@@ -24,6 +24,12 @@ export interface ReminderNotifier {
 }
 
 const CHANNEL_ID = 'reminders';
+
+/** YYYY-MM-DD + time as a local Date (the phone's time zone). */
+function localDate(key: string, hour: number, minute: number): Date {
+  const [y, m, d] = key.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d, hour, minute);
+}
 const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 
 export const expoReminderNotifier: ReminderNotifier = {
@@ -45,8 +51,9 @@ export const expoReminderNotifier: ReminderNotifier = {
       await Notifications.scheduleNotificationAsync({
         identifier: spec.id,
         content: { title, body, sound: 'default', data: { kind: 'reminder', reminder: spec.kind } },
-        trigger:
-          spec.weekday == null
+        trigger: spec.date
+          ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: localDate(spec.date, spec.hour, spec.minute), channelId: CHANNEL_ID }
+          : spec.weekday == null
             ? { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: spec.hour, minute: spec.minute, channelId: CHANNEL_ID }
             : { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: spec.weekday, hour: spec.hour, minute: spec.minute, channelId: CHANNEL_ID },
       });

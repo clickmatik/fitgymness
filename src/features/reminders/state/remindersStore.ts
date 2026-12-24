@@ -3,6 +3,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { Habit } from '@/features/habits/domain/habits';
 import { getHabitRepository } from '@/features/habits/state/habitStore';
+import { localDateKey } from '@/features/nutrition/domain/dates';
+import { getPantryRepository } from '@/features/nutrition/state/pantryStore';
 import { getRoutineRepository } from '@/features/routines/state/routineStore';
 import type { AlertPermission } from '@/features/workouts/data/restNotifier';
 import i18n from '@/i18n';
@@ -10,13 +12,17 @@ import { syncKvStorage } from '@/lib/kvStorage';
 
 import { expoReminderNotifier, type ReminderNotifier } from '../data/reminderNotifier';
 import {
+  DEFAULT_PANTRY_REMINDER,
   DEFAULT_WATER_REMINDER,
   DEFAULT_WORKOUT_REMINDER,
   normalizeHabitReminderTimes,
+  normalizePantryReminder,
   normalizeWaterReminder,
   normalizeWorkoutReminder,
   reminderPlan,
   shortNameList,
+  type PantryDue,
+  type PantryReminder,
   type PlannedRoutine,
   type ReminderSpec,
   type WaterReminder,
@@ -26,10 +32,20 @@ import {
 let notifier: ReminderNotifier = expoReminderNotifier;
 let loadHabits: () => Promise<Habit[]> = async () => (await getHabitRepository()).list();
 let loadRoutines: () => Promise<PlannedRoutine[]> = async () => (await getRoutineRepository()).list();
+let loadPantry: () => Promise<PantryDue[]> = async () => (await getPantryRepository()).list();
+let clock: () => Date = () => new Date();
 
 /** Test seam: swap the native notifier and the habit / routine sources. */
-export function setReminderDeps(deps: { notifier?: ReminderNotifier; loadHabits?: () => Promise<Habit[]>; loadRoutines?: () => Promise<PlannedRoutine[]> }): void {
+export function setReminderDeps(deps: {
+  notifier?: ReminderNotifier;
+  loadHabits?: () => Promise<Habit[]>;
+  loadRoutines?: () => Promise<PlannedRoutine[]>;
+  loadPantry?: () => Promise<PantryDue[]>;
+  clock?: () => Date;
+}): void {
   if (deps.notifier) notifier = deps.notifier;
+  if (deps.loadPantry) loadPantry = deps.loadPantry;
+  if (deps.clock) clock = deps.clock;
   if (deps.loadHabits) loadHabits = deps.loadHabits;
   if (deps.loadRoutines) loadRoutines = deps.loadRoutines;
 }
@@ -39,6 +55,13 @@ function routineTitle(names: readonly string[]): string {
   const { shown, more } = shortNameList(names);
   const list = more > 0 ? i18n.t('reminders.notification.namesMore', { names: shown.join(', '), count: more }) : shown.length === 2 ? i18n.t('reminders.notification.namesTwo', { a: shown[0], b: shown[1] }) : (shown[0] ?? '');
   return i18n.t('reminders.notification.workoutTitle', { names: list });
+}
+
+/** "Usa pronto: yogur" / "Usa pronto: yogur, pollo y 2 más". */
+function pantryTitle(names: readonly string[]): string {
+  const { shown, more } = shortNameList(names);
+  const list = more > 0 ? i18n.t('reminders.notification.namesMore', { names: shown.join(', '), count: more }) : shown.length === 2 ? i18n.t('reminders.notification.namesTwo', { a: shown[0], b: shown[1] }) : (shown[0] ?? '');
+  return i18n.t('reminders.notification.pantryTitle', { names: list });
 }
 
 /** Serialises scheduling so the last settings always win. */
@@ -53,6 +76,8 @@ interface RemindersState {
   water: WaterReminder;
   /** One time for planned workouts; fires only on weekdays some routine is planned for. */
   workout: WorkoutReminder;
+  /** "Use soon" pantry reminder: the day before an item's date, at one time. */
+  pantry: PantryReminder;
   /** Habit id → minutes after midnight. Stored on this device only. */
   habitTimes: Record<string, number>;
   permission: AlertPermission | null;
@@ -62,6 +87,7 @@ interface RemindersState {
   error: boolean;
   setWater: (patch: Partial<WaterReminder>) => Promise<void>;
   setWorkout: (patch: Partial<WorkoutReminder>) => Promise<void>;
+  setPantry: (patch: Partial<PantryReminder>) => Promise<void>;
   setHabitTime: (habitId: string, minutes: number | null) => Promise<void>;
   /** Recomputes and reschedules every reminder. `ask` requests permission if it was never asked. */
   apply: (ask: boolean) => Promise<void>;
@@ -73,6 +99,7 @@ export const useRemindersStore = create<RemindersState>()(
     (set, get) => ({
       water: DEFAULT_WATER_REMINDER,
       workout: DEFAULT_WORKOUT_REMINDER,
+      pantry: DEFAULT_PANTRY_REMINDER,
       habitTimes: {},
       permission: null,
       skippedHabitIds: [],
@@ -85,6 +112,10 @@ export const useRemindersStore = create<RemindersState>()(
         set({ workout: normalizeWorkoutReminder({ ...get().workout, ...patch }) });
         return get().apply(patch.enabled === true);
       },
+      setPantry: (patch) => {
+        set({ pantry: normalizePantryReminder({ ...get().pantry, ...patch }) });
+        return get().apply(patch.enabled === true);
+      },
       setHabitTime: (habitId, minutes) => {
         const habitTimes = { ...get().habitTimes };
         if (minutes == null) delete habitTimes[habitId];
@@ -95,11 +126,18 @@ export const useRemindersStore = create<RemindersState>()(
       apply: (ask) =>
         enqueue(async () => {
           try {
-            const [habits, routines] = await Promise.all([loadHabits(), loadRoutines()]);
+            const pantryOn = get().pantry.enabled;
+            const [habits, routines, pantryItems] = await Promise.all([loadHabits(), loadRoutines(), pantryOn ? loadPantry() : Promise.resolve([])]);
+            const now = clock();
             // Forget times of habits that no longer exist.
             const live = new Set(habits.map((h) => h.id));
             const habitTimes = Object.fromEntries(Object.entries(get().habitTimes).filter(([id]) => live.has(id)));
-            const plan = reminderPlan(get().water, habits, habitTimes, get().workout, routines);
+            const plan = reminderPlan(get().water, habits, habitTimes, get().workout, routines, {
+              reminder: get().pantry,
+              items: pantryItems,
+              today: localDateKey(now),
+              nowMinutes: now.getHours() * 60 + now.getMinutes(),
+            });
             let permission = await notifier.getPermission();
             if (permission === 'undetermined' && ask && plan.specs.length > 0) permission = await notifier.requestPermission();
             set({ habitTimes, permission, skippedHabitIds: plan.skippedHabitIds, error: false });
@@ -110,7 +148,9 @@ export const useRemindersStore = create<RemindersState>()(
                 ? { title: i18n.t('reminders.notification.waterTitle'), body: i18n.t('reminders.notification.waterBody') }
                 : spec.kind === 'workout'
                   ? { title: routineTitle(spec.routineNames ?? []), body: i18n.t('reminders.notification.workoutBody') }
-                  : { title: names.get(spec.habitId ?? '') ?? i18n.t('habits.title'), body: i18n.t('reminders.notification.habitBody') };
+                  : spec.kind === 'pantry'
+                    ? { title: pantryTitle(spec.itemNames ?? []), body: i18n.t('reminders.notification.pantryBody') }
+                    : { title: names.get(spec.habitId ?? '') ?? i18n.t('habits.title'), body: i18n.t('reminders.notification.habitBody') };
             await notifier.replaceAll(plan.specs, contentOf, i18n.t('reminders.channel'));
           } catch {
             set({ error: true });
@@ -126,10 +166,16 @@ export const useRemindersStore = create<RemindersState>()(
       name: 'fitgymness.reminders',
       version: 1,
       storage: createJSONStorage(() => syncKvStorage),
-      partialize: (s) => ({ water: s.water, workout: s.workout, habitTimes: s.habitTimes }),
+      partialize: (s) => ({ water: s.water, workout: s.workout, pantry: s.pantry, habitTimes: s.habitTimes }),
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<Pick<RemindersState, 'water' | 'workout' | 'habitTimes'>>;
-        return { ...current, water: normalizeWaterReminder(p.water), workout: normalizeWorkoutReminder(p.workout), habitTimes: normalizeHabitReminderTimes(p.habitTimes) };
+        const p = (persisted ?? {}) as Partial<Pick<RemindersState, 'water' | 'workout' | 'pantry' | 'habitTimes'>>;
+        return {
+          ...current,
+          water: normalizeWaterReminder(p.water),
+          workout: normalizeWorkoutReminder(p.workout),
+          pantry: normalizePantryReminder(p.pantry),
+          habitTimes: normalizeHabitReminderTimes(p.habitTimes),
+        };
       },
     },
   ),

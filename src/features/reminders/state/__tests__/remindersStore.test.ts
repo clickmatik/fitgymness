@@ -35,7 +35,7 @@ function setup(initial: AlertPermission, onRequest: AlertPermission = 'granted',
     },
   };
   setReminderDeps({ notifier: n, loadHabits: async () => habits, loadRoutines: async () => routines });
-  useRemindersStore.setState({ water: { enabled: false, startMinutes: 600, endMinutes: 720, everyMinutes: 120 }, workout: { enabled: false, minutes: 1080 }, habitTimes: {}, permission: null, skippedHabitIds: [], error: false });
+  useRemindersStore.setState({ water: { enabled: false, startMinutes: 600, endMinutes: 720, everyMinutes: 120 }, workout: { enabled: false, minutes: 1080 }, pantry: { enabled: false, minutes: 600 }, habitTimes: {}, permission: null, skippedHabitIds: [], error: false });
   return log;
 }
 
@@ -103,5 +103,23 @@ describe('workout reminder', () => {
     await useRemindersStore.getState().setWorkout({ enabled: true });
     await useRemindersStore.getState().setWorkout({ enabled: false });
     expect(log[1]).toBe('replace:');
+  });
+
+  it('pantry: one reminder the day before each date, with the item names', async () => {
+    const log = setup('granted');
+    setReminderDeps({
+      clock: () => new Date(2026, 11, 24, 12, 0),
+      loadPantry: async () => [
+        { name: 'Yogur', expiresOn: '2026-12-25' },
+        { name: 'Pollo', expiresOn: '2026-12-27' },
+        { name: 'Leche', expiresOn: '2026-12-27' },
+        { name: 'Arroz', expiresOn: null },
+      ],
+    });
+    await useRemindersStore.getState().setPantry({ enabled: true });
+    // 10:00 today has passed, so the yogurt (date tomorrow) gets no reminder today.
+    expect(log).toEqual(['replace:fitgymness.reminder.pantry.2026-12-26=Use soon: Leche and Pollo']);
+    await useRemindersStore.getState().setPantry({ minutes: 20 * 60 });
+    expect(log[1]).toBe('replace:fitgymness.reminder.pantry.2026-12-24=Use soon: Yogur,fitgymness.reminder.pantry.2026-12-26=Use soon: Leche and Pollo');
   });
 });

@@ -38,6 +38,24 @@ export interface WorkoutReminder {
 
 export const DEFAULT_WORKOUT_REMINDER: WorkoutReminder = { enabled: false, minutes: 18 * 60 };
 
+/** One time of day for "use soon" pantry reminders (the day before an item's date). */
+export interface PantryReminder {
+  enabled: boolean;
+  /** Minutes after midnight. */
+  minutes: number;
+}
+
+export const DEFAULT_PANTRY_REMINDER: PantryReminder = { enabled: false, minutes: 10 * 60 };
+/** Pantry reminders are one-off and cover the next days only (rescheduled at every app start / change). */
+export const PANTRY_REMINDER_DAYS = 7;
+
+/** What the pantry reminder needs from an item. */
+export interface PantryDue {
+  name: string;
+  /** YYYY-MM-DD typed by the user, or null. */
+  expiresOn: string | null;
+}
+
 /** What the workout reminder needs from a routine. */
 export interface PlannedRoutine {
   name: string;
@@ -63,6 +81,12 @@ export function normalizeWaterReminder(v: unknown): WaterReminder {
 export function normalizeWorkoutReminder(v: unknown): WorkoutReminder {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof WorkoutReminder, unknown>>;
   return { enabled: o.enabled === true, minutes: isMinute(o.minutes) ? o.minutes : DEFAULT_WORKOUT_REMINDER.minutes };
+}
+
+/** Repairs a stored pantry reminder. */
+export function normalizePantryReminder(v: unknown): PantryReminder {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof PantryReminder, unknown>>;
+  return { enabled: o.enabled === true, minutes: isMinute(o.minutes) ? o.minutes : DEFAULT_PANTRY_REMINDER.minutes };
 }
 
 export function normalizeHabitReminderTimes(v: unknown): Record<string, number> {
@@ -98,8 +122,12 @@ export function waterTimes(w: Pick<WaterReminder, 'startMinutes' | 'endMinutes' 
 /** One repeating notification. `weekday` follows the notification API: 1 = Sunday … 7 = Saturday; absent = every day. */
 export interface ReminderSpec {
   id: string;
-  kind: 'water' | 'workout' | 'habit';
+  kind: 'water' | 'workout' | 'habit' | 'pantry';
   habitId?: string;
+  /** Pantry reminders: one-off on this local date (YYYY-MM-DD) instead of repeating. */
+  date?: string;
+  /** Pantry reminders: names of the items whose date is the next day, sorted. */
+  itemNames?: string[];
   /** Workout reminders: names of the routines planned that day, sorted. */
   routineNames?: string[];
   hour: number;
@@ -135,6 +163,31 @@ export function plannedDays(routines: readonly PlannedRoutine[]): { index: numbe
   return out;
 }
 
+function addDaysKey(key: string, days: number): string {
+  const [y, m, d] = key.split('-').map(Number) as [number, number, number];
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * One-off pantry notifications for the next PANTRY_REMINDER_DAYS days: on each day D at the chosen
+ * time, the items whose date is D + 1 ("use before tomorrow"). A time already past today is skipped.
+ */
+export function pantrySpecs(items: readonly PantryDue[], reminder: PantryReminder, today: string, nowMinutes: number): ReminderSpec[] {
+  if (!reminder.enabled) return [];
+  const specs: ReminderSpec[] = [];
+  for (let i = 0; i < PANTRY_REMINDER_DAYS; i++) {
+    if (i === 0 && nowMinutes >= reminder.minutes) continue;
+    const day = addDaysKey(today, i);
+    const due = addDaysKey(day, 1);
+    const names = [...new Set(items.filter((it) => it.expiresOn === due).map((it) => it.name.trim() || '—'))];
+    if (names.length === 0) continue;
+    names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    specs.push({ id: `${REMINDER_ID_PREFIX}pantry.${day}`, kind: 'pantry', date: day, itemNames: names, hour: Math.floor(reminder.minutes / 60), minute: reminder.minutes % 60 });
+  }
+  return specs;
+}
+
 export interface ReminderPlan {
   specs: ReminderSpec[];
   /** Habits whose reminder did not fit in the budget (in list order, the later ones). */
@@ -151,6 +204,7 @@ export function reminderPlan(
   habitTimes: HabitReminderTimes,
   workout: WorkoutReminder = DEFAULT_WORKOUT_REMINDER,
   routines: readonly PlannedRoutine[] = [],
+  pantry: { reminder: PantryReminder; items: readonly PantryDue[]; today: string; nowMinutes: number } | null = null,
 ): ReminderPlan {
   const specs: ReminderSpec[] = [];
   if (water.enabled) {
@@ -170,6 +224,8 @@ export function reminderPlan(
       });
     }
   }
+  // At most PANTRY_REMINDER_DAYS (7): water 16 + workout 7 + pantry 7 always fit.
+  if (pantry) specs.push(...pantrySpecs(pantry.items, pantry.reminder, pantry.today, pantry.nowMinutes));
   const skippedHabitIds: string[] = [];
   for (const h of habits) {
     const m = habitTimes[h.id];

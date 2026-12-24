@@ -144,3 +144,26 @@ describe('workout reminders', () => {
     expect(shortNameList(['A', 'B', 'C', 'D'])).toEqual({ shown: ['A', 'B'], more: 2 });
   });
 });
+
+describe('pantrySpecs', () => {
+  const { pantrySpecs, normalizePantryReminder } = jest.requireActual<typeof import('../reminders')>('../reminders');
+  const on = { enabled: true, minutes: 9 * 60 };
+  it('covers 7 days, skips past times today and merges names per day', () => {
+    const items = [
+      { name: 'b', expiresOn: '2027-01-01' },
+      { name: 'A', expiresOn: '2027-01-01' },
+      { name: 'A', expiresOn: '2027-01-01' },
+      { name: 'far', expiresOn: '2027-01-30' },
+      { name: 'today', expiresOn: '2026-12-31' },
+    ];
+    expect(pantrySpecs(items, on, '2026-12-31', 8 * 60)).toEqual([{ id: 'fitgymness.reminder.pantry.2026-12-31', kind: 'pantry', date: '2026-12-31', itemNames: ['A', 'b'], hour: 9, minute: 0 }]);
+    expect(pantrySpecs(items, on, '2026-12-31', 9 * 60)).toEqual([]);
+    expect(pantrySpecs(items, { ...on, enabled: false }, '2026-12-31', 0)).toEqual([]);
+    expect(pantrySpecs([{ name: 'x', expiresOn: '2027-01-08' }], on, '2027-01-01', 0)).toHaveLength(1);
+    expect(pantrySpecs([{ name: 'x', expiresOn: '2027-01-09' }], on, '2027-01-01', 0)).toHaveLength(0);
+  });
+  it('repairs stored values', () => {
+    expect(normalizePantryReminder({ enabled: true, minutes: 5000 })).toEqual({ enabled: true, minutes: 600 });
+    expect(normalizePantryReminder(null)).toEqual({ enabled: false, minutes: 600 });
+  });
+});

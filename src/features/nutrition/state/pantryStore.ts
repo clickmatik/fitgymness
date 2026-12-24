@@ -7,7 +7,7 @@ import { pantryFromBought, shoppingFromPantry, type PantryItem, type PantryValue
 import { useShoppingStore } from './shoppingStore';
 
 let repoPromise: Promise<PantryRepository> | null = null;
-function getPantryRepository(): Promise<PantryRepository> {
+export function getPantryRepository(): Promise<PantryRepository> {
   if (!repoPromise) {
     repoPromise = getDb().then((db) => new PantryRepository(db));
     repoPromise.catch(() => {
