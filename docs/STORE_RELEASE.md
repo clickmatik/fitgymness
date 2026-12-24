@@ -63,3 +63,8 @@ Open Food Facts (barcode lookups send the barcode only), RevenueCat (later).
 ## Screenshots (6.9" iPhone, required)
 Suggested set: Hoy (rings), workout in progress, routine list, nutrition diary, progress/victory,
 Friends feed. Use the TestFlight build on the iPhone (Pro Max size required: 1320 × 2868).
+
+## App icon (TEMPORARY)
+- Session 85 replaced the Expo default icon with a **provisional** one in the app's identity (black `#060706`, green `#A3F05B`, italic "F" from Barlow Semi Condensed inside a progress ring): `assets/icon.png` (1024, opaque), Android adaptive foreground/background/monochrome, favicon, `splash-icon.png`.
+- The founder may replace it with a designed logo before the store listing. Keep the same file names and sizes (iOS icon 1024 × 1024 without transparency; Android foreground inside the central 66 %).
+- Splash screen: not configured yet (needs the `expo-splash-screen` config plugin; to set up with the first EAS build).

@@ -1158,3 +1158,7 @@ The founder asked to continue with work that does not need the phone. No schema 
 ## Session 84 — 2026-12-24 — Interval timer
 - **Implemented:** `intervals` domain (presets Tabata / EMOM / custom, limits, total without rest after the last round, `intervalAt(config, elapsedMs)` → phase / round / seconds left / total left, field parsing). Screen `/interval-timer` (format selector, custom fields with ranges, big countdown with phase colour, round and total left, start / pause / resume / reset / again; stops ticking at the end; light haptic per phase change and success at the end via `useHaptics`, so it respects the setting). Row on the Gym tab. Foreground only (stated on screen); a lock-screen version belongs with the planned Live Activity work (needs a dev build).
 - **Tested:** unit (4); typecheck, lint, `npm test`; web E2E dark + light (custom 5/3 × 2: prepare → pause frozen → work round 1 → rest → done + "Otra vez"; 0 console errors).
+
+## Session 85 — 2026-12-24 — Provisional app icon
+- **Implemented:** the app still had the Expo template icon (blue "A" on a grid). Replaced with a TEMPORARY icon set in the app identity (italic "F" + progress ring, black + green) for iOS, Android adaptive (foreground in the safe zone, solid background, white monochrome), favicon and splash image. Generated from the bundled Barlow Semi Condensed font (OFL). Notes in `docs/STORE_RELEASE.md`. Founder can swap in a designed logo.
+- **Tested:** visual check of the generated files only (a phone home screen needs a build).
