@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -92,6 +93,14 @@ export function ExerciseBlock({
         <AppText variant="title" style={{ flex: 1, paddingLeft: spacing.xs, fontSize: 21, lineHeight: 25 }} accessibilityRole="header" numberOfLines={2}>
           {title}
         </AppText>
+        {!actions && !workoutExercise.sets.some((s) => s.completed) ? (
+          <IconButton
+            icon="swap-horizontal"
+            size={18}
+            accessibilityLabel={`${t('swap.open')}: ${title}`}
+            onPress={() => router.push({ pathname: '/workout/swap', params: { wex: workoutExercise.id } })}
+          />
+        ) : null}
         <IconButton icon="chevron-up" size={18} disabled={isFirst} accessibilityLabel={`${t('workout.moveUp')}: ${title}`} onPress={() => void moveExercise(workoutExercise.id, -1)} />
         <IconButton icon="chevron-down" size={18} disabled={isLast} accessibilityLabel={`${t('workout.moveDown')}: ${title}`} onPress={() => void moveExercise(workoutExercise.id, 1)} />
         <IconButton icon="trash-outline" size={18} color={colors.danger} accessibilityLabel={`${t('workout.removeExercise')}: ${title}`} onPress={() => void removeExercise(workoutExercise.id)} />

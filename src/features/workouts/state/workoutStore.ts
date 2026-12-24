@@ -62,6 +62,8 @@ interface WorkoutState {
   startFromRoutine: (routineId: string) => Promise<boolean>;
   addExercise: (exerciseId: string) => Promise<void>;
   removeExercise: (workoutExerciseId: string) => Promise<void>;
+  /** Swaps the exercise of a row with no completed set; false when a set is already done. */
+  swapExercise: (workoutExerciseId: string, exerciseId: string) => Promise<boolean>;
   moveExercise: (workoutExerciseId: string, direction: -1 | 1) => Promise<void>;
   linkWithNext: (workoutExerciseId: string) => Promise<void>;
   unlinkSuperset: (workoutExerciseId: string) => Promise<void>;
@@ -224,6 +226,25 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
     },
 
     removeExercise: (id) => mutate((repo) => repo.removeExercise(id)),
+    swapExercise: async (id, exerciseId) => {
+      let swapped = false;
+      await mutate(async (repo) => {
+        const active = get().active ?? (await repo.getActiveSession());
+        if (!active) return;
+        swapped = await repo.replaceExercise(id, exerciseId);
+        if (!swapped) return;
+        // One set pre-filled from last time with the new exercise, as when adding one.
+        const prev = await repo.getPreviousSets(exerciseId, active.id);
+        const first = prev.find((s) => s.setType !== 'warmup') ?? prev[0];
+        await repo.addSet(id, first ? { weightKg: first.weightKg, reps: first.reps, durationSeconds: first.durationSeconds, distanceMeters: first.distanceMeters, side: first.side } : {});
+      });
+      const active = get().active;
+      if (swapped && active) {
+        await loadPrevious([exerciseId], active.id);
+        await loadPreviousNotes([exerciseId], active.id);
+      }
+      return swapped;
+    },
     moveExercise: (id, direction) => mutate((repo) => repo.moveExercise(id, direction)),
     linkWithNext: (id) =>
       mutate(async (repo) => {

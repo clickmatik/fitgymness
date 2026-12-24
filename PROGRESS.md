@@ -1117,3 +1117,7 @@ The founder asked to continue with work that does not need the phone. No schema 
 ## Session 74 — 2026-12-24 — Pantry "use soon" reminder
 - **Implemented:** `pantrySpecs` in `reminders/domain` (one-off notification on the day before an item's date at the chosen time, names merged per day, next 7 days, past time today skipped); `PantryReminder` setting persisted with the other reminders; DATE trigger in `reminderNotifier`; pantry items loaded only when the reminder is on; `useReminderSync` reschedules on pantry changes; "Despensa" section in Recordatorios.
 - **Tested:** unit (domain + store with a fixed clock); typecheck, lint, `npm test` pass. Not tested on a phone (local notifications only fire on a device).
+
+## Session 75 — 2026-12-24 — Swap an exercise during a workout
+- **Implemented:** `workouts/domain/swap.ts` (`canSwap`: only with no completed set; `swapOptions` from `alternativesFor` with equipment / tracking / avoided flags and an "only my equipment" filter); `WorkoutRepository.replaceExercise` (refuses when a set is done; soft-deletes the planned sets, changes the exercise id, syncs as an update); `workoutStore.swapExercise` (adds one set pre-filled from last time); swap icon on `ExerciseBlock` (active workout only); screen `/workout/swap`.
+- **Tested:** unit + repository tests; typecheck, lint, `npm test` pass; web E2E dark + light (free workout → bench press → swap → "Press inclinado con mancuernas" replaces it); 0 console errors. Not tested on a phone.

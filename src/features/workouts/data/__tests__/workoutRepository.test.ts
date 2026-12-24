@@ -79,6 +79,23 @@ describe('WorkoutRepository', () => {
     db.close();
   });
 
+  it('swaps an exercise only while no set is done, dropping its planned sets', async () => {
+    const { db, repo } = setup();
+    await migrate(db);
+    const s = await repo.startSession('W');
+    const a = await repo.addExercise(s.id, 'leg_press');
+    await repo.addSet(a, { weightKg: 100, reps: 10 });
+    expect(await repo.replaceExercise(a, 'back_squat')).toBe(true);
+    let session = await repo.getSession(s.id);
+    expect(session?.exercises[0]).toMatchObject({ id: a, exerciseId: 'back_squat', sets: [] });
+    const set = await repo.addSet(a, { weightKg: 60, reps: 5 });
+    await repo.updateSet(set, { completed: true });
+    expect(await repo.replaceExercise(a, 'leg_press')).toBe(false);
+    session = await repo.getSession(s.id);
+    expect(session?.exercises[0]?.exerciseId).toBe('back_squat');
+    db.close();
+  });
+
   it('finishes sessions, lists history with volume, and feeds PR detection', async () => {
     const { db, repo, advance } = setup();
     await migrate(db);

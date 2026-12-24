@@ -335,6 +335,30 @@ export class WorkoutRepository {
     });
   }
 
+  /**
+   * Replaces the exercise of a workout row that has no completed set: its planned sets are
+   * removed (the caller adds fresh ones for the new exercise). Returns false if a set is done.
+   */
+  async replaceExercise(workoutExerciseId: string, exerciseId: string): Promise<boolean> {
+    const done = await this.db.getFirstAsync<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM workout_sets WHERE workout_exercise_id = ? AND deleted_at IS NULL AND completed = 1`,
+      [workoutExerciseId],
+    );
+    if ((done?.n ?? 0) > 0) return false;
+    const now = this.nowIso();
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync(
+        `UPDATE workout_sets SET deleted_at = ?, updated_at = ?, sync_status = 'pending' WHERE workout_exercise_id = ? AND deleted_at IS NULL`,
+        [now, now, workoutExerciseId],
+      );
+      await this.db.runAsync(
+        `UPDATE workout_exercises SET exercise_id = ?, updated_at = ?, sync_status = 'pending' WHERE id = ? AND deleted_at IS NULL`,
+        [exerciseId, now, workoutExerciseId],
+      );
+    });
+    return true;
+  }
+
   async setExerciseNotes(workoutExerciseId: string, notes: string): Promise<void> {
     await this.touch('workout_exercises', workoutExerciseId, 'notes = ?', [notes.slice(0, 1000)]);
   }
