@@ -357,3 +357,49 @@ export function cookWithPantry(
   const collator = new Intl.Collator(language, { sensitivity: 'base' });
   return out.sort((a, b) => a.missing.length - b.missing.length || Number(b.usesSoon) - Number(a.usesSoon) || collator.compare(a.name, b.name));
 }
+
+export interface PantryUse {
+  itemId: string;
+  name: string;
+  /** Amount before and after, in the item's unit (grams). `after` 0 = used up. */
+  before: number;
+  after: number;
+  unit: ShoppingUnit;
+}
+
+/**
+ * What cooking `servings` of a recipe takes from the pantry (session 76, "Restar de la despensa").
+ * Only measured items in grams with the same name as an ingredient (shoppingKey) and not past their
+ * date are used, those with the earliest date first. Items without a quantity ("I have some") and
+ * other units are left alone. Nothing is applied here: the user confirms the list first.
+ */
+export function pantryUsage(
+  ingredients: readonly { name: string; amountG: number }[],
+  recipeServings: number,
+  servings: number,
+  pantry: readonly PantryItem[],
+  today: string,
+): PantryUse[] {
+  const factor = servings / Math.max(1, recipeServings);
+  const left = new Map<string, number>();
+  const uses = new Map<string, PantryUse>();
+  const byDate = [...pantry]
+    .filter((p) => p.amount != null && p.amount > 0 && p.unit === 'g' && expiryStatus(p.expiresOn, today).kind !== 'expired')
+    .sort((a, b) => (a.expiresOn ?? '9999-12-31').localeCompare(b.expiresOn ?? '9999-12-31') || a.name.localeCompare(b.name));
+  for (const ing of ingredients) {
+    let need = round(ing.amountG * factor, 1);
+    const key = shoppingKey(ing.name);
+    for (const p of byDate) {
+      if (need <= 0) break;
+      if (shoppingKey(p.name) !== key) continue;
+      const have = left.get(p.id) ?? (p.amount as number);
+      if (have <= 0) continue;
+      const take = Math.min(have, need);
+      const after = round(have - take, 1);
+      left.set(p.id, after);
+      need = round(need - take, 1);
+      uses.set(p.id, { itemId: p.id, name: p.name, before: p.amount as number, after, unit: 'g' });
+    }
+  }
+  return [...uses.values()];
+}

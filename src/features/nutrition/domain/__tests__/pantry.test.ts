@@ -3,6 +3,7 @@ import {
   daysUntil,
   expiryInputText,
   expiryStatus,
+  pantryUsage,
   locationForCategory,
   pantryFromBought,
   pantryInputFromItem,
@@ -205,5 +206,20 @@ describe('cookWithPantry', () => {
       ['r2', 2, 2, [], false],
       ['r1', 2, 3, ['Zanahoria'], true],
     ]);
+  });
+});
+
+describe('pantryUsage', () => {
+  const item = (id: string, name: string, amount: number | null, unit: 'g' | 'unit' | null, expiresOn: string | null = null) =>
+    ({ id, name, amount, unit, location: 'pantry' as const, expiresOn, updatedAt: '' });
+  it('takes the scaled grams from matching items, earliest date first, never below zero', () => {
+    const pantry = [item('a', 'Arroz', 300, 'g', '2027-03-01'), item('b', 'arroz ', 500, 'g', '2027-01-10'), item('c', 'Tomate', 2, 'unit'), item('d', 'Sal', null, null), item('e', 'Arroz', 900, 'g', '2026-12-01')];
+    const uses = pantryUsage([{ name: 'Arroz', amountG: 400 }, { name: 'Tomate', amountG: 200 }, { name: 'Sal', amountG: 5 }], 4, 6, pantry, '2026-12-24');
+    // 400 g for 4 servings → 600 g for 6: 500 from b (earlier date), 100 from a; e is past its date.
+    expect(uses).toEqual([
+      { itemId: 'b', name: 'arroz ', before: 500, after: 0, unit: 'g' },
+      { itemId: 'a', name: 'Arroz', before: 300, after: 200, unit: 'g' },
+    ]);
+    expect(pantryUsage([{ name: 'Arroz', amountG: 100 }], 1, 1, [], '2026-12-24')).toEqual([]);
   });
 });

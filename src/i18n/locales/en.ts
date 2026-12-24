@@ -726,6 +726,14 @@ const en = {
     },
   },
   recipes: {
+    pantryUse: {
+      title: 'Take it from the pantry?',
+      change: '{{name}}: {{before}} g → {{after}} g',
+      usedUp: '{{name}}: used up (removed from the pantry)',
+      apply: 'Take from the pantry',
+      skip: 'No',
+      done: 'Pantry updated.',
+    },
     title: 'My recipes',
     rowDesc: 'Your dishes with their ingredients; log the servings you eat.',
     newTitle: 'New recipe',

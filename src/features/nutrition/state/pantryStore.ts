@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { getDb } from '@/db/client';
 
 import { PantryLimitError, PantryRepository } from '../data/pantryRepository';
-import { pantryFromBought, shoppingFromPantry, type PantryItem, type PantryValue } from '../domain/pantry';
+import { pantryFromBought, shoppingFromPantry, type PantryItem, type PantryUse, type PantryValue } from '../domain/pantry';
 import { useShoppingStore } from './shoppingStore';
 
 let repoPromise: Promise<PantryRepository> | null = null;
@@ -29,6 +29,8 @@ interface PantryState {
   refresh: () => Promise<void>;
   add: (values: readonly PantryValue[]) => Promise<PantryAddResult>;
   update: (id: string, value: PantryValue) => Promise<boolean>;
+  /** Applies what cooking took (confirmed by the user): lowers amounts, removes items used up. */
+  consume: (uses: readonly PantryUse[]) => Promise<boolean>;
   /** Removes an item ("se acabó"); with `toList`, also puts it on the shopping list. */
   finish: (id: string, toList?: boolean) => Promise<boolean>;
   /** Moves the shopping list's bought items into the pantry and takes them off the list. */
@@ -64,6 +66,22 @@ export const usePantryStore = create<PantryState>()((set, get) => ({
       await get().refresh();
       return true;
     } catch {
+      return false;
+    }
+  },
+  consume: async (uses) => {
+    try {
+      const repo = await getPantryRepository();
+      for (const u of uses) {
+        const item = get().items.find((i) => i.id === u.itemId);
+        if (!item) continue;
+        if (u.after <= 0) await repo.remove(item.id);
+        else await repo.update(item.id, { name: item.name, amount: u.after, unit: item.unit, location: item.location, expiresOn: item.expiresOn });
+      }
+      await get().refresh();
+      return true;
+    } catch {
+      await get().refresh();
       return false;
     }
   },

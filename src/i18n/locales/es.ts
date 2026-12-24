@@ -728,6 +728,14 @@ const es: TranslationShape = {
     },
   },
   recipes: {
+    pantryUse: {
+      title: '¿Lo restamos de la despensa?',
+      change: '{{name}}: {{before}} g → {{after}} g',
+      usedUp: '{{name}}: se acaba (se quita de la despensa)',
+      apply: 'Restar de la despensa',
+      skip: 'No',
+      done: 'Despensa actualizada.',
+    },
     title: 'Mis recetas',
     rowDesc: 'Tus platos con sus ingredientes; apunta las raciones que comes.',
     newTitle: 'Nueva receta',

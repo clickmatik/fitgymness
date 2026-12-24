@@ -6,9 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { AppText, Button, Card, Chip, StackScreen, TextField } from '@/components/ui';
 import { formatAmount } from '@/features/nutrition/components/format';
 import { dateFromKey, isDateKey, localDateKey } from '@/features/nutrition/domain/dates';
+import { pantryUsage, type PantryUse } from '@/features/nutrition/domain/pantry';
 import { entryFromRecipe, LOG_SERVINGS_MAX, LOG_SERVINGS_MIN, parseLogServings, type Recipe } from '@/features/nutrition/domain/recipes';
 import { MEAL_TYPES, type MealType } from '@/features/nutrition/domain/types';
 import { useDiaryStore } from '@/features/nutrition/state/diaryStore';
+import { usePantryStore } from '@/features/nutrition/state/pantryStore';
 import { getRecipeRepository } from '@/features/nutrition/state/recipesStore';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { notify } from '@/lib/dialogs';
@@ -34,6 +36,16 @@ export default function RecipeLogScreen() {
   const [showError, setShowError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  /** Servings just logged: offers to take the ingredients from the pantry. */
+  const [cooked, setCooked] = useState<number | null>(null);
+  const pantryItems = usePantryStore((s) => s.items);
+  const refreshPantry = usePantryStore((s) => s.refresh);
+  const consume = usePantryStore((s) => s.consume);
+  const [pantryDone, setPantryDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    void refreshPantry();
+  }, [refreshPantry]);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,6 +86,16 @@ export default function RecipeLogScreen() {
     setBusy(false);
     if (!ok) return notify(t('recipes.logFailed'), t('errors.database'));
     setAdded(t('recipes.added', { name: entry.name, meal: mealLabel(meal) }));
+    setCooked(servings);
+    setPantryDone(null);
+  };
+
+  const uses: PantryUse[] = cooked != null ? pantryUsage(recipe.ingredients, recipe.servings, cooked, pantryItems, localDateKey(new Date())) : [];
+  const onUseUp = async () => {
+    const ok = await consume(uses);
+    if (!ok) return notify(t('recipes.pantryUse.title'), t('errors.database'));
+    setPantryDone(t('recipes.pantryUse.done'));
+    setCooked(null);
   };
 
   return (
@@ -151,6 +173,29 @@ export default function RecipeLogScreen() {
           loading={busy}
           onPress={() => void onAdd()}
         />
+        {cooked != null && uses.length > 0 ? (
+          <Card style={{ gap: spacing.sm }} testID="recipe-pantry-use">
+            <AppText variant="bodyStrong">{t('recipes.pantryUse.title')}</AppText>
+            {uses.map((u) => (
+              <AppText key={u.itemId} variant="body" tone="secondary">
+                {u.after <= 0
+                  ? t('recipes.pantryUse.usedUp', { name: u.name })
+                  : t('recipes.pantryUse.change', { name: u.name, before: formatAmount(u.before, i18n.language), after: formatAmount(u.after, i18n.language) })}
+              </AppText>
+            ))}
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button label={t('recipes.pantryUse.apply')} icon="remove-circle-outline" variant="secondary" fullWidth onPress={() => void onUseUp()} />
+              </View>
+              <Button label={t('recipes.pantryUse.skip')} variant="ghost" onPress={() => setCooked(null)} />
+            </View>
+          </Card>
+        ) : null}
+        {pantryDone ? (
+          <AppText variant="body" accessibilityLiveRegion="polite">
+            {pantryDone}
+          </AppText>
+        ) : null}
         {added ? <Button label={t('recipes.backToRecipes')} variant="ghost" onPress={() => router.back()} /> : null}
         <AppText variant="caption" tone="secondary">
           {t('recipes.logNote')}
