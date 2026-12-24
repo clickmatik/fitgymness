@@ -136,9 +136,9 @@ export default function IntervalTimerScreen() {
       <Card
         style={{ alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl, borderWidth: 2, borderColor: phaseColor, borderRadius: radii.xl }}
         testID="interval-display"
-        accessibilityLiveRegion="polite"
       >
-        <AppText variant="overline" tone="secondary" uppercase>
+        {/* Only the phase is announced (not every second) so screen readers are not flooded. */}
+        <AppText variant="overline" tone="secondary" uppercase accessibilityLiveRegion="polite">
           {phaseLabel}
         </AppText>
         <AppText variant="hero" tabular accessibilityLabel={state && state.phase !== 'done' ? t('intervals.secondsA11y', { count: state.secondsLeft }) : undefined}>

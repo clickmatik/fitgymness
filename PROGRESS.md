@@ -1162,3 +1162,8 @@ The founder asked to continue with work that does not need the phone. No schema 
 ## Session 85 — 2026-12-24 — Provisional app icon
 - **Implemented:** the app still had the Expo template icon (blue "A" on a grid). Replaced with a TEMPORARY icon set in the app identity (italic "F" + progress ring, black + green) for iOS, Android adaptive (foreground in the safe zone, solid background, white monochrome), favicon and splash image. Generated from the bundled Barlow Semi Condensed font (OFL). Notes in `docs/STORE_RELEASE.md`. Founder can swap in a designed logo.
 - **Tested:** visual check of the generated files only (a phone home screen needs a build).
+
+## Session 86 — 2026-12-24 — Review of today's features
+- Reviewed sessions 76–85 for bugs: no FK / uniqueness issue when repeating a workout (routine link and superset ids are free text on device and server), month query bounds compare ISO strings correctly, pantry subtraction already limited to gram items (pantry has no kg unit). One fix: the interval timer announced every second to screen readers (live region on the whole card); now only the phase change is announced.
+- Hosted: run 51000148050 completed successfully on 2026-12-22 (migrations `20261222000001` + `20261222000002`), rechecked via the GitHub API.
+- **Tested:** typecheck, lint, `npm test`.
