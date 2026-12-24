@@ -124,6 +124,7 @@ const es: TranslationShape = {
     title: 'Gym',
     startEmpty: 'Empezar entrenamiento libre',
     resume: 'Continuar entrenamiento',
+    tools: 'Herramientas',
     history: 'Historial',
     noHistory: 'Tus entrenamientos completados aparecerán aquí.',
     library: 'Biblioteca de ejercicios',

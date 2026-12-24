@@ -76,10 +76,14 @@ export default function GymScreen() {
           description={t('library.seedNotice')}
           onPress={() => router.push({ pathname: '/workout/exercises', params: { mode: 'browse' } })}
         />
+        <FeatureRow icon="git-branch-outline" title={t('gym.adaptive')} description={t('gym.adaptivePlanned')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
+      </ListGroup>
+
+      <SectionHeader title={t('gym.tools')} />
+      <ListGroup>
         <FeatureRow icon="stopwatch-outline" title={t('intervals.title')} description={t('intervals.rowDesc')} onPress={() => router.push('/interval-timer')} />
         <FeatureRow icon="speedometer-outline" title={t('oneRm.title')} description={t('oneRm.rowDesc')} onPress={() => router.push('/one-rep-max')} />
         <FeatureRow icon="calculator-outline" title={t('plates.title')} description={t('plates.rowDesc')} onPress={() => router.push('/plates')} />
-        <FeatureRow icon="git-branch-outline" title={t('gym.adaptive')} description={t('gym.adaptivePlanned')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
       </ListGroup>
 
       <SectionHeader title={t('gym.history')} />

@@ -122,6 +122,7 @@ const en = {
     title: 'Gym',
     startEmpty: 'Start empty workout',
     resume: 'Resume workout',
+    tools: 'Tools',
     history: 'History',
     noHistory: 'Your completed workouts will appear here.',
     library: 'Exercise library',
