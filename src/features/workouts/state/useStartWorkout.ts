@@ -26,3 +26,16 @@ export function useStartRoutine() {
     return 'started';
   };
 }
+
+/** Starts a new workout repeating a finished one and opens the logger. */
+export function useRepeatWorkout() {
+  const startFromSession = useWorkoutStore((s) => s.startFromSession);
+  const active = useWorkoutStore((s) => s.active);
+  return async (sessionId: string): Promise<'started' | 'busy' | 'failed'> => {
+    if (active) return 'busy';
+    const ok = await startFromSession(sessionId);
+    if (!ok) return 'failed';
+    router.push('/workout/active');
+    return 'started';
+  };
+}

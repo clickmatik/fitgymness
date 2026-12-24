@@ -385,6 +385,11 @@ const es: TranslationShape = {
     },
   },
   pastWorkout: {
+    repeat: 'Repetir este entreno',
+    repeatHint: 'Empieza un entreno nuevo con los mismos ejercicios y las series que hiciste, sin marcar.',
+    repeatBusyTitle: 'Ya hay un entreno en curso',
+    repeatBusyBody: 'Termínalo o descártalo antes de repetir este.',
+    repeatFailed: 'No se pudo empezar el entreno',
     title: 'Entrenamiento',
     edit: 'Editar entrenamiento',
     doneEditing: 'Listo',

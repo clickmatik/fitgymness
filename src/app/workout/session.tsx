@@ -14,7 +14,9 @@ import { completedSetCount, sessionVolumeKg } from '@/features/workouts/domain/c
 import { draftFromSession, resolveSessionTimes, type SessionTimesDraft, type SessionTimesError } from '@/features/workouts/domain/sessionTimes';
 import type { WorkoutSet } from '@/features/workouts/domain/types';
 import { supersetLabel, supersetPosition } from '@/features/workouts/domain/supersets';
+import { repeatPlan } from '@/features/workouts/domain/repeat';
 import { useSessionEditStore } from '@/features/workouts/state/sessionEditStore';
+import { useRepeatWorkout } from '@/features/workouts/state/useStartWorkout';
 import { confirmAsync, notify } from '@/lib/dialogs';
 import { formatDuration, secondsBetween } from '@/lib/time';
 import { formatWeight, type WeightUnit } from '@/lib/units';
@@ -45,6 +47,8 @@ export default function PastWorkoutScreen() {
   const setExerciseNotes = useSessionEditStore((s) => s.setExerciseNotes);
 
   const [editing, setEditing] = useState(false);
+  const repeatWorkout = useRepeatWorkout();
+  const [repeating, setRepeating] = useState(false);
   const [name, setName] = useState('');
   const [notes, setNotesText] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -257,6 +261,28 @@ export default function PastWorkoutScreen() {
           {session.notes || t('pastWorkout.noNotes')}
         </AppText>
       )}
+
+      {!editing && repeatPlan(session).length > 0 ? (
+        <View style={{ marginTop: spacing.xl }}>
+          <Button
+            label={t('pastWorkout.repeat')}
+            icon="repeat-outline"
+            variant="secondary"
+            size="lg"
+            fullWidth
+            accessibilityHint={t('pastWorkout.repeatHint')}
+            loading={repeating}
+            onPress={() => {
+              setRepeating(true);
+              void repeatWorkout(session.id).then((result) => {
+                setRepeating(false);
+                if (result === 'busy') notify(t('pastWorkout.repeatBusyTitle'), t('pastWorkout.repeatBusyBody'));
+                if (result === 'failed') notify(t('pastWorkout.repeatFailed'), t('errors.database'));
+              });
+            }}
+          />
+        </View>
+      ) : null}
 
       {editing ? (
         <View style={{ marginTop: spacing.xxl }}>

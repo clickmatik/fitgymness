@@ -383,6 +383,11 @@ const en = {
     },
   },
   pastWorkout: {
+    repeat: 'Repeat this workout',
+    repeatHint: 'Starts a new workout with the same exercises and the sets you did, not ticked.',
+    repeatBusyTitle: 'A workout is already in progress',
+    repeatBusyBody: 'Finish or discard it before repeating this one.',
+    repeatFailed: 'Could not start the workout',
     title: 'Workout',
     edit: 'Edit workout',
     doneEditing: 'Done',

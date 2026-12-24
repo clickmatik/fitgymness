@@ -1146,3 +1146,7 @@ The founder asked to continue with work that does not need the phone. No schema 
 ## Session 81 — 2026-12-24 — 1RM calculator
 - **Implemented:** `oneRepMax` domain (Epley via the existing `estimateOneRepMax`, 1–12 reps; percentage table 100–50 % rounded to 2,5 kg or 5 lb), screen `/one-rep-max` (weight + reps, estimate, table rows open `/plates` with that weight), row on the Gym tab. Note: estimate only, no need to test a real max (warm-up + spotter if they do).
 - **Tested:** unit (2); typecheck, lint, `npm test`; web E2E dark + light (100 kg × 5 → 116,7 kg; 80 % = 92,5 kg → plates 25 + 10 + 1,25; 15 reps rejected; 0 console errors).
+
+## Session 82 — 2026-12-24 — Repeat a past workout
+- **Implemented:** `repeatPlan` (workouts domain): completed sets only (type, weight, reps, time, distance, side; no RIR/RPE, not ticked), exercise order, supersets kept only when both members are repeated. `workoutStore.startFromSession` (same name and routine link, loads "previous" values and routine targets), hook `useRepeatWorkout`, button "Repetir este entreno" on the past-workout screen (busy / failed messages).
+- **Tested:** unit (3); store test with SQLite (repeat → 100 kg × 5 unticked, the unfinished set is not copied, refused while active; also covers `shorten` removing an emptied exercise); typecheck, lint, `npm test`; web E2E dark + light (finish 60 kg × 5 → history → open → repeat → active workout pre-filled 60 / 5, unticked; 0 console errors).

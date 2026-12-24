@@ -10,6 +10,7 @@ import { newId } from '@/lib/id';
 import { startOfWeek } from '@/lib/time';
 
 import { WorkoutRepository, type SessionSummaryRow, type SetPatch } from '../data/workoutRepository';
+import { repeatPlan } from '../domain/repeat';
 import { linkWithNext, unlink } from '../domain/supersets';
 import { detectFirstMarks, detectPersonalRecords, type PersonalRecord } from '../domain/calculations';
 import type { WorkoutSession, WorkoutSet } from '../domain/types';
@@ -60,6 +61,8 @@ interface WorkoutState {
   refreshHistory: () => Promise<void>;
   start: (name: string) => Promise<void>;
   startFromRoutine: (routineId: string) => Promise<boolean>;
+  /** "Repetir este entreno": new workout with the completed sets of a finished one (not marked as done). */
+  startFromSession: (sessionId: string) => Promise<boolean>;
   addExercise: (exerciseId: string) => Promise<void>;
   removeExercise: (workoutExerciseId: string) => Promise<void>;
   /** Swaps the exercise of a row with no completed set; false when a set is already done. */
@@ -202,6 +205,32 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
           set({ previous, previousNotes: {}, lastFinished: null });
           await loadPreviousNotes(routine.exercises.map((e) => e.exerciseId), session.id);
           await loadTargets(routine.id);
+          await reloadActive();
+          return true;
+        } catch (e) {
+          set({ error: errorMessage(e) });
+          return false;
+        }
+      }),
+
+    startFromSession: (sessionId) =>
+      enqueueWorkoutWrite(async () => {
+        try {
+          if (get().active) return false;
+          const repo = await getWorkoutRepository();
+          const source = await repo.getSession(sessionId);
+          if (!source || source.status !== 'completed') return false;
+          const plan = repeatPlan(source);
+          if (plan.length === 0) return false;
+          const session = await repo.startSession(source.name, source.routineId);
+          for (const item of plan) {
+            const wexId = await repo.addExercise(session.id, item.exerciseId, item.supersetId);
+            for (const s of item.sets) await repo.addSet(wexId, s);
+          }
+          set({ previous: {}, previousNotes: {}, lastFinished: null });
+          await loadPrevious(plan.map((e) => e.exerciseId), session.id);
+          await loadPreviousNotes(plan.map((e) => e.exerciseId), session.id);
+          await loadTargets(source.routineId);
           await reloadActive();
           return true;
         } catch (e) {
