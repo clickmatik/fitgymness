@@ -92,6 +92,7 @@ export default function ProgressScreen() {
       <ListGroup>
         <FeatureRow icon="calendar-outline" title={t('weekSummary.title')} description={t('progress.weekSummaryDesc')} onPress={() => router.push('/week-summary')} />
         <FeatureRow icon="checkbox-outline" title={t('habits.title')} description={t('progress.habitsDesc')} onPress={() => router.push('/habits')} />
+        <FeatureRow icon="stats-chart-outline" title={t('trend.title')} description={t('trend.rowDesc')} onPress={() => router.push('/nutrition-trend')} />
         <FeatureRow icon="water-outline" title={t('hydration.title')} description={t('progress.waterDesc')} onPress={() => router.push('/hydration')} />
         <FeatureRow icon="moon-outline" title={t('sleep.title')} description={t('progress.sleepDesc')} onPress={() => router.push('/sleep')} />
         <FeatureRow icon="body-outline" title={t('body.title')} description={t('progress.bodyDesc')} onPress={() => router.push('/body')} />

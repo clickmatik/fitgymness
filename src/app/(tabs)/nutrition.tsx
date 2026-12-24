@@ -118,6 +118,7 @@ export default function NutritionScreen() {
         />
         <FeatureRow icon="camera-outline" title={t('nutrition.photo')} description={t('nutrition.photoDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
         <FeatureRow icon="chatbox-ellipses-outline" title={t('nutrition.text')} description={t('nutrition.textDesc')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
+        <FeatureRow icon="stats-chart-outline" title={t('trend.title')} description={t('trend.rowDesc')} onPress={() => router.push('/nutrition-trend')} />
         {!wellbeingMode ? <FeatureRow icon="calculator-outline" title={t('nutrition.calculator')} description={t('nutrition.calculatorDesc')} onPress={openCalculator} /> : null}
       </ListGroup>
 

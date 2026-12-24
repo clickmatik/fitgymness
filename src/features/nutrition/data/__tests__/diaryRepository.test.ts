@@ -95,5 +95,7 @@ describe('DiaryRepository', () => {
     await repo.add('2026-12-21', oats);
     await repo.remove(gone);
     expect(await repo.datesWithEntries('2026-12-14', '2026-12-20')).toEqual(['2026-12-15']);
+    const range = await repo.listRange('2026-12-14', '2026-12-21');
+    expect(range.map((r) => r.date)).toEqual(['2026-12-15', '2026-12-15', '2026-12-21']);
   });
 });

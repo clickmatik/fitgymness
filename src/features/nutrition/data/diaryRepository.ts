@@ -89,6 +89,12 @@ export class DiaryRepository {
     await this.db.runAsync(`UPDATE diary_entries SET deleted_at = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`, [now, now, id]);
   }
 
+  /** Live entries between `from` and `to` (inclusive local dates), oldest first. */
+  async listRange(from: string, to: string): Promise<DiaryEntry[]> {
+    const rows = await this.db.getAllAsync<Row>(`${SELECT} WHERE entry_date BETWEEN ? AND ? AND deleted_at IS NULL ORDER BY entry_date ASC, created_at ASC, id ASC`, [from, to]);
+    return rows.map(map);
+  }
+
   /** Local dates between `from` and `to` (inclusive) with at least one live entry, ascending. */
   async datesWithEntries(from: string, to: string): Promise<string[]> {
     const rows = await this.db.getAllAsync<{ entry_date: string }>(
