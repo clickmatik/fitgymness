@@ -1142,3 +1142,7 @@ The founder asked to continue with work that does not need the phone. No schema 
 ## Session 80 — 2026-12-24 — Plate calculator
 - **Implemented:** `plates` domain (kg plates 25…1.25, lb plates 45…2.5, bars, greedy per side, missing amount, below-bar case, grouping), `platesStore` (bar + available plates per unit, persisted on the device, validated on load), screen `/plates` (total weight in the user's unit, optional `kg` param, drawing of one side, per-side list, bar and plate chips). Row "Calculadora de discos" on the Gym tab.
 - **Tested:** unit (3) + store (1); typecheck, lint, `npm test`; web E2E dark + light (102,5 kg → 25 + 15 + 1,25 per side; without 1,25 → 100 kg, 2,5 kg missing; 15 kg below the bar; `?kg=60` with saved prefs; 0 console errors).
+
+## Session 81 — 2026-12-24 — 1RM calculator
+- **Implemented:** `oneRepMax` domain (Epley via the existing `estimateOneRepMax`, 1–12 reps; percentage table 100–50 % rounded to 2,5 kg or 5 lb), screen `/one-rep-max` (weight + reps, estimate, table rows open `/plates` with that weight), row on the Gym tab. Note: estimate only, no need to test a real max (warm-up + spotter if they do).
+- **Tested:** unit (2); typecheck, lint, `npm test`; web E2E dark + light (100 kg × 5 → 116,7 kg; 80 % = 92,5 kg → plates 25 + 10 + 1,25; 15 reps rejected; 0 console errors).
