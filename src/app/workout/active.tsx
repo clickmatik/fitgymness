@@ -13,6 +13,7 @@ import { ExerciseBlock } from '@/features/workouts/components/ExerciseBlock';
 import { restAfterSet, supersetLabel, supersetPosition } from '@/features/workouts/domain/supersets';
 import { RestTimer } from '@/features/workouts/components/RestTimer';
 import { completedSetCount, sessionVolumeKg } from '@/features/workouts/domain/calculations';
+import { canShorten } from '@/features/workouts/domain/shorten';
 import { useRestTimerStore } from '@/features/workouts/state/restTimerStore';
 import { useWorkoutStore } from '@/features/workouts/state/workoutStore';
 import { confirmAsync, notify } from '@/lib/dialogs';
@@ -153,6 +154,9 @@ export default function ActiveWorkoutScreen() {
         )}
 
         <Button label={t('workout.addExercise')} icon="add" variant="secondary" size="lg" onPress={() => router.push({ pathname: '/workout/exercises', params: { mode: 'add' } })} />
+        {canShorten(active.exercises) ? (
+          <Button label={t('shorten.open')} icon="timer-outline" variant="ghost" accessibilityHint={t('shorten.openHint')} onPress={() => router.push('/workout/shorten')} />
+        ) : null}
 
         <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
           <AppText variant="overline" tone="secondary" uppercase>

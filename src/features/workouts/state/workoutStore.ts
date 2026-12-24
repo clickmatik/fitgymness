@@ -64,6 +64,8 @@ interface WorkoutState {
   removeExercise: (workoutExerciseId: string) => Promise<void>;
   /** Swaps the exercise of a row with no completed set; false when a set is already done. */
   swapExercise: (workoutExerciseId: string, exerciseId: string) => Promise<boolean>;
+  /** "Tengo poco tiempo": deletes the given pending sets (completed ones are skipped) and the emptied exercises. */
+  shorten: (setIds: readonly string[], workoutExerciseIds: readonly string[]) => Promise<void>;
   moveExercise: (workoutExerciseId: string, direction: -1 | 1) => Promise<void>;
   linkWithNext: (workoutExerciseId: string) => Promise<void>;
   unlinkSuperset: (workoutExerciseId: string) => Promise<void>;
@@ -226,6 +228,18 @@ export const useWorkoutStore = create<WorkoutState>()((set, get) => {
     },
 
     removeExercise: (id) => mutate((repo) => repo.removeExercise(id)),
+    shorten: (setIds, exerciseIds) =>
+      mutate(async (repo) => {
+        const active = get().active ?? (await repo.getActiveSession());
+        if (!active) return;
+        // Re-check against the current state: a set completed meanwhile is kept, and so is its exercise.
+        const pending = new Set(active.exercises.flatMap((e) => e.sets.filter((s) => !s.completed).map((s) => s.id)));
+        for (const id of setIds) if (pending.has(id)) await repo.removeSet(id);
+        const ids = new Set(setIds);
+        for (const e of active.exercises) {
+          if (exerciseIds.includes(e.id) && e.sets.every((s) => !s.completed && ids.has(s.id))) await repo.removeExercise(e.id);
+        }
+      }),
     swapExercise: async (id, exerciseId) => {
       let swapped = false;
       await mutate(async (repo) => {
