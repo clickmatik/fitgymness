@@ -26,4 +26,12 @@ describe('routeForNotification', () => {
     expect(routeForNotification({ kind: 'reminder', url: '/social' })).toBeNull();
     expect(routeForNotification(undefined)).toBeNull();
   });
+
+  it('opens the matching screen for a tapped reminder, and nothing else', () => {
+    expect(routeForNotification({ kind: 'reminder', reminder: 'water' })).toBe('/hydration');
+    expect(routeForNotification({ kind: 'reminder', reminder: 'weekly' })).toBe('/week-summary');
+    expect(routeForNotification({ kind: 'reminder', reminder: 'pantry' })).toBe('/pantry');
+    expect(routeForNotification({ kind: 'reminder', reminder: 'toString' })).toBeNull();
+    expect(routeForNotification({ kind: 'reminder', reminder: '/admin-reports' })).toBeNull();
+  });
 });

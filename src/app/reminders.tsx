@@ -24,6 +24,8 @@ export default function RemindersScreen() {
   const setWorkout = useRemindersStore((s) => s.setWorkout);
   const pantry = useRemindersStore((s) => s.pantry);
   const setPantry = useRemindersStore((s) => s.setPantry);
+  const weekly = useRemindersStore((s) => s.weekly);
+  const setWeekly = useRemindersStore((s) => s.setWeekly);
   const routines = useRoutineStore((s) => s.routines);
   const routinesLoaded = useRoutineStore((s) => s.loaded);
   const refreshRoutines = useRoutineStore((s) => s.refresh);
@@ -48,7 +50,7 @@ export default function RemindersScreen() {
     return () => sub.remove();
   }, [refreshHabits, refreshRoutines, refreshPermission]);
 
-  const anyOn = water.enabled || workout.enabled || pantry.enabled || Object.keys(habitTimes).length > 0;
+  const anyOn = water.enabled || workout.enabled || pantry.enabled || weekly.enabled || Object.keys(habitTimes).length > 0;
   const days = plannedDays(routines);
   const dayName = (index: number) => weekdayName(index, i18n.language, 'short');
   const everyLabel = (m: number) => (m % 60 === 0 ? t('reminders.everyHours', { count: m / 60 }) : t('reminders.everyHoursMinutes', { hours: Math.floor(m / 60), minutes: m % 60 }));
@@ -179,10 +181,36 @@ export default function RemindersScreen() {
           trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
         />
       </Card>
-      {pantry.enabled ? <PantryTimeForm key={pantry.minutes} minutes={pantry.minutes} /> : null}
+      {pantry.enabled ? <ReminderTimeForm key={pantry.minutes} minutes={pantry.minutes} label={t('reminders.pantryTime')} placeholder="10:00" onSave={(m) => void setPantry({ minutes: m })} /> : null}
       <AppText variant="caption" tone="secondary">
         {t('reminders.pantryNote')}
       </AppText>
+
+      <SectionHeader title={t('reminders.weeklyTitle')} />
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ flex: 1 }}>
+          <AppText variant="bodyStrong">{t('reminders.weeklyToggle')}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {weekly.enabled ? t('reminders.weeklyAt', { day: weekdayName(weekly.weekday, i18n.language, 'long'), time: clockFromMinutes(weekly.minutes) }) : t('reminders.weeklyHint')}
+          </AppText>
+        </View>
+        <Switch
+          accessibilityLabel={t('reminders.weeklyToggle')}
+          value={weekly.enabled}
+          onValueChange={(v) => void setWeekly({ enabled: v })}
+          trackColor={{ true: colors.accent, false: colors.surfaceHighlight }}
+        />
+      </Card>
+      {weekly.enabled ? (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+              <Chip key={d} label={weekdayName(d, i18n.language, 'short')} accessibilityLabel={weekdayName(d, i18n.language, 'long')} selected={weekly.weekday === d} onPress={() => void setWeekly({ weekday: d })} />
+            ))}
+          </View>
+          <ReminderTimeForm key={weekly.minutes} minutes={weekly.minutes} label={t('reminders.weeklyTime')} placeholder="09:00" onSave={(m) => void setWeekly({ minutes: m })} />
+        </>
+      ) : null}
 
       <SectionHeader title={t('reminders.habitsTitle')} />
       {habitsLoaded && habits.length === 0 ? (
@@ -318,36 +346,36 @@ function WorkoutTimeForm({ minutes }: { minutes: number }) {
   );
 }
 
-/** Time of the pantry reminder; remounted (via key) after a save so it shows the stored value. */
-function PantryTimeForm({ minutes }: { minutes: number }) {
+/** A single reminder time; remounted (via key) after a save so it shows the stored value. */
+function ReminderTimeForm({ minutes, label, placeholder, onSave }: { minutes: number; label: string; placeholder: string; onSave: (minutes: number) => void }) {
   const { t } = useTranslation();
   const { spacing } = useTheme();
-  const setPantry = useRemindersStore((s) => s.setPantry);
   const [text, setText] = useState(clockFromMinutes(minutes));
   const [error, setError] = useState<'empty' | 'invalid' | null>(null);
   const dirty = text !== clockFromMinutes(minutes);
-  const onSave = () => {
+  const save = () => {
     const m = minutesFromClock(text);
     if (m == null) return setError('empty');
     if (m === 'invalid') return setError('invalid');
-    void setPantry({ minutes: m });
+    onSave(m);
   };
   return (
     <View style={{ gap: spacing.sm }}>
       <TextField
-        label={t('reminders.pantryTime')}
+        label={label}
         value={text}
         onChangeText={(v) => {
           setText(v);
           setError(null);
         }}
-        placeholder="10:00"
+        placeholder={placeholder}
         keyboardType="numbers-and-punctuation"
         maxLength={5}
-        accessibilityLabel={t('reminders.pantryTime')}
+        accessibilityLabel={label}
         error={error ? t(`reminders.error.workout_${error}`) : null}
       />
-      {dirty ? <Button label={t('reminders.saveTime')} variant="secondary" onPress={onSave} /> : null}
+      {dirty ? <Button label={t('reminders.saveTime')} variant="secondary" onPress={save} /> : null}
     </View>
   );
 }
+

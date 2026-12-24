@@ -3,6 +3,8 @@
  * (TestFlight / App Store / development build with push credentials): Expo Go and the web build
  * cannot receive them, so the app shows the preferences but explains that.
  */
+import { REMINDER_ROUTES, type ReminderKind } from '@/features/reminders/domain/reminders';
+
 export interface NotificationSettings {
   friendRequests: boolean;
   supports: boolean;
@@ -30,8 +32,13 @@ export function toNotificationRow(s: NotificationSettings): { friend_requests: b
   return { friend_requests: s.friendRequests, supports: s.supports, rivalry: s.rivalry };
 }
 
-/** Only the Friends screen may be opened from a notification tap (never an arbitrary route). */
-export function routeForNotification(data: unknown): '/social' | null {
-  const d = data as { kind?: unknown; url?: unknown } | null | undefined;
-  return d && d.url === '/social' && typeof d.kind === 'string' && d.kind !== 'reminder' ? '/social' : null;
+/**
+ * Screen opened by a notification tap. Only fixed routes: Friends for social pushes, and the
+ * matching screen for a local reminder (never a route taken from the notification itself).
+ */
+export function routeForNotification(data: unknown): string | null {
+  const d = data as { kind?: unknown; url?: unknown; reminder?: unknown } | null | undefined;
+  if (!d || typeof d.kind !== 'string') return null;
+  if (d.kind === 'reminder') return typeof d.reminder === 'string' && Object.prototype.hasOwnProperty.call(REMINDER_ROUTES, d.reminder) ? REMINDER_ROUTES[d.reminder as ReminderKind] : null;
+  return d.url === '/social' ? '/social' : null;
 }

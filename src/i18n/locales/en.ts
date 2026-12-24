@@ -1108,6 +1108,11 @@ const en = {
     },
   },
   reminders: {
+    weeklyTitle: 'Weekly summary',
+    weeklyToggle: 'Remind me to check my week',
+    weeklyHint: 'One reminder a week to open your summary.',
+    weeklyAt: 'Every {{day}} at {{time}}',
+    weeklyTime: 'Weekly reminder time (HH:MM)',
     title: 'Reminders',
     settingsDesc: 'Water during the day, your training days and your habits, at the time you choose.',
     intro: 'Gentle nudges at the times you choose. They will never tell you that you failed at anything: ignore them or turn them off whenever you like.',
@@ -1154,6 +1159,8 @@ const en = {
     habitTime: 'Reminder time (HH:MM)',
     channel: 'Reminders',
     notification: {
+      weeklyTitle: 'Your week in review',
+      weeklyBody: 'See how it went: workouts, meals and habits.',
       waterTitle: 'A little water?',
       waterBody: 'If you feel like it, log it in Fitgymness.',
       habitBody: 'Your reminder for today. Tick it when you do it.',

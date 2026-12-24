@@ -1110,6 +1110,11 @@ const es: TranslationShape = {
     },
   },
   reminders: {
+    weeklyTitle: 'Resumen semanal',
+    weeklyToggle: 'Avisarme para ver mi semana',
+    weeklyHint: 'Un aviso a la semana para abrir tu resumen.',
+    weeklyAt: 'Cada {{day}} a las {{time}}',
+    weeklyTime: 'Hora del aviso semanal (HH:MM)',
     title: 'Recordatorios',
     settingsDesc: 'Agua durante el día, tus días de entreno y tus hábitos, a la hora que elijas.',
     intro: 'Avisos suaves a la hora que elijas. Nunca te dirán que has fallado en nada: puedes ignorarlos o apagarlos cuando quieras.',
@@ -1156,6 +1161,8 @@ const es: TranslationShape = {
     habitTime: 'Hora del aviso (HH:MM)',
     channel: 'Recordatorios',
     notification: {
+      weeklyTitle: 'Tu resumen de la semana',
+      weeklyBody: 'Mira cómo te ha ido: entrenos, comidas y hábitos.',
       waterTitle: '¿Un poco de agua?',
       waterBody: 'Si te apetece, apúntalo en Fitgymness.',
       habitBody: 'Tu recordatorio de hoy. Márcalo cuando lo hagas.',

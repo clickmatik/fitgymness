@@ -49,6 +49,17 @@ export const DEFAULT_PANTRY_REMINDER: PantryReminder = { enabled: false, minutes
 /** Pantry reminders are one-off and cover the next days only (rescheduled at every app start / change). */
 export const PANTRY_REMINDER_DAYS = 7;
 
+/** Weekly summary reminder: one day of the week at one time (session 83). */
+export interface WeeklyReminder {
+  enabled: boolean;
+  /** 0 = Monday … 6 = Sunday. */
+  weekday: number;
+  /** Minutes after midnight. */
+  minutes: number;
+}
+
+export const DEFAULT_WEEKLY_REMINDER: WeeklyReminder = { enabled: false, weekday: 0, minutes: 9 * 60 };
+
 /** What the pantry reminder needs from an item. */
 export interface PantryDue {
   name: string;
@@ -89,6 +100,13 @@ export function normalizePantryReminder(v: unknown): PantryReminder {
   return { enabled: o.enabled === true, minutes: isMinute(o.minutes) ? o.minutes : DEFAULT_PANTRY_REMINDER.minutes };
 }
 
+/** Repairs a stored weekly summary reminder. */
+export function normalizeWeeklyReminder(v: unknown): WeeklyReminder {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof WeeklyReminder, unknown>>;
+  const weekday = typeof o.weekday === 'number' && Number.isInteger(o.weekday) && o.weekday >= 0 && o.weekday <= 6 ? o.weekday : DEFAULT_WEEKLY_REMINDER.weekday;
+  return { enabled: o.enabled === true, weekday, minutes: isMinute(o.minutes) ? o.minutes : DEFAULT_WEEKLY_REMINDER.minutes };
+}
+
 export function normalizeHabitReminderTimes(v: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!v || typeof v !== 'object') return out;
@@ -119,10 +137,21 @@ export function waterTimes(w: Pick<WaterReminder, 'startMinutes' | 'endMinutes' 
   return out;
 }
 
+export type ReminderKind = 'water' | 'workout' | 'habit' | 'pantry' | 'weekly';
+
+/** Screen a tapped reminder opens (fixed list, never a route taken from the notification). */
+export const REMINDER_ROUTES: Record<ReminderKind, '/hydration' | '/gym' | '/habits' | '/pantry' | '/week-summary'> = {
+  water: '/hydration',
+  workout: '/gym',
+  habit: '/habits',
+  pantry: '/pantry',
+  weekly: '/week-summary',
+};
+
 /** One repeating notification. `weekday` follows the notification API: 1 = Sunday … 7 = Saturday; absent = every day. */
 export interface ReminderSpec {
   id: string;
-  kind: 'water' | 'workout' | 'habit' | 'pantry';
+  kind: ReminderKind;
   habitId?: string;
   /** Pantry reminders: one-off on this local date (YYYY-MM-DD) instead of repeating. */
   date?: string;
@@ -205,8 +234,13 @@ export function reminderPlan(
   workout: WorkoutReminder = DEFAULT_WORKOUT_REMINDER,
   routines: readonly PlannedRoutine[] = [],
   pantry: { reminder: PantryReminder; items: readonly PantryDue[]; today: string; nowMinutes: number } | null = null,
+  weekly: WeeklyReminder = DEFAULT_WEEKLY_REMINDER,
 ): ReminderPlan {
   const specs: ReminderSpec[] = [];
+  if (weekly.enabled) {
+    const weekday = notificationWeekday(weekly.weekday);
+    specs.push({ id: `${REMINDER_ID_PREFIX}weekly.${weekday}`, kind: 'weekly', hour: Math.floor(weekly.minutes / 60), minute: weekly.minutes % 60, weekday });
+  }
   if (water.enabled) {
     for (const m of waterTimes(water)) specs.push({ id: `${REMINDER_ID_PREFIX}water.${m}`, kind: 'water', hour: Math.floor(m / 60), minute: m % 60 });
   }
@@ -224,7 +258,7 @@ export function reminderPlan(
       });
     }
   }
-  // At most PANTRY_REMINDER_DAYS (7): water 16 + workout 7 + pantry 7 always fit.
+  // At most PANTRY_REMINDER_DAYS (7): weekly 1 + water 16 + workout 7 + pantry 7 always fit.
   if (pantry) specs.push(...pantrySpecs(pantry.items, pantry.reminder, pantry.today, pantry.nowMinutes));
   const skippedHabitIds: string[] = [];
   for (const h of habits) {

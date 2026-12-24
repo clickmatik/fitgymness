@@ -17,6 +17,9 @@ import {
   DEFAULT_WORKOUT_REMINDER,
   normalizeHabitReminderTimes,
   normalizePantryReminder,
+  normalizeWeeklyReminder,
+  DEFAULT_WEEKLY_REMINDER,
+  type WeeklyReminder,
   normalizeWaterReminder,
   normalizeWorkoutReminder,
   reminderPlan,
@@ -78,6 +81,8 @@ interface RemindersState {
   workout: WorkoutReminder;
   /** "Use soon" pantry reminder: the day before an item's date, at one time. */
   pantry: PantryReminder;
+  /** Weekly summary: one day and time. */
+  weekly: WeeklyReminder;
   /** Habit id → minutes after midnight. Stored on this device only. */
   habitTimes: Record<string, number>;
   permission: AlertPermission | null;
@@ -88,6 +93,7 @@ interface RemindersState {
   setWater: (patch: Partial<WaterReminder>) => Promise<void>;
   setWorkout: (patch: Partial<WorkoutReminder>) => Promise<void>;
   setPantry: (patch: Partial<PantryReminder>) => Promise<void>;
+  setWeekly: (patch: Partial<WeeklyReminder>) => Promise<void>;
   setHabitTime: (habitId: string, minutes: number | null) => Promise<void>;
   /** Recomputes and reschedules every reminder. `ask` requests permission if it was never asked. */
   apply: (ask: boolean) => Promise<void>;
@@ -100,6 +106,7 @@ export const useRemindersStore = create<RemindersState>()(
       water: DEFAULT_WATER_REMINDER,
       workout: DEFAULT_WORKOUT_REMINDER,
       pantry: DEFAULT_PANTRY_REMINDER,
+      weekly: DEFAULT_WEEKLY_REMINDER,
       habitTimes: {},
       permission: null,
       skippedHabitIds: [],
@@ -114,6 +121,10 @@ export const useRemindersStore = create<RemindersState>()(
       },
       setPantry: (patch) => {
         set({ pantry: normalizePantryReminder({ ...get().pantry, ...patch }) });
+        return get().apply(patch.enabled === true);
+      },
+      setWeekly: (patch) => {
+        set({ weekly: normalizeWeeklyReminder({ ...get().weekly, ...patch }) });
         return get().apply(patch.enabled === true);
       },
       setHabitTime: (habitId, minutes) => {
@@ -137,7 +148,7 @@ export const useRemindersStore = create<RemindersState>()(
               items: pantryItems,
               today: localDateKey(now),
               nowMinutes: now.getHours() * 60 + now.getMinutes(),
-            });
+            }, get().weekly);
             let permission = await notifier.getPermission();
             if (permission === 'undetermined' && ask && plan.specs.length > 0) permission = await notifier.requestPermission();
             set({ habitTimes, permission, skippedHabitIds: plan.skippedHabitIds, error: false });
@@ -150,7 +161,9 @@ export const useRemindersStore = create<RemindersState>()(
                   ? { title: routineTitle(spec.routineNames ?? []), body: i18n.t('reminders.notification.workoutBody') }
                   : spec.kind === 'pantry'
                     ? { title: pantryTitle(spec.itemNames ?? []), body: i18n.t('reminders.notification.pantryBody') }
-                    : { title: names.get(spec.habitId ?? '') ?? i18n.t('habits.title'), body: i18n.t('reminders.notification.habitBody') };
+                    : spec.kind === 'weekly'
+                      ? { title: i18n.t('reminders.notification.weeklyTitle'), body: i18n.t('reminders.notification.weeklyBody') }
+                      : { title: names.get(spec.habitId ?? '') ?? i18n.t('habits.title'), body: i18n.t('reminders.notification.habitBody') };
             await notifier.replaceAll(plan.specs, contentOf, i18n.t('reminders.channel'));
           } catch {
             set({ error: true });
@@ -166,14 +179,15 @@ export const useRemindersStore = create<RemindersState>()(
       name: 'fitgymness.reminders',
       version: 1,
       storage: createJSONStorage(() => syncKvStorage),
-      partialize: (s) => ({ water: s.water, workout: s.workout, pantry: s.pantry, habitTimes: s.habitTimes }),
+      partialize: (s) => ({ water: s.water, workout: s.workout, pantry: s.pantry, weekly: s.weekly, habitTimes: s.habitTimes }),
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<Pick<RemindersState, 'water' | 'workout' | 'pantry' | 'habitTimes'>>;
+        const p = (persisted ?? {}) as Partial<Pick<RemindersState, 'water' | 'workout' | 'pantry' | 'weekly' | 'habitTimes'>>;
         return {
           ...current,
           water: normalizeWaterReminder(p.water),
           workout: normalizeWorkoutReminder(p.workout),
           pantry: normalizePantryReminder(p.pantry),
+          weekly: normalizeWeeklyReminder(p.weekly),
           habitTimes: normalizeHabitReminderTimes(p.habitTimes),
         };
       },

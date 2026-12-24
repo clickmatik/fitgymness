@@ -167,3 +167,16 @@ describe('pantrySpecs', () => {
     expect(normalizePantryReminder(null)).toEqual({ enabled: false, minutes: 600 });
   });
 });
+
+describe('weekly summary reminder', () => {
+  const { reminderPlan, normalizeWeeklyReminder, DEFAULT_WATER_REMINDER } = jest.requireActual<typeof import('../reminders')>('../reminders');
+
+  it('schedules one weekly notification on the chosen day and repairs bad values', () => {
+    const plan = reminderPlan(DEFAULT_WATER_REMINDER, [], {}, undefined, [], null, { enabled: true, weekday: 0, minutes: 9 * 60 + 30 });
+    // Monday (0) → notification weekday 2.
+    expect(plan.specs).toEqual([{ id: 'fitgymness.reminder.weekly.2', kind: 'weekly', hour: 9, minute: 30, weekday: 2 }]);
+    expect(reminderPlan(DEFAULT_WATER_REMINDER, [], {}).specs).toEqual([]);
+    expect(normalizeWeeklyReminder({ enabled: true, weekday: 9, minutes: -1 })).toEqual({ enabled: true, weekday: 0, minutes: 540 });
+    expect(normalizeWeeklyReminder({ enabled: true, weekday: 6, minutes: 1200 })).toEqual({ enabled: true, weekday: 6, minutes: 1200 });
+  });
+});
