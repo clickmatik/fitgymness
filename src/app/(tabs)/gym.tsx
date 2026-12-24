@@ -76,6 +76,7 @@ export default function GymScreen() {
           description={t('library.seedNotice')}
           onPress={() => router.push({ pathname: '/workout/exercises', params: { mode: 'browse' } })}
         />
+        <FeatureRow icon="calculator-outline" title={t('plates.title')} description={t('plates.rowDesc')} onPress={() => router.push('/plates')} />
         <FeatureRow icon="git-branch-outline" title={t('gym.adaptive')} description={t('gym.adaptivePlanned')} badge={{ kind: 'pro', label: t('nutrition.pro') }} />
       </ListGroup>
 
