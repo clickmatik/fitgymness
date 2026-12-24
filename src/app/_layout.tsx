@@ -167,6 +167,7 @@ function RootNavigator() {
         <Stack.Screen name="workout/session" options={{ title: t('pastWorkout.title') }} />
         <Stack.Screen name="workout/exercises" options={{ title: t('library.title'), presentation: 'modal' }} />
         <Stack.Screen name="workout/swap" options={{ title: t('swap.title'), presentation: 'modal' }} />
+        <Stack.Screen name="workout-history" options={{ title: t('workoutHistory.title') }} />
         <Stack.Screen name="nutrition-trend" options={{ title: t('trend.title') }} />
         <Stack.Screen name="workout/shorten" options={{ title: t('shorten.title'), presentation: 'modal' }} />
         <Stack.Screen name="routine/edit" options={{ title: t('routines.newTitle') }} />

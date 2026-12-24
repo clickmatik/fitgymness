@@ -83,6 +83,7 @@ export default function GymScreen() {
       <Card>
         <SessionHistoryList sessions={history} emptyText={t('gym.noHistory')} />
       </Card>
+      {history.length > 0 ? <Button label={t('workoutHistory.open')} icon="calendar-outline" variant="secondary" onPress={() => router.push('/workout-history')} /> : null}
     </TabScreen>
   );
 }

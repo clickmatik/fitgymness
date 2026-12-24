@@ -255,6 +255,15 @@ export class WorkoutRepository {
   }
 
   async listCompletedSessions(limit = 20): Promise<SessionSummaryRow[]> {
+    return this.summaryRows('', [], limit);
+  }
+
+  /** Completed workouts that started in [fromIso, toIso), newest first (history by month). */
+  async listCompletedSessionsBetween(fromIso: string, toIso: string): Promise<SessionSummaryRow[]> {
+    return this.summaryRows('AND s.started_at >= ? AND s.started_at < ?', [fromIso, toIso], 500);
+  }
+
+  private async summaryRows(extraWhere: string, params: string[], limit: number): Promise<SessionSummaryRow[]> {
     const rows = await this.db.getAllAsync<{
       id: string;
       name: string;
@@ -273,9 +282,9 @@ export class WorkoutRepository {
             WHERE we.session_id = s.id AND ws.deleted_at IS NULL AND we.deleted_at IS NULL
               AND ws.completed = 1 AND ws.set_type IN ${COUNTED}) AS volume_kg
        FROM workout_sessions s
-       WHERE s.status = 'completed' AND s.deleted_at IS NULL
+       WHERE s.status = 'completed' AND s.deleted_at IS NULL ${extraWhere}
        ORDER BY s.started_at DESC LIMIT ?`,
-      [limit],
+      [...params, limit],
     );
     return rows.map((r) => ({
       id: r.id,

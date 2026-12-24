@@ -131,6 +131,9 @@ describe('WorkoutRepository', () => {
     const list = await repo.listCompletedSessions();
     expect(list.map((x) => x.name)).toEqual(['Day 2', 'Day 1']);
     expect(list[1]).toMatchObject({ exerciseCount: 1, setCount: 1, volumeKg: 500 });
+    const s2Start = (await repo.getSession(s2.id))?.startedAt as string;
+    const between = await repo.listCompletedSessionsBetween(s2Start, new Date(Date.parse(s2Start) + 1).toISOString());
+    expect(between.map((x) => x.name)).toEqual(['Day 2']);
     expect(await repo.getActiveSession()).toBeNull();
     db.close();
   });
