@@ -7,8 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.fitgymness.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.fitgymness.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -38,13 +41,13 @@
       [
         "expo-notifications",
         {
-          "enableRemoteNotifications": false
+          "enableRemoteNotifications": true
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Fitgymness usa la cámara para leer códigos de barras de alimentos y para tus fotos de progreso privadas. / Fitgymness uses the camera to read food barcodes and for your private progress photos.",
+          "cameraPermission": "Fitgymness uses the camera to read food barcodes and for your private progress photos.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -52,8 +55,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Fitgymness abre tu galería solo cuando eliges una foto de progreso. La foto se guarda en privado dentro de la app. / Fitgymness opens your gallery only when you choose a progress photo. It is kept privately inside the app.",
-          "cameraPermission": "Fitgymness usa la cámara para leer códigos de barras de alimentos y para tus fotos de progreso privadas. / Fitgymness uses the camera to read food barcodes and for your private progress photos.",
+          "photosPermission": "Fitgymness opens your photo library only when you choose a progress photo. It is kept privately inside the app.",
+          "cameraPermission": "Fitgymness uses the camera to read food barcodes and for your private progress photos.",
           "microphonePermission": false
         }
       ],
@@ -73,6 +76,10 @@
       "eas": {
         "projectId": "be796a5d-54e2-43b6-b48e-e50690b9d318"
       }
+    },
+    "locales": {
+      "es": "./locales/es.json",
+      "en": "./locales/en.json"
     }
   }
 }

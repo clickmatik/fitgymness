@@ -1107,3 +1107,9 @@ The founder asked to continue with work that does not need the phone. No schema 
 - **Decisions:** grams are never guessed for pieces ("2 huevos" asks for grams) because typical portion weights would need a validated source; ml counted as g and said so.
 - **Tested:** typecheck 0, lint 0, `npm test` 718 passed / 8 skipped (new textLog tests); web E2E dark + light: "150 g de arroz cocido, 2 huevos y un plátano, xyzzy" → 3 matched rows + 1 not found, add disabled until grams typed, 3 foods land in Comida; 0 console errors.
 - **Not tested:** on a phone.
+
+## Session 73 — 2026-12-24 — Store preparation (free parts)
+- **Context:** founder (24/12): "haz todo lo que falte" without paying. Hosted check: run 51000148050 applied migrations `20261222000001` + `20261222000002` (founder approved); RLS on `push_tokens` / `notification_settings`, `push_plan` not client-callable, trigger helpers not executable by anon, equipment size check present (checked with the Supabase MCP).
+- **Done:** `app.json` — iPhone only (no iPad screenshots needed), `usesNonExemptEncryption: false`, push entitlement on for builds, permission texts localised (`locales/es.json`, `locales/en.json`); `eas.json` with development / preview / production profiles; `expo-dev-client` installed (SDK 58 version). `docs/STORE_RELEASE.md`: founder steps, App Privacy answers, review notes, screenshots.
+- **Checked:** `expo config --type introspect` shows ITSAppUsesNonExemptEncryption false, permission strings and `aps-environment`; web export OK; typecheck, lint, `npm test` pass.
+- **Not done:** no native build (needs the Apple Developer account). `aps-environment` is `development` from the plugin default; confirm EAS sets production for store builds on the first build.

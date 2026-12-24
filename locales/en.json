@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Fitgymness",
+    "NSCameraUsageDescription": "Fitgymness uses the camera to read food barcodes and for your private progress photos.",
+    "NSPhotoLibraryUsageDescription": "Fitgymness opens your photo library only when you choose a progress photo. It is kept privately inside the app."
+  }
+}
